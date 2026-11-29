@@ -427,6 +427,8 @@ const CSS = SKY_CSS + `
   border-bottom: 1px solid var(--app-header-border-bottom, var(--sp-line));
 }
 .toolbar .name { font-size: 20px; font-weight: 500; margin-right: auto; display:flex; align-items:center; gap:10px; }
+.toolbar .ver { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sp-chip); color: var(--sp-muted); white-space: nowrap; }
+.toolbar .ver:empty { display: none; }
 .toolbar .logo { width: 28px; height: 28px; border-radius: 8px; display:grid; place-items:center;
   background: linear-gradient(135deg, #ffb300, #fb8c00); color: #fff; --mdc-icon-size: 18px; }
 .tabs { display: flex; gap: 4px; }
@@ -680,7 +682,7 @@ class ShutterCaptainPanel extends HTMLElement {
       <style>${CSS}</style>
       <div class="toolbar">
         <span id="menu"></span>
-        <div class="name"><span class="logo"><ha-icon icon="mdi:window-shutter-auto"></ha-icon></span><span class="title-text">${esc(this.t("title"))}</span></div>
+        <div class="name"><span class="logo"><ha-icon icon="mdi:window-shutter-auto"></ha-icon></span><span class="title-text">${esc(this.t("title"))}</span><span class="ver" id="ver" title="Shutter Captain"></span></div>
         <nav class="tabs">
           <button class="tab" data-view="overview"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon><span class="lbl">${esc(this.t("overview"))}</span></button>
           <button class="tab" data-view="shutters"><ha-icon icon="mdi:window-shutter-cog"></ha-icon><span class="lbl">${esc(this.t("shutters"))}</span></button>
@@ -733,6 +735,8 @@ class ShutterCaptainPanel extends HTMLElement {
     try {
       this._config = await this._hass.callWS({ type: `${DOMAIN}/get_config`, language: this.lang });
       this._configError = null;
+      const ver = this.shadowRoot.getElementById("ver");
+      if (ver && this._config?.version) ver.textContent = `v${this._config.version}`;
     } catch (err) {
       this._configError = err;
     }

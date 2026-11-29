@@ -49,24 +49,34 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 and newer – recommended)
 
-1. Open HACS, search for **Shutter Captain** and click *Download*.
-2. Restart Home Assistant.
+Since Home Assistant 2026.11 the community store is built in as the **Marketplace** – there is
+nothing to install first.
+
+[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Fab29-690&repository=ha-shutter-captain&category=integration)
+
+1. *Settings → Marketplace*, search for **Shutter Captain** and open it
+   (or use the button above).
+2. Click *Install*. If Home Assistant asks for a restart, restart it
+   (*Settings → System → Repairs*).
 3. *Settings → Devices & services → Add integration → Shutter Captain*.
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Fab29-690&repository=ha-shutter-captain&category=integration)
+The first time you open the Marketplace, Home Assistant asks you to accept a short notice about
+community projects. No GitHub account is needed.
 
-If Shutter Captain does not show up in the HACS search yet, add it as a custom repository:
-HACS → ⋮ → *Custom repositories* → `https://github.com/Fab29-690/ha-shutter-captain`, type *Integration*,
-then continue with step 1.
+### HACS (Home Assistant 2026.10 and older)
+
+1. Open HACS in the sidebar, search for **Shutter Captain** and click *Download*.
+2. Restart Home Assistant.
+3. *Settings → Devices & services → Add integration → Shutter Captain*.
 
 > **Coming from Shutter Pilot 1.x?** This only applies if you installed the earlier version of *this*
 > project as a custom repository (`Fab29-690/ha-shutter-pilot`, domain `shutter_pilot`). It has nothing
 > to do with the unrelated *Shutter Pilot* integration by fschubi in the default catalog – if you use
 > that one, leave it alone.
 > The integration was renamed (new domain `shutter_captain`): remove the old *Shutter Pilot* custom
-> repository in HACS and its entry under *Devices & services*, install Shutter Captain and set it up again.
+> repository in the Marketplace (or HACS) and its entry under *Devices & services*, install Shutter Captain and set it up again.
 
 ### Manual
 

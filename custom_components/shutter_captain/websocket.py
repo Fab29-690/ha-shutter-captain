@@ -24,6 +24,7 @@ from .const import (
     SHUTTER_FIELDS,
     SHUTTER_SECTIONS,
     SUBENTRY_SHUTTER,
+    VERSION,
     Field,
 )
 
@@ -125,6 +126,7 @@ async def ws_get_config(
         msg["id"],
         {
             "entry_id": entry.entry_id,
+            "version": VERSION,
             "is_admin": connection.user.is_admin,
             "options": {**GLOBAL_DEFAULTS, **entry.options},
             "global_schema": {s: [f.as_dict() for f in fs] for s, fs in GLOBAL_SECTIONS.items()},
