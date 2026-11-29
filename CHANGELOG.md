@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.3
+
+- README: the outdated "HACS Default" badge is replaced by a Marketplace badge; the intro now also
+  names garage doors and roof windows.
+- German README: the old "New in 2.5/2.6" sections are merged into "Weitere Funktionen", and the
+  unrelated Shutter Pilot integration is referred to as being in the Marketplace.
+- `PUBLISHING.md` (personal notes) is no longer part of the repository.
+- No code changes compared to 3.2.2.
+
 ## 3.2.2
 
 - The panel shows the installed version next to its name in the header bar.

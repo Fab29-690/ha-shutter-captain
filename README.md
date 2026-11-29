@@ -1,9 +1,9 @@
 # Shutter Captain
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Fab29-690&repository=ha-shutter-captain&category=integration)
 [![Validate](https://github.com/Fab29-690/ha-shutter-captain/actions/workflows/validate.yml/badge.svg)](https://github.com/Fab29-690/ha-shutter-captain/actions/workflows/validate.yml)
 
-**Automatic shutter, blind and awning control for Home Assistant** – time profiles, sunrise/sunset,
+**Automatic control of shutters, blinds, awnings, garage doors and roof windows for Home Assistant** – time profiles, sunrise/sunset,
 golden hour, sun protection by sun position and temperature, window contacts with lockout
 protection, alarms (fire, rain, wind, frost), holidays and vacations – all configured in a
 dedicated sidebar panel.

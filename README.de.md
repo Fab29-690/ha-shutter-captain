@@ -1,6 +1,6 @@
 # Shutter Captain – Rollladensteuerung für Home Assistant
 
-Automatische Steuerung von Rollläden, Jalousien und Markisen: Zeitprofile, Sonnenauf- und
+Automatische Steuerung von Rollläden, Jalousien, Markisen, Garagentoren und Dachfenstern: Zeitprofile, Sonnenauf- und
 -untergang, Golden Hour, Sonnenschutz nach Sonnenstand und Temperatur, Fensterkontakte mit
 Aussperrschutz, Alarme (Feuer, Regen, Wind, Frost), Feiertage und Urlaub – alles in einem
 eigenen Panel in der Seitenleiste einstellbar.
@@ -39,16 +39,13 @@ Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu 
 - **Handbetrieb-Erkennung** mit Rundung auf bekannte Höhen; endet beim nächsten Zeitereignis,
   nach einer Dauer oder erst bei „Fortsetzen“.
 
-### Neu in 2.6
+### Weitere Funktionen
 
 - **Notfall-Eingang** (z. B. Rauchmelder): höchste Priorität, alle Rollläden auf Notfallposition, Markisen fahren ein.
 - **Schließstufen**: Stufe 1 auch per Entität (z. B. Licht an), Stufe 2 für die Nacht mit eigener Höhe,
   Lamellenwinkel, Lux-Schwelle und Uhrzeit.
 - **Zeitfenster für die Helligkeitssteuerung** (öffnet ab / schließt ab).
 - **Reiter „Steuern“**: alle Rollläden, Markisen, Garagentore und Tore aus Home Assistant an einem Ort.
-
-### Neu in 2.5
-
 - **Mindestabstand zwischen allen Fahrbefehlen** – schont den Duty-Cycle von Homematic IP.
 - **Sonnenschutz erst nach X Minuten** anhaltender Sonne, **Wettervorhersage** (Höchsttemperatur) und
   **Wetterlage** als Bedingung, **Monate** für den Sonnenschutz.
@@ -94,7 +91,7 @@ Hinweises zu Community-Projekten. Ein GitHub-Konto ist nicht nötig.
 
 > **Umstieg von Shutter Pilot 1.x?** Das betrifft nur, wer die frühere Version *dieses* Projekts als
 > benutzerdefiniertes Repository installiert hat (`Fab29-690/ha-shutter-pilot`, Domain `shutter_pilot`).
-> Mit der gleichnamigen, davon unabhängigen Integration *Shutter Pilot* von fschubi aus dem HACS-Store hat
+> Mit der gleichnamigen, davon unabhängigen Integration *Shutter Pilot* von fschubi aus dem Marketplace hat
 > das nichts zu tun – wer diese nutzt, lässt sie einfach installiert.
 > Die Integration wurde umbenannt (neue Domain `shutter_captain`): das alte benutzerdefinierte Repository
 > *Shutter Pilot* im Marketplace (bzw. in HACS) und den Eintrag unter *Geräte & Dienste* entfernen, Shutter Captain installieren

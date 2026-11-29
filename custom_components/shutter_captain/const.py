@@ -7,7 +7,7 @@ from typing import Any
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "3.2.2"
+VERSION = "3.2.3"
 
 SUBENTRY_SHUTTER = "shutter"
 
