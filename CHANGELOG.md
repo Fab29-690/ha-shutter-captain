@@ -2,12 +2,16 @@
 
 ## 3.2.2
 
+- The panel shows the installed version next to its name in the header bar.
 - README: installation now describes the built-in Marketplace (Home Assistant 2026.11 and newer);
   the HACS steps are kept for Home Assistant 2026.10 and older.
 
 ## 3.2.1
 
-- The panel shows the installed version next to its name in the header bar.
+- **License changed to GPL-3.0** (previously MIT). Using Shutter Captain stays free and unchanged;
+  anyone who distributes a modified version must publish it under the GPL-3.0 as well.
+  Versions up to and including 3.2.0 remain available under the MIT License.
+- No code changes compared to 3.2.0.
 
 ## 3.2.0
 
