@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.3.0
+
+Two new sections in the shutter editor: *Privacy by entity* and *Drive, lock & slats*. Everything is
+off until you set it – existing shutters behave as before.
+
+- **Privacy by entity** (e.g. bathroom light or occupancy, optionally inverted): while it is on the
+  shutter stays at the privacy position with its own slat angle (or *height unchanged*: only the
+  slats turn). It has priority over opening, sun protection and opening stages; the evening close
+  still closes (the more closed height wins, the slats keep the privacy angle). When it ends the
+  shutter goes where the automation wants it *now* – so a morning opening held back is caught up and
+  an evening close made during privacy stays. Switched on after a manual move, it still moves and
+  afterwards returns to the manual position. A short dropout of the entity changes nothing.
+  - **Second privacy stage**: own entity, position and slat angle with priority over the first
+    stage (e.g. light on: slats only, bathing: fully closed); also works on its own.
+  - **Own position while the sun is in front of the window** (window orientation ± range).
+  - The privacy button now also uses the privacy slat angle. Services and group commands move as
+    asked.
+- **Lock entity** per shutter or awning (e.g. *window cleaning* or a KNX actuator lock): while it is
+  on, no automatic command is sent. Manual control, buttons and services still work; emergency,
+  fire alarm and the awning wind/rain/frost protection still move. A held-back move is **caught up
+  once** when the lock ends and the window is closed (can be switched off), also after a restart.
+- **Move check**: after the travel time Shutter Captain checks whether the position was reached and
+  sends the command again (1–5 retries) – against lost radio commands. Gives up with a log warning.
+- **Drives without position feedback** (Somfy RTS and similar): Shutter Captain remembers the
+  position it sent last; manual detection is off for such drives. A **My button** of the drive
+  (button, script or scene) is used for the My position and – for drives without positions or
+  feedback – for targets up to 15 % from the My position (e.g. sun protection).
+- **Height unchanged** per state (open, closed, sun protection): only the slats move – for venetian
+  blinds that stay down all day. Schedule, brightness, sun protection, group commands and returns
+  after window or lock respect it.
+- **Slats only once the height is reached** (many KNX actuators reset the angle after a height move);
+  sent after 3 minutes at the latest.
+- New shutter state **Locked**, new reasons in the panel and plausibility hints (height unchanged
+  without slat angle, privacy that moves nothing, move check without position feedback).
+
 ## 3.2.3
 
 - README: the outdated "HACS Default" badge is replaced by a Marketplace badge; the intro now also

@@ -204,6 +204,26 @@ const SHUTTER = {
   xmas_level: ["Höhe zur Weihnachtszeit", "Christmas position"],
   intermediate: ["Erst Zwischenposition, später ganz", "Intermediate first, fully later"],
   intermediate_level: ["Höhe Zwischenposition", "Intermediate position"],
+  privacy_entity: ["Sichtschutz-Entität", "Privacy entity", "Z. B. Licht oder Belegung im Bad. Solange sie an ist, steht der Rollladen auf der Sichtschutz-Höhe (Positionen) – das hat Vorrang vor Öffnen, Sonnenschutz und Öffnungsstufen; abends schließt er trotzdem. Danach fährt er dorthin, wo die Automatik ihn jetzt haben will. Dienste und Befehle fahren wie verlangt.", "E.g. a bathroom light or occupancy. While it is on the shutter stays at the privacy position (Positions) – this has priority over opening, sun protection and opening stages; it still closes in the evening. Afterwards it goes where the automation wants it now. Services and commands move as asked."],
+  privacy_invert: ["Sichtschutz: Bedeutung umkehren", "Privacy: invert", "Sichtschutz, solange die Entität aus ist.", "Privacy while the entity is off."],
+  privacy_keep_height: ["Sichtschutz: Höhe unverändert", "Privacy: keep height", "Nur die Lamellen drehen (Raffstore).", "Only turn the slats (venetian blind)."],
+  privacy_tilt: ["Sichtschutz: Lamellenwinkel", "Privacy: slat tilt", "Gilt auch für den Sichtschutz-Knopf. −1 = nicht verstellen.", "Also used by the privacy button. −1 = do not change."],
+  privacy_sun: ["Eigene Stellung, wenn die Sonne vor dem Fenster steht", "Own position while the sun is in front of the window", "Gerechnet mit Fensterausrichtung und ± Bereich des Sonnenschutzes.", "Uses the window orientation and ± range of the sun protection."],
+  privacy_sun_level: ["Sichtschutz bei Sonne: Höhe", "Privacy with sun: position"],
+  privacy_sun_tilt: ["Sichtschutz bei Sonne: Lamellenwinkel", "Privacy with sun: slat tilt", "−1 = nicht verstellen.", "−1 = do not change."],
+  privacy2_entity: ["Zweite Sichtschutz-Stufe: Entität", "Second privacy stage: entity", "Hat Vorrang vor der ersten Stufe, z. B. Baden = ganz zu. Geht sie aus und die erste ist noch an, gilt wieder die erste. Funktioniert auch ohne erste Stufe.", "Has priority over the first stage, e.g. bathing = fully closed. When it turns off while the first is still on, the first applies again. Works without the first stage too."],
+  privacy2_level: ["Zweite Stufe: Höhe", "Second stage: position"],
+  privacy2_tilt: ["Zweite Stufe: Lamellenwinkel", "Second stage: slat tilt", "−1 = nicht verstellen.", "−1 = do not change."],
+  lock_entity: ["Sperr-Entität", "Lock entity", "Z. B. „Fenster putzen“ oder die Sperre eines KNX-Aktors. Solange sie an ist, schickt Shutter Captain diesem Rollladen keinen automatischen Befehl. Von Hand, per Knopf und Dienst geht alles; Notfall, Feueralarm und der Wind-/Regen-/Frostschutz der Markisen fahren trotzdem.", "E.g. 'window cleaning' or the lock of a KNX actuator. While it is on, Shutter Captain sends no automatic command to this shutter. Manual control, buttons and services still work; emergency, fire alarm and the awning wind/rain/frost protection still move."],
+  lock_catch_up: ["Nach der Sperre nachholen", "Catch up after the lock", "Eine zurückgehaltene Fahrt wird einmal nachgeholt, sobald die Sperre endet und das Fenster zu ist. Aus = der Rollladen bleibt stehen.", "A move held back is caught up once when the lock ends and the window is closed. Off = the shutter stays where it is."],
+  verify_move: ["Fahrten prüfen", "Check moves", "Nach der Fahrzeit wird geprüft, ob die Höhe erreicht ist; sonst wird der Befehl wiederholt (gegen verschluckte Funkbefehle). Wird der Rollladen während der Fahrt von Hand gestoppt, fährt er weiter.", "After the travel time it checks whether the position was reached; otherwise the command is sent again (against lost radio commands). A shutter stopped by hand while moving continues."],
+  verify_retries: ["Wiederholungen", "Retries"],
+  no_position: ["Antrieb meldet keine Position", "Drive reports no position", "Für Funk ohne Rückmeldung (Somfy RTS u. a.): Shutter Captain merkt sich die zuletzt gesendete Höhe. Handbetrieb wird dann nicht erkannt.", "For one-way radio (Somfy RTS etc.): Shutter Captain remembers the position it sent last. Manual moves are then not detected."],
+  my_button_entity: ["My-Knopf des Antriebs", "My button of the drive", "Taster/Szene, der die am Motor angelernte My-Stellung anfährt. Wird für die My-Position genutzt und – bei Antrieben ohne Positionsangabe oder Rückmeldung – für Ziele bis 15 % neben der My-Position (z. B. Sonnenschutz).", "Button/scene that moves to the My position taught to the motor. Used for the My position and – for drives without positions or feedback – for targets up to 15% from the My position (e.g. sun protection)."],
+  open_keep_height: ["Offen: Höhe unverändert", "Open: keep height", "Nur die Lamellen fahren auf „Lamellenwinkel offen“ – für Raffstores, die den ganzen Tag unten stehen.", "Only the slats move to 'Slat tilt open' – for venetian blinds that stay down all day."],
+  close_keep_height: ["Geschlossen: Höhe unverändert", "Closed: keep height", "Nur die Lamellen fahren auf „Lamellenwinkel geschlossen“.", "Only the slats move to 'Slat tilt closed'."],
+  sun_keep_height: ["Sonnenschutz: Höhe unverändert", "Sun protection: keep height", "Nur die Lamellen fahren auf den Winkel im Sonnenschutz.", "Only the slats move to the sun protection tilt."],
+  tilt_after_height: ["Lamellen erst nach erreichter Höhe senden", "Send slats only once the height is reached", "Viele KNX-Aktoren setzen den Winkel nach einer Höhenfahrt zurück. Spätestens nach 3 Minuten wird der Winkel trotzdem gesendet.", "Many KNX actuators reset the angle after a height move. The angle is sent after 3 minutes at the latest."],
 };
 for (const [a, [de, en]] of Object.entries(ALARM_NAMES)) SHUTTER[`alarm_${a}`] = [`Alarm ${de}`, `${en} alarm`];
 
@@ -239,6 +259,7 @@ const SECTION_TITLES = {
   astro: ["Astro & Versatz", "Astro & delays"], days: ["Arbeitstage, Feiertage, Urlaub", "Workdays, holidays, vacation"], seasons: ["Sommer & Weihnachten", "Summer & Christmas"],
   brightness: ["Helligkeitssensor", "Brightness sensor"], special: ["Sonderzeiten", "Special times"], alarms: ["Alarme", "Alarms"], behaviour: ["Verhalten & Handbetrieb", "Behaviour & manual mode"], appearance: ["Darstellung", "Appearance"], awnings: ["Markisen", "Awnings"], garages: ["Garagentore", "Garage doors"], roof_windows: ["Dachfenster", "Roof windows"],
   main: ["Rollladen & Zeiten", "Shutter & schedule"], window: ["Fenster & Tür", "Window & door"], sun: ["Sonnenschutz", "Sun protection"], conditions: ["Eigene Bedingungen", "Own conditions"], stages: ["Öffnungs- & Schließstufen", "Opening & closing stages"], extra: ["Extras & Alarme", "Extras & alarms"], positions: ["Positionen, Frost & Insekten", "Positions, frost & insects"],
+  privacy: ["Sichtschutz per Entität", "Privacy by entity"], drive: ["Antrieb, Sperre & Lamellen", "Drive, lock & slats"],
 };
 
 const STATES = {
@@ -246,6 +267,7 @@ const STATES = {
   heat_protect: ["Hitzeschutz", "Heat protection"], manual: ["Handbetrieb", "Manual"], paused: ["Pausiert", "Paused"], window_open: ["Fenster offen", "Window open"], window_locked: ["Aussperrschutz", "Lockout"],
   emergency: ["Notfall", "Emergency"], fire: ["Feueralarm", "Fire alarm"], rain: ["Regenalarm", "Rain alarm"], wind1: ["Windalarm 1", "Wind alarm 1"], wind2: ["Windalarm 2", "Wind alarm 2"], frost: ["Frostschutz", "Frost protection"],
   open_partly: ["Teilweise geöffnet", "Partly open"], insect: ["Insektenschutz", "Insect protection"], privacy: ["Sichtschutz", "Privacy"], my_position: ["My-Position", "My position"], frost_lock: ["Frostsperre", "Frost lock"],
+  blocked: ["Gesperrt", "Locked"],
 };
 
 const ENTITIES = {
@@ -291,7 +313,7 @@ function build(i) {
   };
 
   const optionSteps = {
-    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "stages", "extra", "positions"].includes(k)).map(([k, v]) => [k, v[i]])) },
+    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "stages", "extra", "positions", "privacy", "drive"].includes(k)).map(([k, v]) => [k, v[i]])) },
   };
   for (const area of Object.keys(AREA_NAMES)) {
     const keys = Object.keys(AREA).map((k) => `${area}_${k}`);
@@ -320,6 +342,8 @@ function build(i) {
     stages: ["close1_entity", "close1_from", "close2_enabled", "close2_level", "close2_tilt", "close2_lux", "close2_lux_entity", "close2_lux_minutes", "close2_entity", "close2_from", "close2_logic", "open2_enabled", "open1_level", "open2_lux", "open2_lux_entity", "open2_lux_minutes", "open2_entity", "open2_from", "open2_logic"],
     positions: ["privacy_level", "my_level", "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity"],
     extra: ["lamp_entity", "lamp_brightness", "late_close", "summer_no_close", "xmas", "xmas_level", "intermediate", "intermediate_level", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost"],
+    privacy: ["privacy_entity", "privacy_invert", "privacy_keep_height", "privacy_tilt", "privacy_sun", "privacy_sun_level", "privacy_sun_tilt", "privacy2_entity", "privacy2_level", "privacy2_tilt"],
+    drive: ["lock_entity", "lock_catch_up", "verify_move", "verify_retries", "no_position", "my_button_entity", "open_keep_height", "close_keep_height", "sun_keep_height", "tilt_after_height"],
   };
   const subSteps = {};
   for (const [s, keys] of Object.entries(shutterSections)) subSteps[s] = { title: SECTION_TITLES[s][i], ...fieldBlock(SHUTTER, keys) };

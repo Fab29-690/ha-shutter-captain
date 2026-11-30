@@ -518,6 +518,57 @@
           "data_description": {
             "lamp_entity": "Turned on with automatic closing and off again when opening."
           }
+        },
+        "privacy": {
+          "title": "Privacy by entity",
+          "data": {
+            "privacy_entity": "Privacy entity",
+            "privacy_invert": "Privacy: invert",
+            "privacy_keep_height": "Privacy: keep height",
+            "privacy_tilt": "Privacy: slat tilt",
+            "privacy_sun": "Own position while the sun is in front of the window",
+            "privacy_sun_level": "Privacy with sun: position",
+            "privacy_sun_tilt": "Privacy with sun: slat tilt",
+            "privacy2_entity": "Second privacy stage: entity",
+            "privacy2_level": "Second stage: position",
+            "privacy2_tilt": "Second stage: slat tilt"
+          },
+          "data_description": {
+            "privacy_entity": "E.g. a bathroom light or occupancy. While it is on the shutter stays at the privacy position (Positions) – this has priority over opening, sun protection and opening stages; it still closes in the evening. Afterwards it goes where the automation wants it now. Services and commands move as asked.",
+            "privacy_invert": "Privacy while the entity is off.",
+            "privacy_keep_height": "Only turn the slats (venetian blind).",
+            "privacy_tilt": "Also used by the privacy button. −1 = do not change.",
+            "privacy_sun": "Uses the window orientation and ± range of the sun protection.",
+            "privacy_sun_tilt": "−1 = do not change.",
+            "privacy2_entity": "Has priority over the first stage, e.g. bathing = fully closed. When it turns off while the first is still on, the first applies again. Works without the first stage too.",
+            "privacy2_tilt": "−1 = do not change."
+          }
+        },
+        "drive": {
+          "title": "Drive, lock & slats",
+          "data": {
+            "lock_entity": "Lock entity",
+            "lock_catch_up": "Catch up after the lock",
+            "verify_move": "Check moves",
+            "verify_retries": "Retries",
+            "no_position": "Drive reports no position",
+            "my_button_entity": "My button of the drive",
+            "open_keep_height": "Open: keep height",
+            "close_keep_height": "Closed: keep height",
+            "sun_keep_height": "Sun protection: keep height",
+            "tilt_after_height": "Send slats only once the height is reached"
+          },
+          "data_description": {
+            "lock_entity": "E.g. 'window cleaning' or the lock of a KNX actuator. While it is on, Shutter Captain sends no automatic command to this shutter. Manual control, buttons and services still work; emergency, fire alarm and the awning wind/rain/frost protection still move.",
+            "lock_catch_up": "A move held back is caught up once when the lock ends and the window is closed. Off = the shutter stays where it is.",
+            "verify_move": "After the travel time it checks whether the position was reached; otherwise the command is sent again (against lost radio commands). A shutter stopped by hand while moving continues.",
+            "no_position": "For one-way radio (Somfy RTS etc.): Shutter Captain remembers the position it sent last. Manual moves are then not detected.",
+            "my_button_entity": "Button/scene that moves to the My position taught to the motor. Used for the My position and – for drives without positions or feedback – for targets up to 15% from the My position (e.g. sun protection).",
+            "open_keep_height": "Only the slats move to 'Slat tilt open' – for venetian blinds that stay down all day.",
+            "close_keep_height": "Only the slats move to 'Slat tilt closed'.",
+            "sun_keep_height": "Only the slats move to the sun protection tilt.",
+            "tilt_after_height": "Many KNX actuators reset the angle after a height move. The angle is sent after 3 minutes at the latest."
+          }
         }
       },
       "error": {
@@ -809,7 +860,8 @@
           "insect": "Insect protection",
           "privacy": "Privacy",
           "my_position": "My position",
-          "frost_lock": "Frost lock"
+          "frost_lock": "Frost lock",
+          "blocked": "Locked"
         }
       },
       "next_up": {

@@ -300,7 +300,15 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
 
     async def async_step_positions(self, user_input=None) -> SubentryFlowResult:
         """Privacy/My position, frost and insect protection."""
-        return await self._step("positions", None, user_input)
+        return await self._step("positions", "privacy", user_input)
+
+    async def async_step_privacy(self, user_input=None) -> SubentryFlowResult:
+        """Privacy by entity."""
+        return await self._step("privacy", "drive", user_input)
+
+    async def async_step_drive(self, user_input=None) -> SubentryFlowResult:
+        """Lock entity, move check, drive without position feedback, height and slats."""
+        return await self._step("drive", None, user_input)
 
     def _finish(self) -> SubentryFlowResult:
         cover = self._data["cover_entity"]

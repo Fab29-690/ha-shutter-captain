@@ -518,6 +518,57 @@
           "data_description": {
             "lamp_entity": "Wird beim automatischen Schließen eingeschaltet und beim Öffnen wieder aus."
           }
+        },
+        "privacy": {
+          "title": "Sichtschutz per Entität",
+          "data": {
+            "privacy_entity": "Sichtschutz-Entität",
+            "privacy_invert": "Sichtschutz: Bedeutung umkehren",
+            "privacy_keep_height": "Sichtschutz: Höhe unverändert",
+            "privacy_tilt": "Sichtschutz: Lamellenwinkel",
+            "privacy_sun": "Eigene Stellung, wenn die Sonne vor dem Fenster steht",
+            "privacy_sun_level": "Sichtschutz bei Sonne: Höhe",
+            "privacy_sun_tilt": "Sichtschutz bei Sonne: Lamellenwinkel",
+            "privacy2_entity": "Zweite Sichtschutz-Stufe: Entität",
+            "privacy2_level": "Zweite Stufe: Höhe",
+            "privacy2_tilt": "Zweite Stufe: Lamellenwinkel"
+          },
+          "data_description": {
+            "privacy_entity": "Z. B. Licht oder Belegung im Bad. Solange sie an ist, steht der Rollladen auf der Sichtschutz-Höhe (Positionen) – das hat Vorrang vor Öffnen, Sonnenschutz und Öffnungsstufen; abends schließt er trotzdem. Danach fährt er dorthin, wo die Automatik ihn jetzt haben will. Dienste und Befehle fahren wie verlangt.",
+            "privacy_invert": "Sichtschutz, solange die Entität aus ist.",
+            "privacy_keep_height": "Nur die Lamellen drehen (Raffstore).",
+            "privacy_tilt": "Gilt auch für den Sichtschutz-Knopf. −1 = nicht verstellen.",
+            "privacy_sun": "Gerechnet mit Fensterausrichtung und ± Bereich des Sonnenschutzes.",
+            "privacy_sun_tilt": "−1 = nicht verstellen.",
+            "privacy2_entity": "Hat Vorrang vor der ersten Stufe, z. B. Baden = ganz zu. Geht sie aus und die erste ist noch an, gilt wieder die erste. Funktioniert auch ohne erste Stufe.",
+            "privacy2_tilt": "−1 = nicht verstellen."
+          }
+        },
+        "drive": {
+          "title": "Antrieb, Sperre & Lamellen",
+          "data": {
+            "lock_entity": "Sperr-Entität",
+            "lock_catch_up": "Nach der Sperre nachholen",
+            "verify_move": "Fahrten prüfen",
+            "verify_retries": "Wiederholungen",
+            "no_position": "Antrieb meldet keine Position",
+            "my_button_entity": "My-Knopf des Antriebs",
+            "open_keep_height": "Offen: Höhe unverändert",
+            "close_keep_height": "Geschlossen: Höhe unverändert",
+            "sun_keep_height": "Sonnenschutz: Höhe unverändert",
+            "tilt_after_height": "Lamellen erst nach erreichter Höhe senden"
+          },
+          "data_description": {
+            "lock_entity": "Z. B. „Fenster putzen“ oder die Sperre eines KNX-Aktors. Solange sie an ist, schickt Shutter Captain diesem Rollladen keinen automatischen Befehl. Von Hand, per Knopf und Dienst geht alles; Notfall, Feueralarm und der Wind-/Regen-/Frostschutz der Markisen fahren trotzdem.",
+            "lock_catch_up": "Eine zurückgehaltene Fahrt wird einmal nachgeholt, sobald die Sperre endet und das Fenster zu ist. Aus = der Rollladen bleibt stehen.",
+            "verify_move": "Nach der Fahrzeit wird geprüft, ob die Höhe erreicht ist; sonst wird der Befehl wiederholt (gegen verschluckte Funkbefehle). Wird der Rollladen während der Fahrt von Hand gestoppt, fährt er weiter.",
+            "no_position": "Für Funk ohne Rückmeldung (Somfy RTS u. a.): Shutter Captain merkt sich die zuletzt gesendete Höhe. Handbetrieb wird dann nicht erkannt.",
+            "my_button_entity": "Taster/Szene, der die am Motor angelernte My-Stellung anfährt. Wird für die My-Position genutzt und – bei Antrieben ohne Positionsangabe oder Rückmeldung – für Ziele bis 15 % neben der My-Position (z. B. Sonnenschutz).",
+            "open_keep_height": "Nur die Lamellen fahren auf „Lamellenwinkel offen“ – für Raffstores, die den ganzen Tag unten stehen.",
+            "close_keep_height": "Nur die Lamellen fahren auf „Lamellenwinkel geschlossen“.",
+            "sun_keep_height": "Nur die Lamellen fahren auf den Winkel im Sonnenschutz.",
+            "tilt_after_height": "Viele KNX-Aktoren setzen den Winkel nach einer Höhenfahrt zurück. Spätestens nach 3 Minuten wird der Winkel trotzdem gesendet."
+          }
         }
       },
       "error": {
@@ -809,7 +860,8 @@
           "insect": "Insektenschutz",
           "privacy": "Sichtschutz",
           "my_position": "My-Position",
-          "frost_lock": "Frostsperre"
+          "frost_lock": "Frostsperre",
+          "blocked": "Gesperrt"
         }
       },
       "next_up": {

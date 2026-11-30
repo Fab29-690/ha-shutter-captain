@@ -7,7 +7,7 @@ from typing import Any
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "3.2.3"
+VERSION = "3.3.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -100,6 +100,7 @@ STATE_INSECT = "insect"
 STATE_PRIVACY = "privacy"
 STATE_MY = "my_position"
 STATE_FROST_LOCK = "frost_lock"
+STATE_BLOCKED = "blocked"
 
 SHUTTER_STATES = (
     STATE_NONE,
@@ -118,6 +119,7 @@ SHUTTER_STATES = (
     STATE_PRIVACY,
     STATE_MY,
     STATE_FROST_LOCK,
+    STATE_BLOCKED,
     *ALARMS,
 )
 
@@ -528,6 +530,44 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("insect_temp_entity", "entity", None, domains=("sensor", "weather"), optional=True),
         Field("insect_min_temp", "float", 15, min=-20, max=40, step=0.5, unit="°C"),
         Field("insect_entity", "entity", None, optional=True),
+    ],
+    # Privacy by entity (e.g. bathroom light): has priority over opening, sun protection and stages.
+    "privacy": [
+        Field("privacy_entity", "entity", None, optional=True),
+        Field("privacy_invert", "bool", False),
+        Field("privacy_keep_height", "bool", False),
+        Field("privacy_tilt", "int", -1, min=-1, max=100, step=1, unit="%"),
+        Field("privacy_sun", "bool", False),
+        _pct("privacy_sun_level", 0),
+        Field("privacy_sun_tilt", "int", -1, min=-1, max=100, step=1, unit="%"),
+        Field("privacy2_entity", "entity", None, optional=True),
+        _pct("privacy2_level", 0),
+        Field("privacy2_tilt", "int", -1, min=-1, max=100, step=1, unit="%"),
+    ],
+    # Drive: lock entity, move check, drives without position feedback, height and slats separately.
+    "drive": [
+        Field(
+            "lock_entity",
+            "entity",
+            None,
+            domains=("binary_sensor", "switch", "input_boolean"),
+            optional=True,
+        ),
+        Field("lock_catch_up", "bool", True),
+        Field("verify_move", "bool", False),
+        Field("verify_retries", "int", 2, min=1, max=5, step=1),
+        Field("no_position", "bool", False),
+        Field(
+            "my_button_entity",
+            "entity",
+            None,
+            domains=("button", "input_button", "script", "scene"),
+            optional=True,
+        ),
+        Field("open_keep_height", "bool", False),
+        Field("close_keep_height", "bool", False),
+        Field("sun_keep_height", "bool", False),
+        Field("tilt_after_height", "bool", False),
     ],
 }
 

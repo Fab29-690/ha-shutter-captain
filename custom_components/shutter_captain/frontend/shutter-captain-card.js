@@ -82,7 +82,7 @@ const STATE_COLOR = {
   up: "#f2a900", down: "#5c6bc0", intermediate: "#7986cb", sun_protect: "#ff8f00", heat_protect: "#e65100",
   manual: "#8e24aa", paused: "#78909c", window_open: "#00897b", window_locked: "#00695c",
   emergency: "#b71c1c", fire: "#d32f2f", rain: "#1e88e5", wind1: "#26a69a", wind2: "#00796b", frost: "#29b6f6", none: "#9e9e9e",
-  frost_lock: "#0277bd", open_partly: "#ffca28", insect: "#7cb342", privacy: "#6d4c41", my_position: "#ab47bc",
+  frost_lock: "#0277bd", open_partly: "#ffca28", insect: "#7cb342", privacy: "#6d4c41", my_position: "#ab47bc", blocked: "#546e7a",
 };
 
 const FONTS = {

@@ -30,7 +30,11 @@ Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu 
 - **Stufen**: Schließstufe 1 per Entität, Schließstufe 2 (Nacht) per Helligkeit, Uhrzeit und/oder Entität
   mit UND/ODER – nur nach vollständigem Schließen. **Öffnungsstufe 2**: morgens erst Teilhöhe, später ganz.
 - **Sichtschutz** und **My-Position** je Rollladen als Knopf, Dienst und in Panel und Karte;
-  **Insektenschutz**: einmal am Tag kurz ganz hoch und zurück.
+  **Sichtschutz per Entität** (z. B. Licht im Bad) mit zweiter Stufe und eigener Stellung, wenn die Sonne
+  vor dem Fenster steht; **Insektenschutz**: einmal am Tag kurz ganz hoch und zurück.
+- **Antrieb**: **Sperr-Entität** (Fenster putzen, Aktor-Sperre) mit Nachholen danach, **Fahrtprüfung** mit
+  Wiederholung, Antriebe **ohne Positionsrückmeldung** (Somfy RTS) samt **My-Knopf**, **Höhe unverändert**
+  je Zustand (nur die Lamellen fahren) und **Lamellen erst nach erreichter Höhe** (KNX).
 - **Gerätetypen**: Rollläden/Jalousien, Markisen, Garagentore/Tore und **Dachfenster** (schließen bei
   Regen/Wind, automatisch nach X Minuten und abends, Lüften) – jeweils mit eigenen Einstellungen und Symbol.
 - **Plausibilitäts-Hinweise** im Panel bei widersprüchlichen oder wirkungslosen Einstellungen.

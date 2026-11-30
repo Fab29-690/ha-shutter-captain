@@ -226,6 +226,9 @@ const REASONS = {
     privacy_button: "Sichtschutz – bleibt bis zum nächsten Zeitereignis", my_button: "My-Position – bleibt bis zum nächsten Zeitereignis",
     roof_rain: "Regen – Dachfenster geschlossen", roof_wind: "Wind – Dachfenster geschlossen", roof_auto_close: "Stand zu lange offen – geschlossen",
     roof_close_time: "Abends geschlossen", roof_vent: "Lüften – Dachfenster auf Lüftungshöhe", roof_blocked_rain: "Regen – Öffnen nicht möglich", roof_blocked_wind: "Wind – Öffnen nicht möglich",
+    privacy_on: "Sichtschutz aktiv", privacy_off: "Sichtschutz beendet – zurück zur Automatik",
+    lock_on: "Sperre aktiv – keine automatische Fahrt", blocked_lock: "Gesperrt – Fahrt wird nach der Sperre nachgeholt", lock_cleared: "Sperre beendet", lock_cleared_stay: "Sperre beendet – bleibt stehen (Nachholen ist aus)",
+    move_retry: "Position nicht erreicht – Befehl wiederholt", move_failed: "Position nicht erreicht – bitte Antrieb prüfen",
   },
   en: {
     start: "Started",
@@ -292,6 +295,9 @@ const REASONS = {
     privacy_button: "Privacy – held until the next scheduled event", my_button: "My position – held until the next scheduled event",
     roof_rain: "Rain – roof window closed", roof_wind: "Wind – roof window closed", roof_auto_close: "Open too long – closed",
     roof_close_time: "Closed in the evening", roof_vent: "Venting – roof window at vent position", roof_blocked_rain: "Rain – cannot open", roof_blocked_wind: "Wind – cannot open",
+    privacy_on: "Privacy active", privacy_off: "Privacy ended – back to automation",
+    lock_on: "Lock active – no automatic moves", blocked_lock: "Locked – move is caught up after the lock", lock_cleared: "Lock ended", lock_cleared_stay: "Lock ended – stays put (catch-up is off)",
+    move_retry: "Position not reached – command sent again", move_failed: "Position not reached – please check the drive",
   },
 };
 
@@ -316,6 +322,7 @@ const STATE_STYLE = {
   insect: { color: "#7cb342", icon: "mdi:bug-outline" },
   privacy: { color: "#6d4c41", icon: "mdi:eye-off-outline" },
   my_position: { color: "#ab47bc", icon: "mdi:star-outline" },
+  blocked: { color: "#546e7a", icon: "mdi:lock-outline" },
   none: { color: "#9e9e9e", icon: "mdi:window-shutter-auto" },
 };
 
@@ -1543,13 +1550,14 @@ const SETTINGS_GROUPS = {
   appearance: ["appearance"],
 };
 const TYPE_HIDDEN_SECTIONS = {
-  awning: ["window", "stages"],
-  garage: ["window", "sun", "conditions", "stages", "extra", "positions"],
-  roof_window: ["window", "sun", "conditions", "stages", "extra", "positions"],
+  awning: ["window", "stages", "privacy"],
+  garage: ["window", "sun", "conditions", "stages", "extra", "positions", "privacy", "drive"],
+  roof_window: ["window", "sun", "conditions", "stages", "extra", "positions", "privacy", "drive"],
 };
 const TYPE_HIDDEN_FIELDS = {
   awning: ["open_tilt", "close_tilt", "elevation", "keep_sun", "heat_protection", "heat_temp", "sun_tilt", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost",
-    "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity"],
+    "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity",
+    "open_keep_height", "close_keep_height", "sun_keep_height", "tilt_after_height"],
   garage: ["up_mode", "down_mode", "open_level", "close_level", "open_tilt", "close_tilt", "elevation"],
   roof_window: ["up_mode", "down_mode", "area", "open_tilt", "close_tilt", "elevation"],
 };
@@ -1575,6 +1583,10 @@ function shutterHints(d, o) {
   if (d.frost_lock && !(o.frost_temp_entity && Number(o.frost_lock_below) > -50)) out.push("h_frost_lock_off");
   if (d.alarm_frost && !o.alarm_frost_entity && !(o.frost_temp_entity && Number(o.frost_protect_below) > -50)) out.push("h_frost_alarm_off");
   if (d.insect_enabled && d.up_mode !== "off" && Number(d.open_level) >= 97) out.push("h_insect_full_open");
+  const noTilt = (v) => v === undefined || v === null || Number(v) < 0;
+  if ((d.open_keep_height && noTilt(d.open_tilt)) || (d.close_keep_height && noTilt(d.close_tilt)) || (d.sun_keep_height && noTilt(d.sun_tilt))) out.push("h_keep_no_tilt");
+  if (d.privacy_keep_height && noTilt(d.privacy_tilt)) out.push("h_privacy_nothing");
+  if (d.verify_move && d.no_position) out.push("h_verify_no_position");
   return out;
 }
 function globalHints(o) {
@@ -1663,6 +1675,15 @@ const DEPENDS = {
   insect_temp_entity: (d) => !!d.insect_enabled,
   insect_min_temp: (d) => !!d.insect_enabled && !!d.insect_temp_entity,
   insect_entity: (d) => !!d.insect_enabled,
+  privacy_invert: (d) => !!d.privacy_entity,
+  privacy_keep_height: (d) => !!d.privacy_entity,
+  privacy_sun: (d) => !!d.privacy_entity,
+  privacy_sun_level: (d) => !!d.privacy_entity && !!d.privacy_sun,
+  privacy_sun_tilt: (d) => !!d.privacy_entity && !!d.privacy_sun,
+  privacy2_level: (d) => !!d.privacy2_entity,
+  privacy2_tilt: (d) => !!d.privacy2_entity,
+  lock_catch_up: (d) => !!d.lock_entity,
+  verify_retries: (d) => !!d.verify_move,
   roof_window_wind_speed: (d) => !!d.roof_window_wind_entity,
   emergency_level: (d) => !!d.emergency_entity,
   brightness_open_from: (d) => !!d.brightness_entity,
@@ -1714,6 +1735,9 @@ Object.assign(T.de, {
   h_lux_values: "Helligkeit: der Öffnen-Wert ist nicht größer als der Schließen-Wert – das führt zu Hin- und Herfahren.",
   h_frost_temp_missing: "Frost per Temperatur ist eingestellt, aber der Temperatursensor fehlt.",
   h_frost_order: "Die Frostsperre-Temperatur liegt über der Frostschutz-Temperatur – normalerweise ist die Sperre die kältere Stufe.",
+  h_keep_no_tilt: "„Höhe unverändert“ ist an, aber der passende Lamellenwinkel steht auf −1 – dann fährt in diesem Zustand gar nichts.",
+  h_privacy_nothing: "Sichtschutz mit „Höhe unverändert“ und Lamellenwinkel −1 bewegt nichts.",
+  h_verify_no_position: "„Fahrten prüfen“ wirkt nicht bei „Antrieb meldet keine Position“.",
 });
 Object.assign(T.en, {
   control: "Control",
@@ -1745,6 +1769,9 @@ Object.assign(T.en, {
   h_lux_values: "Brightness: the open value is not higher than the close value – this makes shutters go up and down.",
   h_frost_temp_missing: "Frost by temperature is set, but the temperature sensor is missing.",
   h_frost_order: "The frost lock temperature is above the frost protection temperature – usually the lock is the colder level.",
+  h_keep_no_tilt: "'Keep height' is on, but the matching slat tilt is −1 – nothing moves in that state.",
+  h_privacy_nothing: "Privacy with 'keep height' and slat tilt −1 moves nothing.",
+  h_verify_no_position: "'Check moves' has no effect with 'Drive reports no position'.",
 });
 
 const COVER_GROUPS = [

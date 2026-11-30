@@ -366,3 +366,34 @@ def in_time_window(now: time, start: time | None, end: time | None) -> bool:
     if start < end:
         return start <= now < end
     return now >= start or now < end
+
+
+def privacy_overlay(
+    level: int,
+    tilt: int | None,
+    privacy: tuple[int | None, int | None] | None,
+    current: int | None,
+) -> tuple[int, int | None, bool]:
+    """Privacy on top of an automation target.
+
+    The more closed height wins (an evening close still closes, a morning open is held back),
+    the privacy slat angle wins if one is set. A privacy level of None means "height unchanged".
+    Returns (level, tilt, changed).
+    """
+    if privacy is None:
+        return level, tilt, False
+    privacy_level, privacy_tilt = privacy
+    if privacy_level is None:
+        privacy_level = current if current is not None else level
+    new_level = min(level, privacy_level)
+    new_tilt = privacy_tilt if privacy_tilt is not None else tilt
+    return new_level, new_tilt, (new_level, new_tilt) != (level, tilt)
+
+
+def my_button_fits(
+    level: int, my_level: int, open_level: int, close_level: int, tolerance: int, max_distance: int
+) -> bool:
+    """Use the drive's My button for `level`: close to the My position, but not open or closed."""
+    if level >= open_level - tolerance or level <= close_level + tolerance:
+        return False
+    return abs(level - my_level) <= max_distance

@@ -22,6 +22,7 @@ from .const import (
     ALARM_PRIORITY,
     AREAS,
     DOMAIN,
+    STATE_BLOCKED,
     STATE_EMERGENCY,
     STATE_FROST_LOCK,
     STATE_INSECT,
@@ -49,6 +50,30 @@ _LOGGER = logging.getLogger(__name__)
 ON_STATES = {"on", "open", "opened", "true", "1", "tilted", "tilt", "gekippt", "offen"}
 TILT_STATES = {"tilted", "tilt", "gekippt"}
 DAY_STATES = (STATE_UP, STATE_SUN, STATE_HEAT)
+# Moves that still run while the lock entity is on: explicit commands, buttons and safety.
+_LOCK_EXEMPT = {
+    "emergency", "alarm_fire", "resumed", "vent_button", "privacy_button", "my_button",
+    # awnings retract on wind, rain and frost in any case (damage)
+    "awning_wind", "awning_rain", "awning_frost",
+}
+# The My button of a drive is used when the target is at most this far from the My position.
+MY_BUTTON_RANGE = 15
+# Slats are sent at the latest this long after a height command ("slats after height").
+TILT_FALLBACK_SECONDS = 180
+
+
+def _lock_exempt(reason: str | None) -> bool:
+    reason = reason or ""
+    return reason in _LOCK_EXEMPT or reason.startswith("command_")
+
+
+def _tilt_value(value: Any) -> int | None:
+    """Slat angle from a field (-1 = do not change)."""
+    try:
+        tilt = int(value)
+    except (TypeError, ValueError):
+        return None
+    return tilt if tilt >= 0 else None
 
 
 def state_is_on(state: State | None) -> bool:
@@ -150,6 +175,21 @@ class ShutterController:
         self._unsubs: list[Callable[[], None]] = []
         self._window_timer: Callable[[], None] | None = None
         self._vent_timer: Callable[[], None] | None = None
+        # privacy by entity: active stage (level or None = height unchanged, tilt) and where a
+        # manually moved shutter goes back to afterwards
+        self._privacy_on: tuple[int | None, int | None] | None = None
+        self._privacy1 = False
+        self._privacy_back: tuple[int, int | None] | None = None
+        # lock entity: an automatic move was held back and is caught up afterwards
+        self._lock_pending = False
+        self._lock_timer: Callable[[], None] | None = None
+        # move check: target, retries left
+        self._verify_target: int | None = None
+        self._verify_left = 0
+        self._verify_unsub: Callable[[], None] | None = None
+        # drives without position feedback: the position we sent last
+        self._assumed: int | None = None
+        self._tilt_timer: Callable[[], None] | None = None
 
     # ---------------------------------------------------------- persistence
 
@@ -176,6 +216,12 @@ class ShutterController:
         back = data.get("insect_back")
         if isinstance(back, list) and len(back) == 3 and back[0] is not None:
             self._insect_back = (int(back[0]), back[1], str(back[2]))
+        privacy_back = data.get("privacy_back")
+        if isinstance(privacy_back, list) and len(privacy_back) == 2 and privacy_back[0] is not None:
+            self._privacy_back = (int(privacy_back[0]), privacy_back[1])
+        self._lock_pending = bool(data.get("lock_pending", False))
+        assumed = data.get("assumed")
+        self._assumed = int(assumed) if isinstance(assumed, (int, float)) else None
 
     def as_store(self) -> dict[str, Any]:
         """Data for the hub's Store."""
@@ -197,6 +243,9 @@ class ShutterController:
             "insect_day": self._insect_day.isoformat() if self._insect_day else None,
             "top_day": self._top_day.isoformat() if self._top_day else None,
             "insect_back": list(self._insect_back) if self._insect_back else None,
+            "privacy_back": list(self._privacy_back) if self._privacy_back else None,
+            "lock_pending": self._lock_pending,
+            "assumed": self._assumed,
         }
 
     def _changed(self) -> None:
@@ -232,6 +281,18 @@ class ShutterController:
                 async_track_state_change_event(self.hass, window_entities, self._on_window_change)
             )
         self._last_window = self.window_state()
+        if lock := self.cfg.get("lock_entity"):
+            self._unsubs.append(async_track_state_change_event(self.hass, [lock], self._on_lock_change))
+        privacy_entities = [e for e in (self.cfg.get("privacy_entity"), self.cfg.get("privacy2_entity")) if e]
+        if privacy_entities and self.device_type == "shutter":
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, privacy_entities, self._on_privacy_change)
+            )
+        # Privacy that is already on at start: remembered, but nothing moves at start-up.
+        self._privacy_on = self.privacy_target()
+        if self._lock_pending and not self._locked():
+            # The lock ended while Home Assistant was down: catch up a little after the start.
+            self._lock_timer = async_call_later(self.hass, 30, self._lock_release_cb)
 
         active = {a for a in ALARM_PRIORITY if self.hub.alarms_active[a] and self._alarm_enabled(a)}
         self.alarm = next((a for a in ALARM_PRIORITY if a in active), None)
@@ -274,6 +335,11 @@ class ShutterController:
         self._unsubs.clear()
         self._cancel_window_timer()
         self._cancel_vent_timer()
+        self._cancel_verify()
+        self._cancel_tilt_timer()
+        if self._lock_timer:
+            self._lock_timer()
+            self._lock_timer = None
         if self._insect_unsub:
             self._insect_unsub()
             self._insect_unsub = None
@@ -287,6 +353,15 @@ class ShutterController:
     def position(self) -> int | None:
         """Current cover position (0 = closed, 100 = open)."""
         state = self.hass.states.get(self.cover_entity)
+        if self.cfg.get("no_position"):
+            # Drive without position feedback (e.g. Somfy RTS): the position we sent last.
+            if state is None or state.state == STATE_UNAVAILABLE:
+                return None
+            if self._assumed is not None:
+                return self._assumed
+            if state.state in ("open", "closed"):
+                return 100 if state.state == "open" else 0
+            return int(self.cfg["open_level"])
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
         pos = state.attributes.get("current_position")
@@ -395,6 +470,191 @@ class ShutterController:
     def _frost_lock_active(self) -> bool:
         """Frost lock: below the lock temperature this shutter is not moved automatically (frozen)."""
         return self.device_type == "shutter" and bool(self.cfg.get("frost_lock")) and self.hub.frost_locked
+
+    def _locked(self) -> bool:
+        """Lock entity on (e.g. window cleaning, actuator lock): no automatic command."""
+        entity = self.cfg.get("lock_entity")
+        if not entity or self.device_type not in ("shutter", "awning"):
+            return False
+        # An unavailable lock entity never locks.
+        return state_is_on(self.hass.states.get(entity))
+
+    def _has_tilt(self) -> bool:
+        state = self.hass.states.get(self.cover_entity)
+        features = int(state.attributes.get("supported_features", 0)) if state is not None else 0
+        return bool(features & CoverEntityFeature.SET_TILT_POSITION)
+
+    def _keep_height(self, state: str) -> bool:
+        """'Height unchanged' for this state: only the slats move (venetian blinds that stay down)."""
+        key = {
+            STATE_UP: "open_keep_height",
+            STATE_DOWN: "close_keep_height",
+            STATE_INTERMEDIATE: "close_keep_height",
+            STATE_SUN: "sun_keep_height",
+        }.get(state)
+        return bool(key and self.device_type == "shutter" and self.cfg.get(key) and self._has_tilt())
+
+    # ------------------------------------------------------------ privacy
+
+    def _sun_in_front(self) -> bool:
+        """Sun in front of this window (elevation and direction of the sun protection)."""
+        azimuth, elevation = self.hub.sun_position()
+        return elevation >= float(self._opt("sun_end_elevation")) and logic.azimuth_in_range(
+            azimuth, self.cfg["azimuth"], self.cfg["azimuth_range"]
+        )
+
+    def privacy_target(self) -> tuple[int | None, int | None] | None:
+        """Active privacy stage: (level, tilt); level None = height unchanged. None = off."""
+        if self.device_type != "shutter":
+            return None
+        cfg = self.cfg
+        # Stage 2 has priority over stage 1 and also works without it.
+        if (entity2 := cfg.get("privacy2_entity")) and state_is_on(self.hass.states.get(entity2)):
+            return int(cfg.get("privacy2_level", 0)), _tilt_value(cfg.get("privacy2_tilt"))
+        entity = cfg.get("privacy_entity")
+        if not entity:
+            self._privacy1 = False
+            return None
+        state = self.hass.states.get(entity)
+        if state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # An unavailable entity keeps the last known state (no move on a short dropout).
+            self._privacy1 = state_is_on(state) != bool(cfg.get("privacy_invert"))
+        if not self._privacy1:
+            return None
+        if cfg.get("privacy_sun") and self._sun_in_front():
+            return int(cfg.get("privacy_sun_level", 0)), _tilt_value(cfg.get("privacy_sun_tilt"))
+        level = None if cfg.get("privacy_keep_height") else int(cfg.get("privacy_level", 30))
+        return level, _tilt_value(cfg.get("privacy_tilt"))
+
+    def _with_privacy(self, level: int, tilt: int | None, current: int | None) -> tuple[int, int | None, bool]:
+        """Privacy on top of an automation target: the more closed height wins, privacy slats win."""
+        return logic.privacy_overlay(level, tilt, self._privacy_on, current)
+
+    def _privacy_blocked(self) -> bool:
+        return (
+            self.emergency or self.alarm is not None or self.fire_latched or self._frost_lock_active()
+            or not self.hub.active or self._insect_back is not None
+        )
+
+    @callback
+    def _on_privacy_change(self, _event: Event[EventStateChangedData]) -> None:
+        self.hass.async_create_task(self.async_check_privacy())
+
+    async def async_check_privacy(self) -> None:
+        """Privacy entity (or the sun in front of the window) changed – runs on change and every minute."""
+        if self.device_type != "shutter":
+            return
+        target = self.privacy_target()
+        if target == self._privacy_on:
+            return
+        before, self._privacy_on = self._privacy_on, target
+        if self._privacy_blocked():
+            # Applied with the next automation move (alarm over, frost lock over …).
+            self.hub.async_update()
+            return
+        if self._locked():
+            self._lock_pending = True
+            self.state = STATE_BLOCKED
+            self._set_reason("blocked_lock")
+            return
+        if target is not None:
+            await self._privacy_enter(first=before is None)
+        else:
+            await self._privacy_leave()
+
+    async def _privacy_enter(self, *, first: bool) -> None:
+        """Move to the privacy position – also after the evening close or a manual move."""
+        current = self.position
+        if current is None:
+            return
+        manual = self._manual_active()
+        if first and manual:
+            self._privacy_back = (current, self.tilt)
+        if manual or self.desired_level is None:
+            base_level, base_tilt = current, None
+        else:
+            base_level, base_tilt = int(self.desired_level), self.desired_tilt
+        level, tilt, _ = self._with_privacy(base_level, base_tilt, current)
+        if await self._move(level, tilt, reason="privacy_on"):
+            self.state = STATE_PRIVACY
+            self._set_reason("privacy_on")
+
+    async def _privacy_leave(self) -> None:
+        """Privacy over: back to what the automation wants now (or where a manually moved shutter was)."""
+        back, self._privacy_back = self._privacy_back, None
+        if self._manual_active():
+            if back is not None and await self._move(back[0], back[1], force=True, reason="privacy_off"):
+                self.state = STATE_MANUAL
+            self._set_reason("privacy_off")
+            return
+        if self.desired_state is None:
+            self._infer_desired()
+        await self._apply(
+            int(self.desired_level if self.desired_level is not None else self.cfg["open_level"]),
+            self.desired_state or STATE_UP,
+            tilt=self.desired_tilt,
+            reason="privacy_off",
+        )
+        await self.async_evaluate_sun()
+
+    # ------------------------------------------------------------ lock entity
+
+    @callback
+    def _on_lock_change(self, event: Event[EventStateChangedData]) -> None:
+        new = event.data["new_state"]
+        if new is None or new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        if self._lock_timer:
+            self._lock_timer()
+            self._lock_timer = None
+        if self._locked():
+            if not (self.emergency or self.alarm or self.fire_latched):
+                self.state = STATE_BLOCKED
+            self._set_reason("lock_on")
+            return
+        # Short debounce, so a flickering lock does not move the shutter twice.
+        self._lock_timer = async_call_later(self.hass, 3, self._lock_release_cb)
+
+    @callback
+    def _lock_release_cb(self, _now: datetime | None = None) -> None:
+        self._lock_timer = None
+        self.hass.async_create_task(self._lock_released())
+
+    async def _lock_released(self) -> None:
+        """Lock over: catch up the automatic move that was held back (once)."""
+        if self._locked():
+            return
+        pending, self._lock_pending = self._lock_pending, False
+        if self.emergency or self.fire_latched:
+            self._changed()
+            return
+        if self.alarm:
+            # An alarm that started during the lock: move to its position now.
+            level = int(self.cfg["close_level"]) if self.device_type == "awning" else self.hub.alarm_level(self.alarm)
+            if not pending or await self._move(level, force=True, reason=f"alarm_{self.alarm}"):
+                self.state = self.alarm
+                self._set_reason(f"alarm_{self.alarm}")
+            return
+        if not pending or not self.cfg.get("lock_catch_up", True):
+            if self.state == STATE_BLOCKED:
+                # Without catch-up the shutter stays where it is.
+                self.state = STATE_NONE if pending else (self.desired_state or STATE_NONE)
+            self._set_reason("lock_cleared_stay" if pending else "lock_cleared")
+            return
+        if self.window_state() != "closed":
+            # The window logic catches up when it closes.
+            self.pending = True
+            self._set_reason("lock_cleared")
+            return
+        if self.desired_state is None:
+            self._infer_desired()
+        await self._apply(
+            int(self.desired_level if self.desired_level is not None else self.cfg["open_level"]),
+            self.desired_state or STATE_UP,
+            tilt=self.desired_tilt,
+            reason="lock_cleared",
+        )
+        await self.async_evaluate_sun()
 
     def _open_level(self) -> int:
         """Open position – limited to the frost position while frost is active."""
@@ -617,7 +877,8 @@ class ShutterController:
         self.manual = True
         self.paused = False
         self.manual_until = None
-        await self._move(level, force=True, reason=f"{kind}_button", override_lockout=override_lockout)
+        tilt = _tilt_value(self.cfg.get("privacy_tilt")) if kind == "privacy" else None
+        await self._move(level, tilt, force=True, reason=f"{kind}_button", override_lockout=override_lockout)
         self.state = STATE_PRIVACY if kind == "privacy" else STATE_MY
         self._set_reason(f"{kind}_button")
 
@@ -734,6 +995,10 @@ class ShutterController:
             key = "open_tilt" if state == STATE_UP else "close_tilt" if state in (STATE_DOWN, STATE_INTERMEDIATE) else None
             value = int(self.cfg.get(key, -1)) if key else -1
             tilt = value if value >= 0 else None
+        current = self.position
+        if current is not None and reason != "stage2" and self._keep_height(state):
+            # Height unchanged: only the slats move; returns (window, lock) keep this height too.
+            level = current
         self.desired_level = level
         self.desired_state = state
         self.desired_tilt = tilt
@@ -749,13 +1014,21 @@ class ShutterController:
             self.state = STATE_FROST_LOCK
             self._set_reason("blocked_frost_lock")
             return
+        if self._locked() and not _lock_exempt(self.reason):
+            self._lock_pending = True
+            self.state = STATE_BLOCKED
+            self._set_reason("blocked_lock")
+            return
         if self._manual_active():
             self._set_reason("blocked_manual")
             return
-        current = self.position
         if current is None:
             self._set_reason("cover_unavailable")
             return
+        privacy = False
+        if not self.reason.startswith("command_"):
+            # Privacy has priority over opening, sun protection and stages; explicit commands move as asked.
+            level, tilt, privacy = self._with_privacy(level, tilt, current)
 
         window = self.window_state()
         if window != "closed" and not ignore_lockout:
@@ -770,17 +1043,17 @@ class ShutterController:
                 )
                 if level < vent_level:
                     self._cancel_insect()
-                    await self._move(level, tilt)
-                    self.state = state
-                    self.pending = True
-                    self._schedule_vent(vent_level)
+                    if await self._move(level, tilt):
+                        self.state = STATE_PRIVACY if privacy else state
+                        self.pending = True
+                        self._schedule_vent(vent_level)
                     self._changed()
                     return
 
         self.pending = False
         self._cancel_insect()
-        await self._move(level, tilt)
-        self.state = state
+        if await self._move(level, tilt):
+            self.state = STATE_PRIVACY if privacy else state
         self._changed()
 
     def _cancel_insect(self) -> None:
@@ -798,9 +1071,9 @@ class ShutterController:
             self._vent_timer = None
             if self.window_state() == "closed" or self.alarm or self.fire_latched or self._frost_lock_active():
                 return
-            await self._move(vent_level)
-            self.state = STATE_TRIGGERED
-            self._set_reason("vent_position")
+            if await self._move(vent_level, reason="vent_position"):
+                self.state = STATE_TRIGGERED
+                self._set_reason("vent_position")
 
         self._vent_timer = async_track_point_in_time(
             self.hass, _vent, dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
@@ -814,12 +1087,19 @@ class ShutterController:
         force: bool = False,
         reason: str | None = None,
         override_lockout: bool = False,
-    ) -> None:
-        """Send the actual cover command."""
+    ) -> bool:
+        """Send the actual cover command. False = nothing sent (lock, lockout, cover missing)."""
         state = self.hass.states.get(self.cover_entity)
         if state is None:
-            return
-        features = int(state.attributes.get("supported_features", 0))
+            return False
+        why = reason or self.reason
+        if self._locked() and not _lock_exempt(why):
+            # Lock entity (window cleaning, actuator lock): no automatic command; caught up afterwards.
+            _LOGGER.info("%s: locked – not moving to %s%% (%s)", self.name, level, why)
+            self._lock_pending = True
+            self.state = STATE_BLOCKED
+            self._set_reason("blocked_lock")
+            return False
         current = self.position
         if not override_lockout and self.lockout_blocks(level, current):
             # Last line of defence: no automatic move (schedule, alarm, group, late close …)
@@ -828,22 +1108,22 @@ class ShutterController:
             self.pending = True
             self.state = STATE_LOCKED
             self._set_reason("window_lockout")
-            return
+            return False
         self._expected = level
         self._command_until = dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
         self._pending_tilt = tilt if tilt is not None and tilt >= 0 else None
+        self._cancel_tilt_timer()
+        self._cancel_verify()
 
         if not force and current is not None and abs(current - level) <= self._tolerance():
             await self._send_tilt()
-            return
+            return True
         self.last_move = dt_util.utcnow()
-        if features & CoverEntityFeature.SET_POSITION:
-            await self.hub.async_cover_call(
-                "set_cover_position", {"entity_id": self.cover_entity, "position": level}, checked=True
-            )
-        else:
-            service = "open_cover" if level >= 50 else "close_cover"
-            await self.hub.async_cover_call(service, {"entity_id": self.cover_entity}, checked=True)
+        await self._send_position(level, my=why == "my_button")
+        if self._pending_tilt is not None and self.cfg.get("tilt_after_height"):
+            # Slats only once the height is reached – at the latest after a few minutes.
+            self._tilt_timer = async_call_later(self.hass, TILT_FALLBACK_SECONDS, self._tilt_timeout)
+        self._start_verify(level)
         # For own automations, notifications or a log book.
         self.hass.bus.async_fire(
             f"{DOMAIN}_cover_moved",
@@ -852,13 +1132,137 @@ class ShutterController:
                 "name": self.name,
                 "position": level,
                 "previous_position": current,
-                "reason": reason or self.reason,
+                "reason": why,
                 "area": self.area(),
             },
         )
         _LOGGER.debug("%s -> %s%%", self.name, level)
+        return True
+
+    def _use_my_button(self, level: int, features: int, explicit: bool) -> bool:
+        """The drive's own My button instead of a position (Somfy RTS, Jarolift …)."""
+        if not self.cfg.get("my_button_entity"):
+            return False
+        if explicit:
+            return True
+        if not self.cfg.get("no_position") and features & CoverEntityFeature.SET_POSITION:
+            return False
+        return logic.my_button_fits(
+            level,
+            int(self.cfg.get("my_level", 50)),
+            int(self.cfg["open_level"]),
+            int(self.cfg["close_level"]),
+            self._tolerance(),
+            MY_BUTTON_RANGE,
+        )
+
+    async def _send_position(self, level: int, *, my: bool = False) -> None:
+        """Position command: My button, set position or open/close – and remember it without feedback."""
+        state = self.hass.states.get(self.cover_entity)
+        features = int(state.attributes.get("supported_features", 0)) if state is not None else 0
+        if self._use_my_button(level, features, my):
+            entity_id = self.cfg["my_button_entity"]
+            domain = entity_id.split(".", 1)[0]
+            service = "press" if domain in ("button", "input_button") else "turn_on"
+            await self.hub.async_cover_call(service, {"entity_id": entity_id}, checked=True, domain=domain)
+            reached = int(self.cfg.get("my_level", 50))
+        elif features & CoverEntityFeature.SET_POSITION:
+            await self.hub.async_cover_call(
+                "set_cover_position", {"entity_id": self.cover_entity, "position": level}, checked=True
+            )
+            reached = level
+        else:
+            service = "open_cover" if level >= 50 else "close_cover"
+            await self.hub.async_cover_call(service, {"entity_id": self.cover_entity}, checked=True)
+            reached = 100 if level >= 50 else 0
+        if self.cfg.get("no_position"):
+            self._assumed = reached
+            self._expected = reached
+
+    def note_external_move(self, target: int) -> None:
+        """A group cover moved this drive directly – a drive without feedback needs to know."""
+        if self.cfg.get("no_position"):
+            self._assumed = target
+            self._expected = target
+
+    # ------------------------------------------------------------ move check
+
+    def _start_verify(self, level: int, retries: int | None = None) -> None:
+        """Check after the travel time whether the position was reached; resend otherwise."""
+        self._cancel_verify()
+        if not self.cfg.get("verify_move") or self.cfg.get("no_position") or self.device_type not in ("shutter", "awning"):
+            return
+        self._verify_target = level
+        self._verify_left = int(self.cfg.get("verify_retries", 2)) if retries is None else retries
+        delay = max(int(self._opt("wait_time")), 10) + 5
+        self._verify_unsub = async_call_later(self.hass, delay, self._verify_cb)
+
+    def _cancel_verify(self) -> None:
+        if self._verify_unsub:
+            self._verify_unsub()
+            self._verify_unsub = None
+        self._verify_target = None
+
+    @callback
+    def _verify_cb(self, _now: datetime | None = None) -> None:
+        self._verify_unsub = None
+        self.hass.async_create_task(self._verify())
+
+    async def _verify(self) -> None:
+        target = self._verify_target
+        if target is None or self._expected != target:
+            # A newer command or a manual move replaced this one.
+            self._verify_target = None
+            return
+        state = self.hass.states.get(self.cover_entity)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            self._verify_target = None
+            return
+        if state.state in ("opening", "closing"):
+            # Still travelling: look again a little later.
+            self._verify_unsub = async_call_later(self.hass, 15, self._verify_cb)
+            return
+        position = self.position
+        if position is None or abs(position - target) <= self._tolerance():
+            self._verify_target = None
+            return
+        if self._verify_left <= 0 or self.lockout_blocks(target, position) or (
+            self._locked() and not _lock_exempt(self.reason)
+        ):
+            _LOGGER.warning("%s: position %s%% not reached (now %s%%)", self.name, target, position)
+            self._verify_target = None
+            # It stands where it stopped: that is the new reference, not a manual move.
+            self._expected = position
+            self._set_reason("move_failed")
+            return
+        left = self._verify_left - 1
+        _LOGGER.info("%s: position %s%% not reached (now %s%%) – sending again", self.name, target, position)
+        self._command_until = dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
+        await self._send_position(target)
+        self._start_verify(target, left)
+        self._set_reason("move_retry")
+
+    # ------------------------------------------------------------ slats
+
+    def _tilt_ready(self) -> bool:
+        """'Slats after height': only once the height is reached."""
+        if not self.cfg.get("tilt_after_height"):
+            return True
+        position = self.position
+        return position is not None and self._expected is not None and abs(position - self._expected) <= self._tolerance()
+
+    def _cancel_tilt_timer(self) -> None:
+        if self._tilt_timer:
+            self._tilt_timer()
+            self._tilt_timer = None
+
+    @callback
+    def _tilt_timeout(self, _now: datetime | None = None) -> None:
+        self._tilt_timer = None
+        self.hass.async_create_task(self._send_tilt())
 
     async def _send_tilt(self) -> None:
+        self._cancel_tilt_timer()
         tilt = self._pending_tilt
         if tilt is None:
             return
@@ -925,7 +1329,7 @@ class ShutterController:
             return
         if new is None or new.state in ("opening", "closing"):
             return
-        if self._pending_tilt is not None:
+        if self._pending_tilt is not None and self._tilt_ready():
             self.hass.async_create_task(self._send_tilt())
         pos = self.position
         if pos is None:
@@ -933,6 +1337,10 @@ class ShutterController:
         if pos >= 100 - self._tolerance():
             # Fully up today: the insect protection run is not needed any more.
             self._top_day = dt_util.now().date()
+        if self.cfg.get("no_position"):
+            # No position feedback: we cannot tell a manual move from our own one.
+            self.hub.async_update()
+            return
         old = event.data["old_state"]
         old_pos = old.attributes.get("current_position") if old else None
         if self.emergency:
@@ -940,6 +1348,10 @@ class ShutterController:
             return
         if self._command_until and dt_util.utcnow() < self._command_until:
             # Our own movement is still running.
+            self.hub.async_update()
+            return
+        if self._verify_target is not None:
+            # Our own move is being checked (and resent if needed) – not a manual move.
             self.hub.async_update()
             return
         tol = self._tolerance()
@@ -1016,7 +1428,7 @@ class ShutterController:
     async def _window_opened(self, window: str) -> None:
         if (
             self.emergency or self.alarm or self.fire_latched or self._manual_active()
-            or not self.hub.active or self._frost_lock_active()
+            or not self.hub.active or self._frost_lock_active() or self._locked()
         ):
             self.hub.async_update()
             return
@@ -1028,10 +1440,10 @@ class ShutterController:
         )
         current = self.position
         if current is not None and current < level - self._tolerance():
-            await self._move(level)
-            self.state = STATE_TRIGGERED
-            self.pending = True
-            self._set_reason(f"window_{window}")
+            if await self._move(level, reason=f"window_{window}"):
+                self.state = STATE_TRIGGERED
+                self.pending = True
+                self._set_reason(f"window_{window}")
         else:
             self.hub.async_update()
 
@@ -1486,7 +1898,7 @@ class ShutterController:
             self.emergency or self.alarm is not None or self.fire_latched or self._manual_active()
             or not self.hub.active or not (self.auto_up if direction == "up" else self.auto_down)
             or self.window_state() != "closed" or self._frost_lock_active()
-            or self._insect_back is not None
+            or self._insect_back is not None or self._locked()
         )
 
     def _lux_held(self, prefix: str, attr: str, below: bool) -> bool:
@@ -1639,6 +2051,7 @@ class ShutterController:
             self.emergency or self.alarm or self.fire_latched or self._manual_active() or self.paused
             or not self.hub.active or self.hub.alarms_active.get("frost") or self._frost_lock_active()
             or self.window_state() != "closed" or self.pending
+            or self._locked() or self._privacy_on is not None
         ):
             return
         position = self.position
@@ -1650,7 +2063,9 @@ class ShutterController:
             self._changed()
             return
         self._insect_back = (position, self.tilt, self.state)
-        await self._move(100, force=True, reason="insect")
+        if not await self._move(100, force=True, reason="insect"):
+            self._insect_back = None
+            return
         self.state = STATE_INSECT
         self._set_reason("insect")
         self._insect_unsub = async_call_later(
@@ -1672,9 +2087,13 @@ class ShutterController:
             # Something more important took over meanwhile.
             self._changed()
             return
-        await self._move(int(level), tilt, force=True, reason="insect_back")
+        if not await self._move(int(level), tilt, force=True, reason="insect_back"):
+            return
         self.state = state if state not in (STATE_INSECT, STATE_LOCKED) else (self.desired_state or STATE_NONE)
         self._set_reason("insect_done")
+        if self._privacy_on is not None:
+            # Privacy started during the short run: apply it now.
+            await self._privacy_enter(first=True)
 
     # ------------------------------------------------------------- roof windows
 
@@ -1743,9 +2162,9 @@ class ShutterController:
             if self.alarm or self.fire_latched or self._manual_active():
                 return
             if active and self.desired_state in (STATE_DOWN, STATE_INTERMEDIATE) and not self._frost_lock_active():
-                await self._move(self.hub.alarm_level("frost"))
-                self.state = "frost"
-                self._set_reason("alarm_frost")
+                if await self._move(self.hub.alarm_level("frost"), reason="alarm_frost"):
+                    self.state = "frost"
+                    self._set_reason("alarm_frost")
             elif not active and self.state == "frost":
                 level, state = self._close_target()
                 await self._apply(level, state, reason="frost_cleared")
@@ -1768,9 +2187,9 @@ class ShutterController:
         elif new:
             # Awnings retract (closed position) on wind and rain instead of the shutter level.
             level = int(self.cfg["close_level"]) if self.cfg.get("device_type") == "awning" else self.hub.alarm_level(new)
-            await self._move(level, force=True, reason=f"alarm_{new}")
-            self.state = new
-            self._set_reason(f"alarm_{new}")
+            if await self._move(level, force=True, reason=f"alarm_{new}"):
+                self.state = new
+                self._set_reason(f"alarm_{new}")
         elif self.desired_level is not None and self.desired_state:
             await self._apply(
                 int(self.desired_level), self.desired_state, tilt=self.desired_tilt, reason="alarm_cleared"
@@ -1830,6 +2249,11 @@ class ShutterController:
             "insect_done": self._insect_day == dt_util.now().date(),
             "open_partly": self.desired_state == STATE_OPEN_PARTLY,
             "roof_guard": self.hub.roof_guard() if self.device_type == "roof_window" else None,
+            "privacy_active": self._privacy_on is not None,
+            "locked": self._locked(),
+            "lock_pending": self._lock_pending,
+            "no_position": bool(self.cfg.get("no_position")),
+            "tilt_level": self.desired_tilt,
         }
 
 

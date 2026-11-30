@@ -231,3 +231,33 @@ def test_time_window_wraps():
     assert logic.in_time_window(time(23, 0), time(22, 0), time(2, 0))
     assert not logic.in_time_window(time(12, 0), time(22, 0), time(2, 0))
     assert logic.in_time_window(time(3, 0), None, time(2, 0))
+
+
+def test_privacy_overlay_more_closed_wins():
+    # off: unchanged
+    assert logic.privacy_overlay(100, None, None, 100) == (100, None, False)
+    # morning open is held at the privacy height, privacy slats win
+    assert logic.privacy_overlay(100, 80, (30, 10), 0) == (30, 10, True)
+    # evening close still closes; slats stay on the privacy angle
+    assert logic.privacy_overlay(0, 80, (30, 10), 30) == (0, 10, True)
+    # privacy without slat angle keeps the automation angle
+    assert logic.privacy_overlay(0, 80, (30, None), 30) == (0, 80, False)
+
+
+def test_privacy_overlay_keep_height():
+    # height unchanged: the shutter stays where it is, only the slats turn
+    assert logic.privacy_overlay(100, None, (None, 0), 20) == (20, 0, True)
+    # closing still goes down
+    assert logic.privacy_overlay(0, None, (None, 0), 20) == (0, 0, True)
+    # unknown position: nothing to hold
+    assert logic.privacy_overlay(100, None, (None, 0), None) == (100, 0, True)
+
+
+def test_my_button_fits():
+    # sun protection 30 % with a My position of 35 %
+    assert logic.my_button_fits(30, 35, 100, 0, 3, 15)
+    # too far away
+    assert not logic.my_button_fits(30, 60, 100, 0, 3, 15)
+    # open and closed always use open/close, even near the My position
+    assert not logic.my_button_fits(100, 90, 100, 0, 3, 15)
+    assert not logic.my_button_fits(2, 10, 100, 0, 3, 15)
