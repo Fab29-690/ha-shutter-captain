@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.1
+
+- **Entity fields now have a real drop-down** (e.g. *Cover* when adding a shutter): click the field to
+  see all matching entities, type to search by name or entity ID, pick with mouse or arrow keys. The
+  browser suggestion list used before did not show up in Firefox, Safari and the companion apps, so
+  the entity had to be typed by hand.
+- **Covers without automation** (control view and device lists) have a new *Set up automation*
+  button that opens *Add shutter* with this cover and its name already filled in.
+
 ## 3.3.0
 
 Two new sections in the shutter editor: *Privacy by entity* and *Drive, lock & slats*. Everything is

@@ -593,6 +593,15 @@ button.chip.on { background: color-mix(in srgb, var(--sp-accent) 18%, transparen
 .ents .chip ha-icon { --mdc-icon-size: 14px; }
 .boolrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 .entity-name { font-size: 12px; color: var(--sp-muted); }
+.combo { position: relative; }
+.combo-chev { color: var(--sp-muted); cursor: pointer; }
+.combo-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; display: none; max-height: 300px; overflow-y: auto;
+  padding: 4px; background: var(--sp-card); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.2); border: 1px solid var(--sp-line); }
+.combo-list.open { display: block; }
+.combo-list .opt { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.combo-list .opt small { color: var(--sp-muted); font-size: 12px; }
+.combo-list .opt:hover, .combo-list .opt.active { background: var(--sp-chip); }
+.combo-list .none { padding: 8px 10px; color: var(--sp-muted); font-size: 13px; }
 .savebar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(140%); z-index: 6;
   display: flex; gap: 10px; align-items: center; padding: 10px 12px 10px 18px; border-radius: 999px;
   background: var(--sp-card); box-shadow: 0 10px 34px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.4,0,.2,1), visibility .25s; font-size: 14px; visibility: hidden; }
@@ -1256,7 +1265,7 @@ class ShutterCaptainPanel extends HTMLElement {
     return /^(living|sleep|children)_/.test(key) ? key.split("_").slice(1).join("_") : key;
   }
 
-  async _openEditor(mode, ids = []) {
+  async _openEditor(mode, ids = [], preset = null) {
     if (!this._config) await this._loadConfig();
     const cfg = this._config;
     const find = (id) => cfg.shutters.find((s) => s.subentry_id === id);
@@ -1264,7 +1273,8 @@ class ShutterCaptainPanel extends HTMLElement {
     if (mode === "new") data = { ...cfg.shutter_defaults, device_type: this._editType || "shutter", ...(this._editType === "garage" ? { up_mode: "off", down_mode: "off" } : this._editType === "awning" ? { up_mode: "off", down_mode: "off", open_level: 100, close_level: 0, sun_level: 100, sun_mode: "azimuth" } : this._editType === "roof_window" ? { up_mode: "off", down_mode: "off", open_level: 100, close_level: 0, area: "none" } : {}) };
     else if (mode === "duplicate") data = { ...find(ids[0]).data, name: "", cover_entity: null };
     else data = { ...find(ids[0]).data };
-    this._editing = { mode, ids, data, original: { ...data }, changed: new Set() };
+    if (mode === "new" && preset) Object.assign(data, preset);
+    this._editing = { mode, ids, data, original: { ...data }, changed: new Set(preset ? Object.keys(preset) : []) };
     this._renderEditor();
   }
 
@@ -1380,18 +1390,15 @@ class ShutterCaptainPanel extends HTMLElement {
       const chosen = Array.isArray(value) ? value : [];
       control = `<div class="ms">${f.options.map((o) => `<button type="button" class="chip ${chosen.includes(o) ? "on" : ""}" data-ms-key="${f.key}" data-ms-val="${esc(o)}">${esc(opts[o] || o)}</button>`).join("")}</div>`;
     } else if (f.kind === "entities") {
-      const list = `dl_${f.key}`;
       const chosen = Array.isArray(value) ? value : [];
-      const ids = Object.keys(this._hass.states).filter((e) => !f.domains.length || f.domains.includes(e.split(".")[0])).sort();
       control = `<div class="ents" data-ents-key="${f.key}"><div class="chips">${chosen.map((e) => `<span class="chip">${esc(this._friendly(e))}<button type="button" data-ents-del="${esc(e)}" title="${esc(e)}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join("")}</div>
-        <div class="input"><ha-icon icon="mdi:plus"></ha-icon><input id="${id}" list="${list}" data-ents-add="${f.key}" placeholder="${esc(f.domains[0] || "sensor")}.…" autocomplete="off"></div>
-        <datalist id="${list}">${ids.filter((e) => !chosen.includes(e)).map((e) => `<option value="${esc(e)}">${esc(this._friendly(e))}</option>`).join("")}</datalist></div>`;
+        <div class="combo"><div class="input"><ha-icon icon="mdi:plus"></ha-icon><input id="${id}" data-ents-add="${f.key}" data-combo="${esc(f.domains.join(","))}"
+          placeholder="${esc(this.t("pick_entity"))}" autocomplete="off" role="combobox" aria-expanded="false"><ha-icon class="combo-chev" icon="mdi:menu-down"></ha-icon></div>
+          <div class="combo-list" role="listbox"></div></div></div>`;
     } else if (f.kind === "entity") {
-      const list = `dl_${f.key}`;
-      const ids = Object.keys(this._hass.states).filter((e) => !f.domains.length || f.domains.includes(e.split(".")[0])).sort();
-      control = `<div class="input"><ha-icon icon="mdi:shape-outline"></ha-icon><input id="${id}" list="${list}" data-key="${f.key}" value="${esc(v)}"
-        placeholder="${esc(f.domains[0] || "sensor")}.…" autocomplete="off"></div>
-        <datalist id="${list}">${ids.map((e) => `<option value="${esc(e)}">${esc(this._friendly(e))}</option>`).join("")}</datalist>
+      control = `<div class="combo"><div class="input"><ha-icon icon="mdi:shape-outline"></ha-icon><input id="${id}" data-key="${f.key}" value="${esc(v)}" data-combo="${esc(f.domains.join(","))}"
+        placeholder="${esc(this.t("pick_entity"))}" autocomplete="off" role="combobox" aria-expanded="false"><ha-icon class="combo-chev" icon="mdi:menu-down"></ha-icon></div>
+        <div class="combo-list" role="listbox"></div></div>
         <div class="entity-name" data-name-for="${f.key}">${v ? esc(this._friendly(v)) : ""}</div>`;
     } else {
       control = `<div class="input"><input id="${id}" data-key="${f.key}" value="${esc(v)}" ${f.kind === "daymonth" ? 'placeholder="TT.MM."' : ""}></div>`;
@@ -1428,6 +1435,7 @@ class ShutterCaptainPanel extends HTMLElement {
     };
     const wireEnts = (box) => {
       const key = box.dataset.entsKey;
+      this._wireCombo(box.querySelector("[data-combo]"), () => data[key] || []);
       box.querySelectorAll("[data-ents-del]").forEach((b) => b.addEventListener("click", () =>
         setEnts(key, (data[key] || []).filter((e) => e !== b.dataset.entsDel))));
       const input = box.querySelector("[data-ents-add]");
@@ -1441,6 +1449,7 @@ class ShutterCaptainPanel extends HTMLElement {
       input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); add(); } });
     };
     root.querySelectorAll("[data-ents-key]").forEach(wireEnts);
+    root.querySelectorAll("[data-key][data-combo]").forEach((input) => this._wireCombo(input, () => []));
     root.querySelectorAll("[data-key]").forEach((input) => {
       const key = input.dataset.key;
       const f = fields[key];
@@ -1464,6 +1473,73 @@ class ShutterCaptainPanel extends HTMLElement {
       };
       const isText = input.tagName === "INPUT" && input.type !== "checkbox";
       input.addEventListener(isText ? "input" : "change", handler);
+    });
+  }
+
+  // Own drop-down for entity fields: <datalist> does not work inside a shadow root in Firefox,
+  // Safari and the companion apps, so the list of matching entities is drawn here.
+  _wireCombo(input, exclude) {
+    if (!input) return;
+    const list = input.closest(".combo").querySelector(".combo-list");
+    const domains = (input.dataset.combo || "").split(",").filter(Boolean);
+    let active = -1;
+    let items = [];
+    const close = () => { list.classList.remove("open"); input.setAttribute("aria-expanded", "false"); active = -1; };
+    const mark = () => list.querySelectorAll(".opt").forEach((o, i) => {
+      o.classList.toggle("active", i === active);
+      if (i === active) o.scrollIntoView({ block: "nearest" });
+    });
+    const render = (filter) => {
+      const q = filter ? input.value.trim().toLowerCase() : "";
+      const skip = new Set(exclude());
+      items = Object.keys(this._hass.states)
+        .filter((e) => (!domains.length || domains.includes(e.split(".")[0])) && !skip.has(e))
+        .filter((e) => !q || e.toLowerCase().includes(q) || this._friendly(e).toLowerCase().includes(q))
+        .sort((a, b) => this._friendly(a).localeCompare(this._friendly(b)))
+        .slice(0, 200);
+      list.innerHTML = items.length
+        ? items.map((e, i) => `<div class="opt" role="option" data-i="${i}"><span>${esc(this._friendly(e))}</span><small>${esc(e)}</small></div>`).join("")
+        : `<div class="none">${esc(this.t("no_entities"))}</div>`;
+      active = -1;
+      list.classList.add("open");
+      input.setAttribute("aria-expanded", "true");
+    };
+    const pick = (i) => {
+      input.value = items[i];
+      close();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    // A field that already holds an entity shows the whole list on focus, not just that one.
+    input.addEventListener("focus", () => render(false));
+    input.addEventListener("click", () => { if (!list.classList.contains("open")) render(false); });
+    input.addEventListener("input", (ev) => { if (ev.isTrusted) render(true); });
+    input.addEventListener("blur", () => setTimeout(close, 150));
+    input.closest(".combo").querySelector(".combo-chev")?.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      if (list.classList.contains("open")) close(); else { input.focus(); render(false); }
+    });
+    list.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      const o = ev.target.closest(".opt");
+      if (o) pick(Number(o.dataset.i));
+    });
+    input.addEventListener("keydown", (ev) => {
+      const open = list.classList.contains("open");
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!open) render(false);
+        if (!items.length) return;
+        active = ev.key === "ArrowDown" ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1);
+        mark();
+      } else if (ev.key === "Enter" && open && active >= 0) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        pick(active);
+      } else if (ev.key === "Escape" && open) {
+        ev.stopPropagation();
+        close();
+      }
     });
   }
 
@@ -1711,6 +1787,7 @@ Object.assign(T.de, {
   c_search: "Suchen …", c_none: "Keine passenden Geräte.",
   c_confirm_open: "„{name}“ wirklich öffnen?", c_confirm_close: "„{name}“ wirklich schließen?",
   c_managed: "Automatik",
+  c_setup: "Automatik einrichten", pick_entity: "Entität auswählen oder suchen …", no_entities: "Keine passende Entität gefunden",
   t_all: "Alle", other_devices: "ohne Automatik",
   edit_awnings: "Markisen bearbeiten", edit_garages: "Garagentore bearbeiten",
   add_awning: "Markise hinzufügen", add_garage: "Garagentor hinzufügen",
@@ -1745,6 +1822,7 @@ Object.assign(T.en, {
   c_search: "Search …", c_none: "No matching devices.",
   c_confirm_open: "Really open “{name}”?", c_confirm_close: "Really close “{name}”?",
   c_managed: "Automatic",
+  c_setup: "Set up automation", pick_entity: "Pick or search an entity …", no_entities: "No matching entity found",
   t_all: "All", other_devices: "without automation",
   edit_awnings: "Edit awnings", edit_garages: "Edit garage doors",
   add_awning: "Add awning", add_garage: "Add garage door",
@@ -1895,11 +1973,18 @@ Object.assign(ShutterCaptainPanel.prototype, {
         ${features & 8 ? `<button class="btn icon" data-cact="stop_cover" data-id="${esc(id)}" ${dis}><ha-icon icon="mdi:stop"></ha-icon></button>` : ""}
         ${features & 2 ? `<button class="btn icon" data-cact="close_cover" data-id="${esc(id)}" ${dis}><ha-icon icon="mdi:arrow-down"></ha-icon></button>` : ""}
         ${features & 4 && pos !== null ? `<input type="range" min="0" max="100" step="1" value="${pos}" data-cpos="${esc(id)}" ${dis}>` : ""}
+        ${!managed && cat !== "groups" && this._config?.is_admin !== false ? `<button class="btn icon" data-cact="setup" data-id="${esc(id)}" title="${esc(this.t("c_setup"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : ""}
       </div></div>`;
   },
 
   _controlAction(id, service) {
     const cat = this._coverCategory(id);
+    if (service === "setup") {
+      // Open "Add" with this cover already chosen, in the list that fits its type.
+      this._setView({ awnings: "awnings", garage: "garages", roofs: "roofs" }[cat] || "shutters");
+      this._openEditor("new", [], { cover_entity: id, name: this._friendly(id) });
+      return;
+    }
     if (service === "close_cover") {
       if (!this._okToClose(id)) return;
       // Confirmed for a group: move the members directly (the group itself skips locked ones).
