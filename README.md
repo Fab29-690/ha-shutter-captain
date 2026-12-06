@@ -12,9 +12,9 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
-[![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
+[![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 
-▶️ **[Watch the explainer video (65 s, German captions)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)**
+▶️ **[Watch the explainer video (1:54, English)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)** · [German version](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
 ![Overview](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/overview.png)
 
