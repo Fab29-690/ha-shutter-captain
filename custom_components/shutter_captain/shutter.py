@@ -1372,6 +1372,13 @@ class ShutterController:
             if logic.is_known_level(pos, [level], step, tol):
                 # Moved by hand to a configured height: automation stays active.
                 self.state = state_name
+                if state_name in (STATE_UP, STATE_DOWN):
+                    # Open/closed by hand becomes the automation target until the next
+                    # scheduled event – a window closing later must not undo it.
+                    # (Sun level is left out: shading decides that one itself.)
+                    self.desired_state = state_name
+                    self.desired_level = level
+                    self.desired_tilt = None
                 self._set_reason("moved_to_known_level")
                 return
 
@@ -1451,10 +1458,12 @@ class ShutterController:
         if self.emergency or self.alarm or self.fire_latched or self._manual_active() or not self.hub.active:
             self.hub.async_update()
             return
-        # Only the settings decide – not whether the shutter was moved because the
-        # window opened. "Open" alone means: go up on open, stay up on close.
+        # "Catch up" only returns when something was postponed (pending): a move held
+        # back by the lockout or a move made because the window opened. "Open" alone
+        # means: go up on open, stay up on close.
         restore = logic.restore_after_window_close(
-            self.cfg["window_action"], self.cfg["drive_after_close"], self.cfg["lockout"]
+            self.cfg["window_action"], self.cfg["drive_after_close"], self.cfg["lockout"],
+            postponed=self.pending,
         )
         if restore and self.desired_level is not None and self.desired_state:
             await self._apply(

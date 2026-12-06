@@ -161,6 +161,11 @@ def test_restore_after_window_close():
     assert logic.restore_after_window_close("close", False, "off")
     assert logic.restore_after_window_close("open_close", False, "off")
     assert not logic.restore_after_window_close("off", False, "open_close")
+    # catch up only when something was postponed while the door was open
+    assert not logic.restore_after_window_close("open", True, "open", postponed=False)
+    assert logic.restore_after_window_close("open", True, "open", postponed=True)
+    # darkening on close does not depend on it
+    assert logic.restore_after_window_close("close", False, "off", postponed=False)
 
 
 def test_condition_met():

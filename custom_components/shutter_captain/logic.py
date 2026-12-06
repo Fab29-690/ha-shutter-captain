@@ -236,17 +236,21 @@ def move_allowed(lockout: str, current: float, target: float, window_open: bool)
     return False
 
 
-def restore_after_window_close(window_action: str, drive_after_close: bool, lockout: str) -> bool:
+def restore_after_window_close(
+    window_action: str, drive_after_close: bool, lockout: str, postponed: bool = True
+) -> bool:
     """Move back to the automation position after the window/door closed?
 
     * window action "close" / "open_close": yes (e.g. darkening after closing the door).
-    * "catch up after window closes": yes, unless the lockout blocks everything
-      (then nothing was postponed that could be caught up).
+    * "catch up after window closes": only if something was actually postponed – a move
+      held back by the lockout or the shutter moved because the window opened – and
+      not if the lockout blocks everything (then nothing could have been held back).
+      A shutter opened by hand before the door opened stays where it is.
     * otherwise (e.g. action "open" only): no – the shutter stays where it is.
     """
     if window_action in ("close", "open_close"):
         return True
-    return bool(drive_after_close) and lockout != "off"
+    return bool(drive_after_close) and lockout != "off" and postponed
 
 
 # --- conditions / months ----------------------------------------------------

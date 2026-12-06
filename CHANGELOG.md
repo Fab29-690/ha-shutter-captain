@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.3.2
+
+- **Closing the door no longer moves a shutter that was opened by hand.** With *catch up after
+  closing* (e.g. profile *terrace door*) the shutter only returns when something was actually
+  postponed while the door was open – a move held back by the lockout, or the shutter moved because
+  the door opened. Before, it always went to the last automation target, so a shutter opened by hand
+  in the morning (opening mode *off*) closed again as soon as the door was shut.
+- **Opened or closed by hand to the configured position** now also becomes the automation target
+  until the next scheduled event (automation stays active as before). The sun-protection position
+  is left out – shading still decides that one itself.
+
 ## 3.3.1
 
 - **Entity fields now have a real drop-down** (e.g. *Cover* when adding a shutter): click the field to
