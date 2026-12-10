@@ -232,11 +232,13 @@
       "appearance": {
         "title": "Appearance",
         "data": {
+          "panel_theme": "Panel design",
           "accent": "Accent colour",
           "weather_entity": "Weather entity",
           "forecast_entity": "Forecast entity"
         },
         "data_description": {
+          "panel_theme": "Dark: the Captain design with amber accents · Light: light surfaces, same layout · Automatic: follows the Home Assistant light/dark mode. Applies on every device.",
           "accent": "Colour for panel and dashboard card. 'Home Assistant' = your theme colour.",
           "weather_entity": "Shows rain, snow and clouds in the window of panel and card.",
           "forecast_entity": "Weather entity with a daily forecast for 'Only if today's forecast reaches'. Empty = weather entity above."
@@ -693,6 +695,13 @@
         "ocean": "Ocean",
         "forest": "Forest",
         "rose": "Rose"
+      }
+    },
+    "panel_theme": {
+      "options": {
+        "dark": "Dark (Captain)",
+        "light": "Light",
+        "auto": "Automatic – like Home Assistant"
       }
     },
     "device_type": {

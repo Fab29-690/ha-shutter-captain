@@ -9,7 +9,7 @@ Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu 
 
 [![Shutter Captain in Aktion](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser-de.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
-▶️ **[Erklärvideo ansehen (1:54, Deutsch)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)** · [Englische Fassung](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
+▶️ **[Erklärvideo ansehen (2:03, Deutsch)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)** · [Englische Fassung](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 
 ![Übersicht](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/overview.png)
 
@@ -60,8 +60,10 @@ Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu 
 
 ### Verbesserungen gegenüber ioBroker
 
-- **Seitenleisten-Panel** mit Live-Ansicht: animierter Rollladen, Status, **Begründung**
-  („Fenster offen – Aussperrschutz verhindert Fahrt“), nächste Zeiten, Sonnenkompass je Fenster.
+- **Seitenleisten-Panel** im *Captain-Design* (dunkel mit Bernstein-Akzenten, wahlweise hell oder wie Home Assistant):
+  Wetter-, Sonnen- und Vorhersage-Kacheln, Raum-Kacheln mit animiertem Fenster, Status, **Begründung**
+  („Fenster offen – Aussperrschutz verhindert Fahrt“), nächsten Zeiten und Sonnenkompass, Gruppensteuerung,
+  Szenen und Hinweis-Glocke.
 - **Alle Rollläden in einer Tabelle bearbeiten**, duplizieren, löschen – und **Mehrfachbearbeitung**:
   mehrere Rollläden auswählen und eine Einstellung für alle gleichzeitig ändern.
 - **Pause** für 1 h / 3 h / bis Fortsetzen (z. B. bei einer Party).
@@ -124,7 +126,7 @@ bei anderen Positionen gehen die Rollläden in den Handbetrieb.
 
 Die Karte wird automatisch geladen – keine Ressource nötig. *Dashboard bearbeiten → Karte hinzufügen →
 Shutter Captain*. Im Editor wählst du die Rollläden und Gruppen (oder „Alle Rollläden“), ordnest sie per
-Maus an und stellst das Aussehen ein: Darstellung (Raster, Liste, Kompakt), Form, Akzent-, Hintergrund-
+Maus an und stellst das Aussehen ein: Design (wie Panel, dunkel, hell oder klassisch), Darstellung (Raster, Liste, Kompakt), Form, Akzent-, Hintergrund-
 und Schriftfarbe, Schriftart, Hintergrundbild (hochladen oder Adresse, mit Abdunkeln), Status-Chips und
 die Schalter Urlaub / Automatik / Manuell. Die Karte passt sich ihrer Breite an – vom Handy bis zum
 großen Bildschirm.
@@ -133,7 +135,7 @@ großen Bildschirm.
 
 ![Karte](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card.png)
 
-Unter *Einstellungen → Darstellung* wählst du die Akzentfarbe und eine Wetter-Entität – dann zeigen
+Unter *Einstellungen → Darstellung* wählst du das Design des Panels (dunkel, hell oder wie Home Assistant), die Akzentfarbe und eine Wetter-Entität – dann zeigen
 Fenster in Panel und Karte Tageszeit, Wolken, Regen oder Schnee. Darstellung *Kompakt* zeigt jeden
 Rollladen als kleinen Chip (antippen öffnet die Steuerung).
 

@@ -14,7 +14,7 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 [![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 
-▶️ **[Watch the explainer video (1:54, English)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)** · [German version](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
+▶️ **[Watch the explainer video (2:03, English)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)** · [German version](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
 ![Overview](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/overview.png)
 
@@ -38,7 +38,9 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 ### Beyond the ioBroker adapter
 
-- **Sidebar panel** with live view: animated shutter, state, *why* it is where it is, next open/close, sun compass per window.
+- **Sidebar panel** in the *Captain design* (dark with amber accents, or light / like Home Assistant): weather, sun and
+  forecast tiles, room tiles with animated window, state, *why* it is where it is, next open/close and sun compass,
+  group control, scenes and a notice bell.
 - **Edit all shutters in one table**, duplicate, delete – and **bulk edit**: select several shutters and change a setting for all of them at once.
 - **Pause** a shutter for 1 h / 3 h / until resumed (service `shutter_captain.pause`), e.g. for a party.
 - **Native slat tilt** instead of two entries per blind.
@@ -100,7 +102,7 @@ Everything can also be done in *Settings → Devices & services → Shutter Capt
 
 The card is loaded automatically – no resource needed. *Edit dashboard → Add card → Shutter Captain*.
 In its editor pick the shutters and groups (or *all shutters*), arrange them with the mouse and set the
-look: layout (grid, list, compact), shape, accent/background/text colour, font, background image
+look: design (like the panel, dark, light or classic), layout (grid, list, compact), shape, accent/background/text colour, font, background image
 (upload or URL, with darkening), status chips and the vacation / automatic / manual buttons. The card
 adapts to its width – from phone to large screen.
 
@@ -108,7 +110,7 @@ adapts to its width – from phone to large screen.
 
 ![Card](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card.png)
 
-Under *Settings → Appearance* pick the accent colour and a weather entity – windows in panel and
+Under *Settings → Appearance* pick the panel design (dark, light or like Home Assistant), the accent colour and a weather entity – windows in panel and
 card then show the time of day, clouds, rain or snow. Layout *Compact* shows each shutter as a small
 chip (tap opens the controls).
 

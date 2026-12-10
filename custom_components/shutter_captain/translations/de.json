@@ -232,11 +232,13 @@
       "appearance": {
         "title": "Darstellung",
         "data": {
+          "panel_theme": "Design des Panels",
           "accent": "Akzentfarbe",
           "weather_entity": "Wetter-Entität",
           "forecast_entity": "Vorhersage-Entität"
         },
         "data_description": {
+          "panel_theme": "Dunkel: das Captain-Design mit Bernstein-Akzenten · Hell: helle Flächen, gleiche Anordnung · Automatisch: folgt dem Hell/Dunkel-Modus von Home Assistant. Gilt für alle Geräte.",
           "accent": "Farbe für Panel und Dashboard-Karte. „Home Assistant“ = Farbe deines Themes.",
           "weather_entity": "Zeigt Regen, Schnee und Wolken im Fenster von Panel und Karte.",
           "forecast_entity": "Wetter-Entität mit Tagesvorhersage für „Nur wenn heute erwartet ab“. Leer = Wetter-Entität oben."
@@ -693,6 +695,13 @@
         "ocean": "Ozean",
         "forest": "Wald",
         "rose": "Rose"
+      }
+    },
+    "panel_theme": {
+      "options": {
+        "dark": "Dunkel (Captain)",
+        "light": "Hell",
+        "auto": "Automatisch – wie Home Assistant"
       }
     },
     "device_type": {

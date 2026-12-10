@@ -6,6 +6,7 @@
 const DOMAIN = "shutter_captain";
 const AREAS = ["living", "sleep", "children"];
 const LANG_KEY = "shutter-captain-language";
+const LAYOUT_KEY = "shutter-captain-layout";
 
 const T = {
   de: {
@@ -412,164 +413,355 @@ const CSS = SKY_CSS + `
 :host {
   display: block;
   min-height: 100vh;
-  background: var(--primary-background-color);
-  color: var(--primary-text-color);
   font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif);
-  --sp-radius: var(--ha-card-border-radius, 16px);
-  --sp-card: var(--card-background-color, #fff);
-  --sp-muted: var(--secondary-text-color, #6b7280);
-  --sp-line: var(--divider-color, rgba(0,0,0,.12));
-  --sp-accent: var(--primary-color, #03a9f4);
-  --sp-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04));
-  --sp-chip: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+  /* Captain design (dark, amber) – the default */
+  --primary-text-color: #f4ede4;
+  --secondary-text-color: #a99c8c;
+  --text-primary-color: #1b1206;
+  --input-fill-color: rgba(255,255,255,.05);
+  --sp-bg: #0d0b09;
+  --sp-side: linear-gradient(180deg, #17120d 0%, #0f0c09 100%);
+  --sp-top: rgba(13,11,9,.78);
+  --sp-radius: 18px;
+  --sp-card: #19150f;
+  --sp-card-hi: rgba(255,176,64,.07);
+  --sp-muted: #a99c8c;
+  --sp-line: rgba(255,214,150,.11);
+  --sp-accent: #f59e0b;
+  --sp-shadow: 0 10px 28px rgba(0,0,0,.45);
+  --sp-chip: rgba(255,255,255,.06);
+  --sp-btn: rgba(255,255,255,.07);
+  --sp-glow: 0 0 18px rgba(245,158,11,.35);
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(245,158,11,.10), transparent 60%),
+    radial-gradient(700px 400px at 10% 110%, rgba(245,120,11,.08), transparent 60%),
+    var(--sp-bg);
+  color: var(--primary-text-color);
+  color-scheme: dark;
+}
+/* Light design: the Home Assistant theme colours, same layout */
+:host(.light) {
+  --primary-text-color: var(--sc-ha-text, #1f2328);
+  --secondary-text-color: var(--sc-ha-muted, #6b7280);
+  --text-primary-color: #fff;
+  --input-fill-color: rgba(0,0,0,.04);
+  --sp-bg: #f5f2ee;
+  --sp-side: linear-gradient(180deg, #fffaf3 0%, #f7efe4 100%);
+  --sp-top: rgba(245,242,238,.85);
+  --sp-card: #ffffff;
+  --sp-card-hi: rgba(245,158,11,.06);
+  --sp-muted: #6b6257;
+  --sp-line: rgba(120,80,20,.14);
+  --sp-shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px rgba(80,50,10,.07);
+  --sp-chip: rgba(120,80,20,.07);
+  --sp-btn: rgba(120,80,20,.08);
+  --sp-glow: 0 0 14px rgba(245,158,11,.25);
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-.toolbar {
-  position: sticky; top: 0; z-index: 4;
-  display: flex; align-items: center; gap: 8px;
-  height: var(--header-height, 56px); padding: 0 12px;
-  background: var(--app-header-background-color, var(--sp-card));
-  color: var(--app-header-text-color, var(--primary-text-color));
-  border-bottom: 1px solid var(--app-header-border-bottom, var(--sp-line));
-}
-.toolbar .name { font-size: 20px; font-weight: 500; margin-right: auto; display:flex; align-items:center; gap:10px; }
-.toolbar .ver { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sp-chip); color: var(--sp-muted); white-space: nowrap; }
-.toolbar .ver:empty { display: none; }
-.toolbar .logo { width: 28px; height: 28px; border-radius: 8px; display:grid; place-items:center;
-  background: linear-gradient(135deg, #ffb300, #fb8c00); color: #fff; --mdc-icon-size: 18px; }
-.tabs { display: flex; gap: 4px; }
-.langsel { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 0 4px 0 8px; border-radius: 999px;
-  background: var(--sp-chip); --mdc-icon-size: 18px; opacity: .85; }
+
+/* ---------- shell: sidebar + content ---------- */
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px;
+  background: var(--sp-side); border-right: 1px solid var(--sp-line); overflow: hidden; z-index: 5; }
+.side::after { content: ""; position: absolute; left: -40px; right: -40px; bottom: 70px; height: 160px; pointer-events: none;
+  background: radial-gradient(60% 50% at 50% 100%, rgba(245,158,11,.22), transparent 70%); }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 26px; text-align: center; line-height: 1.05; }
+.brand ha-icon { --mdc-icon-size: 64px; color: var(--sp-accent); filter: drop-shadow(0 0 14px rgba(245,158,11,.45)); }
+.brand .b1 { font-size: 26px; font-weight: 800; letter-spacing: .01em; }
+.brand .b2 { font-size: 26px; font-weight: 800; color: var(--sp-accent); }
+.nav { display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 1; }
+.tab { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; background: transparent; color: var(--sp-muted);
+  font: inherit; font-size: 15px; padding: 12px 16px; border-radius: 12px; cursor: pointer; text-align: left; --mdc-icon-size: 22px;
+  transition: background .15s, color .15s; }
+.tab:hover { background: var(--sp-chip); color: var(--primary-text-color); }
+.tab.active { color: #fff; font-weight: 600;
+  background: linear-gradient(90deg, rgba(245,158,11,.95), rgba(245,158,11,.62) 70%, rgba(245,158,11,.28)); text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  box-shadow: 0 6px 20px rgba(245,158,11,.22); }
+:host(.light) .tab.active { color: #2a1a04; }
+.tab.active ha-icon { color: #fff; }
+:host(.light) .tab.active ha-icon { color: #2a1a04; }
+.side .foot { margin-top: auto; position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border-radius: 14px; background: var(--sp-chip); border: 1px solid var(--sp-line); font-size: 14px; }
+.side .foot .dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; flex: none; }
+.side .foot .dot.off { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+.side .foot small { display: block; color: var(--sp-muted); font-size: 12px; margin-top: 2px; }
+.content { min-width: 0; display: flex; flex-direction: column; }
+.topbar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 16px 28px;
+  background: var(--sp-top); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--sp-line); }
+.topbar .home { --mdc-icon-size: 34px; color: var(--sp-accent); filter: drop-shadow(0 0 10px rgba(245,158,11,.4)); }
+.topbar .ttl { flex: 1; min-width: 0; }
+.topbar h1 { margin: 0; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .sub { color: var(--sp-muted); font-size: 13.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pillbtn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--sp-line); background: var(--sp-chip); color: inherit;
+  font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; --mdc-icon-size: 20px; }
+.pillbtn:hover { border-color: rgba(245,158,11,.45); }
+.pillbtn.on ha-icon { color: #4ade80; filter: drop-shadow(0 0 6px rgba(74,222,128,.6)); }
+.pillbtn.off ha-icon { color: #f87171; }
+.iconbtn { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--sp-line);
+  background: var(--sp-chip); color: inherit; cursor: pointer; --mdc-icon-size: 22px; }
+.iconbtn:hover { border-color: rgba(245,158,11,.45); }
+.iconbtn .count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.iconbtn .count:empty { display: none; }
+.langsel { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; height: 42px; border-radius: 999px;
+  background: var(--sp-chip); border: 1px solid var(--sp-line); --mdc-icon-size: 18px; }
 .langsel select { border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; padding: 6px 2px; cursor: pointer; outline: none; }
-.langsel select option { background: var(--sp-card); color: var(--primary-text-color); }
-.tab { border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; padding: 8px 14px;
-  border-radius: 999px; cursor: pointer; opacity: .75; display:flex; gap:6px; align-items:center; --mdc-icon-size:18px; }
-.tab:hover { background: var(--sp-chip); opacity: 1; }
-.tab.active { background: color-mix(in srgb, var(--sp-accent) 16%, transparent); color: var(--sp-accent); opacity: 1; font-weight: 500; }
-main { max-width: 1400px; margin: 0 auto; padding: 20px 16px 96px; }
+.langsel select option, select option { background: var(--sp-card); color: var(--primary-text-color); }
+main { width: 100%; max-width: 1640px; margin: 0 auto; padding: 22px 28px 96px; }
+
+/* ---------- common ---------- */
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
-.card { background: var(--sp-card); border-radius: var(--sp-radius); box-shadow: var(--sp-shadow);
-  border: 1px solid var(--ha-card-border-color, transparent); }
-.hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.hero .card { padding: 16px; }
-.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--sp-muted); margin-bottom: 6px; }
-.big { font-size: 22px; font-weight: 600; }
+.card { background: linear-gradient(160deg, var(--sp-card-hi), transparent 45%), var(--sp-card); border-radius: var(--sp-radius);
+  box-shadow: var(--sp-shadow); border: 1px solid var(--sp-line); }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--sp-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; --mdc-icon-size: 16px; }
+.big { font-size: 22px; font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px;
-  background: var(--sp-chip); color: var(--primary-text-color); border: 0; font-family: inherit; --mdc-icon-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
+  background: var(--sp-chip); color: var(--primary-text-color); border: 1px solid transparent; font-family: inherit; --mdc-icon-size: 14px; }
 button.chip { cursor: pointer; }
-button.chip.on { background: color-mix(in srgb, var(--sp-accent) 18%, transparent); color: var(--sp-accent); font-weight: 500; }
-.alarm-banner { display:flex; gap:12px; align-items:center; padding: 14px 16px; margin-bottom: 16px; border-radius: var(--sp-radius);
-  background: color-mix(in srgb, #d32f2f 14%, var(--sp-card)); color: #d32f2f; font-weight: 600; }
-.sunbox { display: flex; align-items: center; gap: 14px; }
-.areas { display: grid; gap: 8px; }
-.area { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: center; font-size: 14px; }
+button.chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.45); color: var(--sp-accent); font-weight: 600; }
+.alarm-banner { display: flex; gap: 12px; align-items: center; padding: 14px 18px; margin-bottom: 18px; border-radius: var(--sp-radius);
+  background: rgba(220,38,38,.16); border: 1px solid rgba(248,113,113,.45); color: #fca5a5; font-weight: 600; }
+:host(.light) .alarm-banner { color: #b91c1c; }
+.areas { display: grid; gap: 10px; }
+.area { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center; font-size: 14px; }
 .area.tm { grid-template-columns: 1fr auto auto; }
-.tmode { margin-bottom: 10px; }
-.area .t { font-variant-numeric: tabular-nums; color: var(--sp-muted); display:flex; align-items:center; gap:2px; --mdc-icon-size: 14px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
-.segment { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sp-chip); }
-.segment button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
-.segment button.active { background: var(--sp-card); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
+.tmode { margin-bottom: 12px; }
+.area .t { font-variant-numeric: tabular-nums; color: var(--sp-muted); display: flex; align-items: center; gap: 2px; --mdc-icon-size: 14px; }
+.segment { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sp-chip); border: 1px solid var(--sp-line); }
+.segment button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+.segment button.active { background: var(--sp-accent); color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
 .spacer { flex: 1; }
-.btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px;
-  font-weight: 500; cursor: pointer; background: var(--sp-chip); color: var(--primary-text-color); --mdc-icon-size: 18px; transition: background .15s, transform .1s; }
-.btn:hover { background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sp-line); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px;
+  font-weight: 500; cursor: pointer; background: var(--sp-btn); color: var(--primary-text-color); --mdc-icon-size: 18px; transition: background .15s, transform .1s, border-color .15s; }
+.btn:hover { border-color: rgba(245,158,11,.45); }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: var(--sp-accent); color: var(--text-primary-color, #fff); }
-.btn.danger { color: #d32f2f; }
+.btn.primary { background: var(--sp-accent); border-color: transparent; color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
+.btn.danger { color: #f87171; }
 .btn.icon { padding: 8px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-.shutter { padding: 16px; display: grid; grid-template-columns: 84px 1fr; gap: 14px; position: relative; overflow: hidden; }
-.shutter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--state-color); }
-.win { width: 84px; height: 104px; border-radius: 10px; position: relative; overflow: hidden;
+.btn.ghost { background: transparent; border-color: transparent; }
+.progress { height: 8px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
+:host(.light) .progress { background: rgba(120,80,20,.12); }
+.progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 10px rgba(245,158,11,.5); }
+.ctitle { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; margin-bottom: 14px; --mdc-icon-size: 24px; }
+.ctitle ha-icon { color: var(--sp-accent); }
+.ctitle .aside { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--sp-muted); }
+
+/* ---------- stat tiles ---------- */
+.stats { display: grid; grid-template-columns: minmax(270px, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+main { container-type: inline-size; }
+@container (max-width: 1060px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 600px) { .stats { grid-template-columns: minmax(0, 1fr); } }
+.stat .num { overflow-wrap: anywhere; }
+.stat { padding: 18px 20px; min-height: 124px; display: flex; align-items: center; gap: 16px; position: relative; overflow: hidden; color: inherit; font: inherit; text-align: left; }
+.stat .grow { flex: 1; min-width: 0; }
+.stat .bigicon { --mdc-icon-size: 54px; color: var(--sp-accent); filter: drop-shadow(0 0 14px rgba(245,158,11,.55)); flex: none; }
+.stat .num { font-size: 32px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat .num span { font-size: 20px; font-weight: 600; }
+.stat .lbl { color: var(--sp-muted); font-size: 14px; margin: 4px 0 10px; }
+.stat.weather { background: linear-gradient(150deg, #2a190a 0%, #6b3d10 55%, #c27317 100%); color: #fff7ea; border-color: rgba(251,191,36,.35); }
+.stat.weather::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none;
+  background: radial-gradient(120% 90% at 30% 120%, rgba(20,12,4,.85), transparent 60%), radial-gradient(90% 80% at 85% 130%, rgba(20,12,4,.8), transparent 62%); }
+.stat.weather .lbl { color: rgba(255,247,234,.8); margin: 2px 0 0; }
+.stat.weather .bigicon { --mdc-icon-size: 64px; color: #ffc53d; }
+.stat.weather .vr { width: 1px; align-self: stretch; background: rgba(255,247,234,.25); margin: 6px 0; }
+.suntimes { display: grid; gap: 10px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.suntimes div { display: flex; align-items: center; gap: 10px; --mdc-icon-size: 24px; }
+.suntimes ha-icon { color: #ffc53d; }
+.stat.weather > * { position: relative; z-index: 1; }
+button.stat { cursor: pointer; }
+button.stat:hover { border-color: rgba(245,158,11,.45); }
+.stat.auto .bigicon { --mdc-icon-size: 58px; }
+.stat.auto.off .bigicon { color: #9ca3af; filter: none; }
+.stat .ttl2 { font-size: 18px; font-weight: 700; }
+.stat .state { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; margin: 4px 0; }
+.stat .state i { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.stat .state.off i { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.stat .state.ok { color: #4ade80; } .stat .state.off { color: #f87171; }
+.stat .chev { --mdc-icon-size: 24px; color: var(--sp-muted); }
+.stat .lbl.tight { margin: 0; }
+.fc { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; text-align: center; }
+.fc > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 4px; }
+.fc > div + div { border-left: 1px solid var(--sp-line); }
+.fc b { font-size: 15px; }
+.fc ha-icon { --mdc-icon-size: 34px; color: var(--sp-accent); filter: drop-shadow(0 0 8px rgba(245,158,11,.5)); }
+.fc span { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.autodet { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; padding: 18px 20px; margin-bottom: 18px; }
+
+/* ---------- rooms bar ---------- */
+.sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 14px; }
+.sechead h2 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; --mdc-icon-size: 26px; }
+.sechead h2 ha-icon { color: var(--sp-accent); }
+.selpill { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 42px; border-radius: 999px; border: 1px solid var(--sp-line);
+  background: var(--sp-chip); --mdc-icon-size: 18px; }
+.selpill ha-icon { color: var(--sp-muted); }
+.selpill select { border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 2px; outline: none; cursor: pointer; }
+#typecard .card { padding: 18px 20px; margin-bottom: 16px; }
+
+/* ---------- device tiles ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+.shutter { padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; }
+.ttop { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
+.win { width: 112px; height: 94px; border-radius: 12px; position: relative; overflow: hidden;
   background: linear-gradient(180deg, #8ecdf5 0%, #cfeaff 70%, #e9f5d8 100%);
-  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--primary-text-color) 18%, var(--sp-card)); }
-.win .glass { position:absolute; inset: 4px; border-radius: 6px;
-  background: linear-gradient(120deg, rgba(255,255,255,.35) 0 18%, transparent 18% 100%); }
-.win .mullion { position:absolute; left: 50%; top: 4px; bottom: 4px; width: 3px; transform: translateX(-50%);
-  background: color-mix(in srgb, var(--primary-text-color) 18%, var(--sp-card)); }
-.win .slats { position: absolute; left: 4px; right: 4px; top: 4px; height: 0; border-radius: 4px 4px 2px 2px;
-  background: repeating-linear-gradient(180deg, #b0b7c3 0 6px, #8f97a6 6px 7px);
-  box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: height 1.2s cubic-bezier(.4,0,.2,1); }
-.win .slats::after { content:""; position:absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #6b7280; border-radius: 2px; }
+  box-shadow: inset 0 0 0 4px #3b3229, 0 6px 16px rgba(0,0,0,.45); }
+:host(.light) .win { box-shadow: inset 0 0 0 4px #d7cdbf, 0 4px 12px rgba(80,50,10,.15); }
+.win .glass { position: absolute; inset: 4px; border-radius: 8px; background: linear-gradient(120deg, rgba(255,255,255,.35) 0 18%, transparent 18% 100%); }
+.win .mullion { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 3px; transform: translateX(-50%); background: #3b3229; }
+:host(.light) .win .mullion { background: #d7cdbf; }
+.win .slats { position: absolute; left: 4px; right: 4px; top: 4px; height: 0; border-radius: 6px 6px 2px 2px;
+  background: repeating-linear-gradient(180deg, #c3c7cf 0 6px, #8f96a3 6px 7px);
+  box-shadow: 0 2px 4px rgba(0,0,0,.3); transition: height 1.2s cubic-bezier(.4,0,.2,1); }
+.win .slats::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #5b5146; border-radius: 2px; }
 .win .sunray { position: absolute; right: -8px; top: -8px; width: 36px; height: 36px; border-radius: 50%;
   background: radial-gradient(circle, #ffd54f 0 40%, rgba(255,213,79,0) 70%); opacity: 0; transition: opacity .6s; }
 .win.sunny .sunray { opacity: 1; }
-.win .badge { position:absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.55); color:#fff; font-size: 11px; padding: 2px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; }
-.shutter h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
-.head { display: flex; align-items: flex-start; gap: 8px; }
+.win .badge { display: none; }
+.tinfo { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.shutter h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.typ { font-size: 13px; color: var(--sp-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head { display: flex; align-items: flex-start; gap: 6px; }
 .head .titles { flex: 1; min-width: 0; }
-.status { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 600;
-  color: var(--state-color); --mdc-icon-size: 14px; }
-.reason { font-size: 12px; color: var(--sp-muted); margin-top: 6px; min-height: 16px; }
-.times { display: flex; gap: 14px; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.times span { display:flex; align-items:center; gap: 3px; --mdc-icon-size: 15px; color: var(--sp-muted); }
-.times b { color: var(--primary-text-color); font-weight: 500; }
-.controls { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.controls input[type=range] { flex: 1; accent-color: var(--state-color); }
-.actions .break { flex-basis: 100%; height: 0; }
-.typeseg button { display: inline-flex; align-items: center; gap: 6px; --mdc-icon-size: 16px; }
-.win.t-awning .glass, .win.t-awning .mullion, .win.t-garage .glass, .win.t-garage .mullion, .win.t-garage .sunray { display: none; }
-.win.t-awning .slats { background: repeating-linear-gradient(90deg, #ef6c00 0 9px, #fff3e0 9px 18px); border-radius: 0 0 8px 8px; box-shadow: 0 3px 6px rgba(0,0,0,.25); }
-.win.t-awning .slats::after { height: 6px; bottom: -3px; background: radial-gradient(circle at 6px 0, #ef6c00 5px, transparent 6px) 0 0 / 12px 6px repeat-x; border-radius: 0; }
-.win.t-garage { background: linear-gradient(180deg, #263238, #37474f) !important; }
-.win.t-garage .slats { background: repeating-linear-gradient(180deg, #eceff1 0 13px, #b0bec5 13px 15px); }
-.win.t-garage .stars, .win.t-garage .wx { display: none; }
-.win.t-roof { border-radius: 10px 10px 4px 4px; transform: perspective(240px) rotateX(12deg); }
-.win.t-roof .mullion { display: none; }
-.win.t-roof .slats { background: linear-gradient(180deg, rgba(187,222,251,.55), rgba(100,181,246,.38)); border-bottom: 4px solid #546e7a; backdrop-filter: blur(1px); }
-.win.t-roof .slats::after { display: none; }
-.hints { border-left: 4px solid #f59e0b; padding: 14px 18px; margin-bottom: 14px; }
-.hints ul { margin: 8px 0 0; padding-left: 22px; }
-.hints li { margin: 3px 0; }
-.hint-ico { color: #f59e0b; --mdc-icon-size: 18px; vertical-align: -3px; margin-left: 6px; }
-.toggles { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.status { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; max-width: 100%;
+  padding: 4px 11px 4px 8px; border-radius: 999px; --mdc-icon-size: 16px;
+  color: color-mix(in srgb, var(--state-color) 55%, #fff); background: color-mix(in srgb, var(--state-color) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--state-color) 50%, transparent); }
+:host(.light) .status { color: color-mix(in srgb, var(--state-color) 80%, #000); }
+.status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pctrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chip.ico { padding: 5px 8px; --mdc-icon-size: 16px; }
+.pctbig { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.pctbig small { font-size: 18px; font-weight: 700; margin-left: 3px; }
+.reason { font-size: 12.5px; color: var(--sp-muted); min-height: 16px; margin-top: -2px; }
+.times { display: flex; gap: 16px; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: -4px; }
+.times span { display: flex; align-items: center; gap: 3px; --mdc-icon-size: 15px; color: var(--sp-muted); }
+.times b { color: var(--primary-text-color); font-weight: 600; }
+.shutter input[type=range], .rng { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; margin: 6px 0; cursor: pointer;
+  background: linear-gradient(90deg, #f59e0b 0, #fbbf24 var(--p, 0%), rgba(255,255,255,.12) var(--p, 0%)); outline: none; }
+:host(.light) .shutter input[type=range] { background: linear-gradient(90deg, #f59e0b 0, #fbbf24 var(--p, 0%), rgba(120,80,20,.15) var(--p, 0%)); }
+.shutter input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fbbf24;
+  border: 3px solid #fff3d6; box-shadow: 0 0 0 3px rgba(245,158,11,.35), 0 0 12px rgba(245,158,11,.7); }
+.shutter input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; border: 3px solid #fff3d6;
+  box-shadow: 0 0 0 3px rgba(245,158,11,.35), 0 0 12px rgba(245,158,11,.7); }
+.shutter input[type=range]:disabled { opacity: .4; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--sp-line); background: var(--sp-btn); color: inherit; cursor: pointer;
+  display: grid; place-items: center; --mdc-icon-size: 22px; transition: border-color .15s, box-shadow .15s, transform .1s; flex: none; }
+.rbtn:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glow); }
+.rbtn:active { transform: scale(.94); }
+.wide { flex: 1; height: 46px; border-radius: 14px; border: 1px solid var(--sp-line); background: var(--sp-btn); color: inherit; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 15px; font-weight: 600; --mdc-icon-size: 22px; }
+.wide ha-icon { color: var(--sp-accent); }
+.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glow); }
+.toggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1px solid var(--sp-line); }
 .am { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--sp-chip); margin-right: 4px; }
 .am button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
-.am button.on { background: var(--sp-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
+.am button.on { background: var(--sp-accent); color: #1b1206; font-weight: 700; }
 .compass { flex: none; }
 .menu { position: relative; }
-.menu-list { position: absolute; right: 0; top: 100%; z-index: 3; min-width: 200px; padding: 6px; display: none;
-  background: var(--sp-card); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+.menu-list { position: absolute; right: 0; top: 100%; z-index: 3; min-width: 210px; padding: 6px; display: none; max-height: 340px; overflow-y: auto;
+  background: var(--sp-card); border: 1px solid var(--sp-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
 .menu.open .menu-list { display: block; }
 .shutter:has(.menu.open) { overflow: visible; z-index: 3; }
-.menu-list { max-height: 340px; overflow-y: auto; }
 .menu-list button { display: flex; width: 100%; gap: 8px; align-items: center; border: 0; background: transparent; color: inherit;
   font: inherit; font-size: 14px; padding: 9px 10px; border-radius: 8px; cursor: pointer; text-align: left; --mdc-icon-size: 18px; }
 .menu-list button:hover { background: var(--sp-chip); }
+/* list layout */
+.grid.list { grid-template-columns: 1fr; gap: 10px; }
+.grid.list .shutter { display: grid; grid-template-columns: minmax(280px, 1.25fr) minmax(220px, 1fr) minmax(250px, auto); align-items: center; gap: 6px 22px; padding: 12px 16px; }
+.grid.list .ttop { grid-column: 1; grid-row: 1 / span 3; grid-template-columns: 76px minmax(0, 1fr); align-items: center; }
+.grid.list .win { width: 76px; height: 64px; }
+.grid.list .tinfo { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; }
+.grid.list .tinfo .head { grid-column: 1 / -1; }
+.grid.list .pctbig { font-size: 20px; }
+.grid.list .reason { grid-column: 2; grid-row: 1; margin: 0; }
+.grid.list .times { grid-column: 2; grid-row: 2; margin: 0; }
+.grid.list .toggles { grid-column: 2; grid-row: 3; padding-top: 0; border-top: 0; }
+.grid.list input[type=range] { grid-column: 3; grid-row: 1; min-width: 200px; }
+.grid.list .controls { grid-column: 3; grid-row: 2 / span 2; justify-content: flex-end; }
+.grid.list .rbtn { width: 38px; height: 38px; }
+.grid.list .wide { height: 40px; flex: 0 1 220px; }
+
+/* ---------- bottom row ---------- */
+.bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 18px; }
+.bottom > .card { container-type: inline-size; }
+@container (max-width: 330px) { .scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gbody, .wbody { grid-template-columns: 1fr; } .wl { border-left: 0; padding-left: 0; } }
+.bottom > .card { padding: 18px 20px; }
+.gbody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+.gname { font-size: 20px; font-weight: 800; }
+.gbody .lbl { color: var(--sp-muted); font-size: 14px; margin: 2px 0 8px; }
+.gbody .num { font-size: 22px; font-weight: 800; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.gacts { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.rbtns { display: flex; gap: 10px; justify-content: flex-end; }
+.tbtn { display: flex; align-items: center; gap: 10px; border: 1px solid var(--sp-line); background: var(--sp-btn); color: inherit; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 12px; --mdc-icon-size: 20px; }
+.tbtn ha-icon { color: var(--sp-accent); }
+.tbtn:hover { border-color: rgba(245,158,11,.55); }
+.scenes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.scene { position: relative; aspect-ratio: 1 / 1.08; border-radius: 14px; border: 2px solid transparent; cursor: pointer; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px 4px 10px;
+  color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.6); box-shadow: inset 0 -40px 30px -10px rgba(0,0,0,.55); }
+.scene ha-icon { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); --mdc-icon-size: 38px; filter: drop-shadow(0 0 10px rgba(255,255,255,.35)); }
+.scene:hover { transform: translateY(-1px); }
+.scene.active { border-color: var(--sp-accent); box-shadow: var(--sp-glow), inset 0 -40px 30px -10px rgba(0,0,0,.55); }
+.scene.s-morning { background: linear-gradient(180deg, #f6b45a 0%, #e0782a 45%, #3b220f 100%); }
+.scene.s-morning ha-icon { color: #fff3c4; }
+.scene.s-sun { background: linear-gradient(180deg, #4aa3e8 0%, #9fd3f7 55%, #5b7d3a 100%); }
+.scene.s-sun ha-icon { color: #ffd54f; }
+.scene.s-night { background: linear-gradient(180deg, #0f1638 0%, #2a2f6b 60%, #151530 100%); }
+.scene.s-night ha-icon { color: #dfe7ff; }
+.scene.s-beach { background: linear-gradient(180deg, #4fb7e8 0%, #8fe0e8 50%, #e9cf8f 78%, #c99b52 100%); }
+.scene.s-beach ha-icon { color: #ffffff; }
+.suncard svg { width: 100%; height: auto; display: block; }
+.sunlbl { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 4px; }
+.sunlbl b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.sunlbl small { color: var(--sp-muted); font-size: 12px; }
+.sunlbl > div + div { border-left: 1px solid var(--sp-line); }
+.wbody { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.wnow { display: flex; align-items: center; gap: 12px; }
+.wnow .wico { --mdc-icon-size: 60px; color: #cfd8e3; filter: drop-shadow(0 0 10px rgba(150,180,220,.35)); }
+:host(.light) .wnow .wico { color: #64748b; filter: none; }
+.wnow .num { font-size: 30px; font-weight: 800; line-height: 1; }
+.wnow .lbl { color: var(--sp-muted); font-size: 13px; margin-top: 4px; }
+.wl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--sp-line); display: grid; gap: 8px; font-size: 13.5px; }
+.wl li { display: flex; align-items: flex-start; gap: 8px; --mdc-icon-size: 18px; }
+.wl li.ok ha-icon { color: #22c55e; }
+.wl li.warn ha-icon { color: #f59e0b; }
+.wl li.bad ha-icon { color: #ef4444; }
 .empty { text-align: center; padding: 48px 16px; }
 .empty ha-icon { --mdc-icon-size: 56px; color: var(--sp-accent); }
 .empty h2 { margin: 12px 0 6px; }
 .empty p { color: var(--sp-muted); max-width: 420px; margin: 0 auto 16px; }
-/* editor */
+
+/* ---------- editor & settings ---------- */
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.table th { text-align: left; font-weight: 500; color: var(--sp-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 12px; border-bottom: 1px solid var(--sp-line); }
-.table td { padding: 10px 12px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
+.table th { text-align: left; font-weight: 600; color: var(--sp-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 12px; border-bottom: 1px solid var(--sp-line); }
+.table td { padding: 11px 12px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
 .table tr:last-child td { border-bottom: 0; }
 .table tbody tr { cursor: pointer; transition: background .12s; }
 .table tbody tr:hover { background: var(--sp-chip); }
-.table .sub { display:block; font-size: 12px; color: var(--sp-muted); }
+.table .sub { display: block; font-size: 12px; color: var(--sp-muted); }
 .table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--sp-accent); }
 .table-wrap { overflow-x: auto; }
 .sections { display: grid; gap: 14px; }
 .section { padding: 4px 0 8px; }
 .section > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 16px;
-  font-weight: 600; font-size: 15px; --mdc-icon-size: 20px; }
+  font-weight: 700; font-size: 15px; --mdc-icon-size: 20px; }
 .section > summary::-webkit-details-marker { display: none; }
 .section > summary .chev { margin-left: auto; transition: transform .2s; }
 .section[open] > summary .chev { transform: rotate(180deg); }
-.section .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--sp-accent) 14%, transparent); color: var(--sp-accent); }
+.section .ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+  background: rgba(245,158,11,.15); color: var(--sp-accent); }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 18px; padding: 4px 16px 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field.wide { grid-column: 1 / -1; }
-.field label { font-size: 13px; font-weight: 500; }
+.field label { font-size: 13px; font-weight: 600; }
 .field .help { font-size: 12px; color: var(--sp-muted); line-height: 1.35; }
 .field.changed label::after { content: " •"; color: var(--sp-accent); }
-.input { display: flex; align-items: center; gap: 8px; background: var(--input-fill-color, var(--sp-chip)); border-radius: 10px; padding: 0 10px;
-  border: 1px solid transparent; transition: border-color .15s; min-height: 40px; }
+.input { display: flex; align-items: center; gap: 8px; background: var(--input-fill-color); border-radius: 10px; padding: 0 10px;
+  border: 1px solid var(--sp-line); transition: border-color .15s; min-height: 40px; }
 .input:focus-within { border-color: var(--sp-accent); }
 .input input, .input select { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--primary-text-color); font: inherit; font-size: 14px; padding: 9px 0; outline: none; }
 .input select option { background: var(--sp-card); color: var(--primary-text-color); }
@@ -579,14 +771,15 @@ button.chip.on { background: color-mix(in srgb, var(--sp-accent) 18%, transparen
 .pct .input { width: 92px; flex: none; }
 .switch { position: relative; width: 44px; height: 24px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 999px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); transition: background .2s; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(160,150,140,.35); transition: background .2s; cursor: pointer; }
 .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-.switch input:checked + span { background: var(--sp-accent); }
+.switch input:checked + span { background: var(--sp-accent); box-shadow: var(--sp-glow); }
 .switch input:checked + span::after { transform: translateX(20px); }
 .ms { display: flex; flex-wrap: wrap; gap: 6px; }
 .ms .chip { cursor: pointer; }
+.ms .chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.45); color: var(--sp-accent); font-weight: 600; }
 .ents { display: flex; flex-direction: column; gap: 6px; }
-.ents .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ents .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .ents .chips:empty { display: none; }
 .ents .chip button { all: unset; cursor: pointer; display: inline-flex; margin-left: 2px; opacity: .7; }
 .ents .chip button:hover { opacity: 1; }
@@ -596,34 +789,68 @@ button.chip.on { background: color-mix(in srgb, var(--sp-accent) 18%, transparen
 .combo { position: relative; }
 .combo-chev { color: var(--sp-muted); cursor: pointer; }
 .combo-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; display: none; max-height: 300px; overflow-y: auto;
-  padding: 4px; background: var(--sp-card); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.2); border: 1px solid var(--sp-line); }
+  padding: 4px; background: var(--sp-card); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.45); border: 1px solid var(--sp-line); }
 .combo-list.open { display: block; }
 .combo-list .opt { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .combo-list .opt small { color: var(--sp-muted); font-size: 12px; }
 .combo-list .opt:hover, .combo-list .opt.active { background: var(--sp-chip); }
 .combo-list .none { padding: 8px 10px; color: var(--sp-muted); font-size: 13px; }
 .savebar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(140%); z-index: 6;
-  display: flex; gap: 10px; align-items: center; padding: 10px 12px 10px 18px; border-radius: 999px;
-  background: var(--sp-card); box-shadow: 0 10px 34px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.4,0,.2,1), visibility .25s; font-size: 14px; visibility: hidden; }
+  display: flex; gap: 10px; align-items: center; padding: 10px 12px 10px 18px; border-radius: 999px; border: 1px solid var(--sp-line);
+  background: var(--sp-card); box-shadow: 0 12px 36px rgba(0,0,0,.5); transition: transform .25s cubic-bezier(.4,0,.2,1), visibility .25s; font-size: 14px; visibility: hidden; }
 .savebar.show { transform: translateX(-50%) translateY(0); visibility: visible; }
 .editor-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .editor-head h2 { margin: 0; font-size: 22px; flex: 1; min-width: 200px; }
-.notice { padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--sp-accent) 12%, transparent); margin-bottom: 14px; font-size: 14px; }
-.toast { position: fixed; right: 20px; bottom: 20px; z-index: 7; background: #323232; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px;
-  opacity: 0; transform: translateY(10px); transition: all .2s; pointer-events: none; }
+.notice { padding: 12px 16px; border-radius: 12px; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); margin-bottom: 14px; font-size: 14px; }
+.hints { border-left: 4px solid #f59e0b; padding: 14px 18px; margin-bottom: 14px; }
+.hints ul { margin: 8px 0 0; padding-left: 22px; }
+.hints li { margin: 3px 0; }
+.hint-ico { color: #f59e0b; --mdc-icon-size: 18px; vertical-align: -3px; margin-left: 6px; }
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 7; background: #2a231b; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px;
+  border: 1px solid var(--sp-line); opacity: 0; transform: translateY(10px); transition: all .2s; pointer-events: none; }
 .toast.show { opacity: 1; transform: none; }
-.toast.err { background: #c62828; }
+.toast.err { background: #b91c1c; }
 .searchbox { max-width: 280px; }
-@media (max-width: 720px) {
+.actions .break { flex-basis: 100%; height: 0; }
+.typeseg button { display: inline-flex; align-items: center; gap: 6px; --mdc-icon-size: 16px; }
+/* device-type visuals */
+.win.t-awning .glass, .win.t-awning .mullion, .win.t-garage .glass, .win.t-garage .mullion, .win.t-garage .sunray { display: none; }
+.win.t-awning .slats { background: repeating-linear-gradient(90deg, #ef6c00 0 9px, #fff3e0 9px 18px); border-radius: 0 0 8px 8px; box-shadow: 0 3px 6px rgba(0,0,0,.25); }
+.win.t-awning .slats::after { height: 6px; bottom: -3px; background: radial-gradient(circle at 6px 0, #ef6c00 5px, transparent 6px) 0 0 / 12px 6px repeat-x; border-radius: 0; }
+.win.t-garage { background: linear-gradient(180deg, #1d2328, #2c353b) !important; }
+.win.t-garage .slats { background: repeating-linear-gradient(180deg, #eceff1 0 13px, #b0bec5 13px 15px); }
+.win.t-garage .stars, .win.t-garage .wx { display: none; }
+.win.t-roof { border-radius: 12px 12px 4px 4px; transform: perspective(240px) rotateX(12deg); }
+.win.t-roof .mullion { display: none; }
+.win.t-roof .slats { background: linear-gradient(180deg, rgba(187,222,251,.55), rgba(100,181,246,.38)); border-bottom: 4px solid #546e7a; backdrop-filter: blur(1px); }
+.win.t-roof .slats::after { display: none; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 960px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { position: sticky; top: 0; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 6px;
+    border-right: 0; border-bottom: 1px solid var(--sp-line); overflow-x: auto; }
+  .side::after, .brand, .side .foot { display: none; }
+  .nav { flex-direction: row; gap: 4px; }
+  .tab { width: auto; padding: 9px 12px; font-size: 13.5px; gap: 8px; white-space: nowrap; }
+  .topbar { position: static; padding: 12px 14px; gap: 8px; flex-wrap: wrap; }
+  .topbar .ttl { flex: 1 1 160px; }
+  main { padding: 14px 12px 96px; }
+}
+@media (max-width: 640px) {
+  .stats { grid-template-columns: minmax(0, 1fr); }
+  .sechead .spacer { display: none; }
+  .stat.weather .suntimes { font-size: 17px; }
   .tab .lbl { display: none; }
-  .toolbar { gap: 4px; padding: 0 6px; }
-  .toolbar .title-text { display: none; }
-  .tab { padding: 8px 10px; }
-  .langsel { padding: 0 2px 0 6px; }
-  .langsel select { font-size: 12px; max-width: 74px; }
-  main { padding: 12px 10px 96px; }
+  .topbar .home, .pillbtn .lbl { display: none; }
+  .langsel select { max-width: 74px; }
   .grid { grid-template-columns: 1fr; }
+  .grid.list .shutter { grid-template-columns: 1fr; }
+  .grid.list .ttop, .grid.list .reason, .grid.list .times, .grid.list input[type=range], .grid.list .controls { grid-column: 1; grid-row: auto; }
   .table .hide-sm { display: none; }
+  .scenes { grid-template-columns: repeat(2, 1fr); }
+  .gbody, .wbody { grid-template-columns: 1fr; }
+  .wl { border-left: 0; padding-left: 0; }
 }
 `;
 
@@ -644,6 +871,9 @@ class ShutterCaptainPanel extends HTMLElement {
     this._built = false;
     this._langPref = "auto";
     try { this._langPref = localStorage.getItem(LANG_KEY) || "auto"; } catch (_err) { /* private mode */ }
+    this._layout = "tiles";
+    try { this._layout = localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "tiles"; } catch (_err) { /* private mode */ }
+    this._autoOpen = false;
   }
 
   /* ------------------------------------------------------------ HA hooks */
@@ -656,6 +886,8 @@ class ShutterCaptainPanel extends HTMLElement {
       this._menuButton.narrow = this._narrow;
     }
     if (first) this._loadConfig();
+    this._applyTheme();
+    this._updateHeader();
     if (this._view !== "overview") return;
     // Only redraw when one of our own entities changed.
     // Our entities plus the covers themselves (for the moving animation).
@@ -663,7 +895,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const sig = ours.map((st) => st.last_updated).join(",") + "#" + Object.values(hass.states)
       .filter((st) => st.entity_id.startsWith("cover."))
       .map((st) => st.last_updated)
-      .join(",");
+      .join(",") + "#" + (hass.states["sun.sun"]?.last_updated || "") + (this._config?.options?.weather_entity ? hass.states[this._config.options.weather_entity]?.last_updated || "" : "");
     if (sig === this._sig) return;
     this._sig = sig;
     this._renderOverview();
@@ -694,27 +926,40 @@ class ShutterCaptainPanel extends HTMLElement {
   /* --------------------------------------------------------------- shell */
   _build() {
     this._built = true;
+    this._applyTheme();
+    const nav = [
+      ["overview", "mdi:home-variant", "nav_overview"],
+      ["shutters", "mdi:window-shutter-cog", "nav_shutters"],
+      ["awnings", "mdi:awning-outline", "nav_awnings"],
+      ["garages", "mdi:garage-variant", "nav_garages"],
+      ["roofs", "mdi:window-open-variant", "nav_roofs"],
+      ["settings", "mdi:cog", "settings"],
+    ];
     this.shadowRoot.innerHTML = `
       <style>${CSS}</style>
-      <div class="toolbar">
-        <span id="menu"></span>
-        <div class="name"><span class="logo"><ha-icon icon="mdi:window-shutter-auto"></ha-icon></span><span class="title-text">${esc(this.t("title"))}</span><span class="ver" id="ver" title="Shutter Captain"></span></div>
-        <nav class="tabs">
-          <button class="tab" data-view="overview"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon><span class="lbl">${esc(this.t("overview"))}</span></button>
-          <button class="tab" data-view="shutters"><ha-icon icon="mdi:window-shutter-cog"></ha-icon><span class="lbl">${esc(this.t("shutters"))}</span></button>
-          <button class="tab" data-view="awnings"><ha-icon icon="mdi:awning-outline"></ha-icon><span class="lbl">${esc(this.t("edit_awnings"))}</span></button>
-          <button class="tab" data-view="garages"><ha-icon icon="mdi:garage-variant"></ha-icon><span class="lbl">${esc(this.t("edit_garages"))}</span></button>
-          <button class="tab" data-view="roofs"><ha-icon icon="mdi:window-open-variant"></ha-icon><span class="lbl">${esc(this.t("edit_roofs"))}</span></button>
-          <button class="tab" data-view="settings"><ha-icon icon="mdi:cog-outline"></ha-icon><span class="lbl">${esc(this.t("settings"))}</span></button>
-        </nav>
-        <label class="langsel" title="Sprache / Language"><ha-icon icon="mdi:translate"></ha-icon>
-          <select id="lang" aria-label="Sprache / Language">
-            <option value="auto" ${this._langPref === "auto" ? "selected" : ""}>Auto</option>
-            <option value="de" ${this._langPref === "de" ? "selected" : ""}>Deutsch</option>
-            <option value="en" ${this._langPref === "en" ? "selected" : ""}>English</option>
-          </select></label>
+      <div class="shell">
+        <aside class="side">
+          <div class="brand"><ha-icon icon="mdi:garage-variant"></ha-icon><span class="b1">Shutter</span><span class="b2">Captain</span></div>
+          <nav class="nav">${nav.map(([v, ic, l]) => `<button class="tab" data-view="${v}"><ha-icon icon="${ic}"></ha-icon><span class="lbl">${esc(this.t(l))}</span></button>`).join("")}</nav>
+          <div class="foot"><span class="dot" id="sysdot"></span><div><span id="systxt">${esc(this.t("system_online"))}</span><small id="ver"></small></div></div>
+        </aside>
+        <div class="content">
+          <header class="topbar">
+            <span id="menu"></span>
+            <ha-icon class="home" icon="mdi:home-outline"></ha-icon>
+            <div class="ttl"><h1 id="ttl"></h1><div class="sub" id="subttl"></div></div>
+            <button class="pillbtn" id="masterbtn"><ha-icon icon="mdi:white-balance-sunny"></ha-icon><span class="lbl" id="mastertxt"></span></button>
+            <button class="iconbtn" id="bell" title="${esc(this.t("weather_hints"))}"><ha-icon icon="mdi:bell-outline"></ha-icon><span class="count" id="bellcount"></span></button>
+            <label class="langsel" title="Sprache / Language"><ha-icon icon="mdi:translate"></ha-icon>
+              <select id="lang" aria-label="Sprache / Language">
+                <option value="auto" ${this._langPref === "auto" ? "selected" : ""}>Auto</option>
+                <option value="de" ${this._langPref === "de" ? "selected" : ""}>Deutsch</option>
+                <option value="en" ${this._langPref === "en" ? "selected" : ""}>English</option>
+              </select></label>
+          </header>
+          <main id="main"></main>
+        </div>
       </div>
-      <main id="main"></main>
       <div class="savebar" id="savebar"><span>${esc(this.t("unsaved"))}</span>
         <button class="btn" id="discard">${esc(this.t("cancel"))}</button>
         <button class="btn primary" id="save"><ha-icon icon="mdi:content-save-outline"></ha-icon>${esc(this.t("save"))}</button></div>
@@ -729,12 +974,69 @@ class ShutterCaptainPanel extends HTMLElement {
     this.shadowRoot.getElementById("lang").addEventListener("change", (ev) => this._setLanguage(ev.target.value));
     this.shadowRoot.getElementById("save").addEventListener("click", () => this._save());
     this.shadowRoot.getElementById("discard").addEventListener("click", () => this._discard());
+    this.shadowRoot.getElementById("masterbtn").addEventListener("click", () => {
+      const hub = this._hub();
+      const id = hub && this._entityOnDevice(hub.entity_id, "master");
+      if (id) this._hass.callService("switch", "toggle", { entity_id: id });
+    });
+    this.shadowRoot.getElementById("bell").addEventListener("click", () => {
+      if (this._view !== "overview") this._setView("overview");
+      setTimeout(() => this.shadowRoot.getElementById("wcard")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    });
     this._setView("overview");
+  }
+
+  /** Design from Settings → Appearance: dark (default), light or like Home Assistant. */
+  _applyTheme(pref) {
+    const choice = pref || this._config?.options?.panel_theme || "dark";
+    const light = choice === "light" || (choice === "auto" && this._hass?.themes?.darkMode === false);
+    this.classList.toggle("light", light);
+  }
+
+  /** Title, master switch, notice bell and the version in the sidebar. */
+  _updateHeader() {
+    const sr = this.shadowRoot;
+    const ttl = sr.getElementById("ttl");
+    if (!ttl || !this._hass) return;
+    const hub = this._hub();
+    const a = hub?.attributes || {};
+    const titles = {
+      overview: ["home_title", null],
+      shutters: ["shutters", "sub_edit"], awnings: ["edit_awnings", "sub_edit"], garages: ["edit_garages", "sub_edit"], roofs: ["edit_roofs", "sub_edit"],
+      settings: ["settings", "sub_settings"],
+    }[this._view] || ["home_title", null];
+    ttl.textContent = this.t(titles[0]);
+    const sub = titles[1] ? this.t(titles[1])
+      : hub ? `${this.t(a.free_day ? "free_day" : "workday")} · ${this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work")}` : this.t("home_sub");
+    sr.getElementById("subttl").textContent = sub;
+    const masterId = hub && this._entityOnDevice(hub.entity_id, "master");
+    const on = masterId ? this._hass.states[masterId]?.state === "on" : a.master !== false;
+    const btn = sr.getElementById("masterbtn");
+    btn.hidden = !hub;
+    btn.classList.toggle("on", on);
+    btn.classList.toggle("off", !on);
+    btn.querySelector("ha-icon").setAttribute("icon", on ? "mdi:white-balance-sunny" : "mdi:power-off");
+    sr.getElementById("mastertxt").textContent = this.t(on ? "auto_active" : "auto_off");
+    sr.getElementById("bellcount").textContent = hub ? String(this._notices(a).length || "") : "";
+    sr.getElementById("sysdot").classList.toggle("off", !hub);
+    sr.getElementById("systxt").textContent = this.t(hub ? "system_online" : "system_offline");
+  }
+
+  /** Things worth a look: alarms, emergency, frost lock, awning/roof guards. */
+  _notices(a) {
+    const out = [];
+    if (a.emergency) out.push(["bad", "mdi:alarm-light", this.t("emergency_active")]);
+    for (const x of a.alarms || []) out.push(["bad", "mdi:alert", `${this.t("alarm_active")}: ${this.t("alarms")[x] || x}`]);
+    if (a.frost_locked) out.push(["warn", "mdi:snowflake-off", this.t("n_frost_lock")]);
+    if (a.awning_guard) out.push(["warn", "mdi:awning-outline", `${this.t("c_awnings")}: ${this.t("g_" + a.awning_guard)}`]);
+    if (a.roof_guard) out.push(["warn", "mdi:window-closed-variant", `${this.t("c_roofs")}: ${this.t("g_" + a.roof_guard)}`]);
+    return out;
   }
 
   _setView(view) {
     this._view = view;
     this.shadowRoot.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    this._updateHeader();
     this._cards.clear();
     this._editing = null;
     this._draftGlobal = null;
@@ -753,6 +1055,7 @@ class ShutterCaptainPanel extends HTMLElement {
       this._configError = null;
       const ver = this.shadowRoot.getElementById("ver");
       if (ver && this._config?.version) ver.textContent = `v${this._config.version}`;
+      this._applyTheme();
     } catch (err) {
       this._configError = err;
     }
@@ -809,52 +1112,170 @@ class ShutterCaptainPanel extends HTMLElement {
   _renderOverview() {
     const main = this.shadowRoot.getElementById("main");
     if (!main || !this._hass) return;
+    this._updateHeader();
     const hub = this._hub();
     if (!hub) {
       main.innerHTML = `<div class="card empty"><ha-icon icon="mdi:window-shutter-alert"></ha-icon><h2>${esc(this.t("title"))}</h2><p>${esc(this.t("not_setup"))}</p></div>`;
       this._cards.clear();
       return;
     }
-    if (!main.querySelector("#hero")) {
-      main.innerHTML = `<div id="alarm"></div><section class="hero" id="hero"></section>
-        <div class="actions" id="actions"></div><section class="grid" id="grid"></section><section id="extra"></section>`;
+    if (!main.querySelector("#stats")) {
+      main.innerHTML = `<div id="alarm"></div><section class="stats" id="stats"></section><div id="autodetails"></div>
+        <div class="sechead" id="actions"></div><div id="typecard"></div><section class="grid" id="grid"></section>
+        <section class="bottom" id="bottom"></section><section id="extra"></section>`;
       this._cards.clear();
       this._renderActions();
     }
     const accent = ACCENT_COLORS[hub.attributes.accent];
     if (accent) this.style.setProperty("--sp-accent", accent);
     else this.style.removeProperty("--sp-accent");
+    this._subscribeForecast();
     this._renderHero(hub);
     this._renderGrid();
+    this._renderBottom(hub);
   }
 
+  /* ---- data helpers for the overview ---- */
+  _weatherState() {
+    const id = this._config?.options?.weather_entity;
+    const st = id ? this._hass.states[id] : null;
+    return st && !["unavailable", "unknown"].includes(st.state) ? st : null;
+  }
+  _wxLabel(cond) { return (WX_LABEL[this.lang] || WX_LABEL.en)[cond] || cond || ""; }
+  _sunTimes() {
+    const sun = this._hass.states["sun.sun"]?.attributes || {};
+    // next_rising / next_setting as today's clock time (good enough for the display and the arc).
+    const today = (iso) => {
+      if (!iso) return null;
+      const d = new Date(iso);
+      const t = new Date();
+      t.setHours(d.getHours(), d.getMinutes(), 0, 0);
+      return t;
+    };
+    return { rise: today(sun.next_rising), set: today(sun.next_setting) };
+  }
+  _hm(d) { return d ? d.toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" }) : "–"; }
+  _isClosed(s) {
+    const p = s.attributes.position;
+    return typeof p === "number" ? p <= Number(s.attributes.close_level ?? 0) + 5 : s.state === "down";
+  }
+  _dtype() { return { awnings: "awning", garages: "garage", roofs: "roof_window" }[this._type]; }
+  /** Devices shown in the grid for the current type and room filter. */
+  _filtered() {
+    const type = this._type || "all";
+    const wantType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[type];
+    return this._shutterStates()
+      .filter((s) => type === "all" || (wantType && (s.attributes.device_type || "shutter") === wantType))
+      .filter((s) => (wantType && wantType !== "shutter") || this._area === "all" || s.attributes.area === this._area
+        || [s.attributes.up_mode, s.attributes.down_mode].some((m) => String(m).replace("_auto", "") === this._area));
+  }
+  _flagOn(hub, key) {
+    const id = this._entityOnDevice(hub.entity_id, key);
+    return { id, on: id ? this._hass.states[id]?.state === "on" : !!hub.attributes[key] };
+  }
+
+  /** Daily forecast for the forecast tile (weather/subscribe_forecast). */
+  _subscribeForecast() {
+    const entity = this._config?.options?.forecast_entity || this._config?.options?.weather_entity || null;
+    if (entity === this._fcEntity) return;
+    this._unsubscribeForecast();
+    this._fcEntity = entity;
+    this._forecast = null;
+    if (!entity || !this._hass?.connection?.subscribeMessage) return;
+    this._fcUnsub = this._hass.connection.subscribeMessage((msg) => {
+      this._forecast = Array.isArray(msg?.forecast) ? msg.forecast : null;
+      const hub = this._hub();
+      if (this._view === "overview" && hub) { this._renderHero(hub); this._renderBottom(hub); }
+    }, { type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: entity }).catch(() => null);
+  }
+  _unsubscribeForecast() {
+    if (this._fcUnsub) {
+      const p = this._fcUnsub;
+      this._fcUnsub = null;
+      Promise.resolve(p).then((u) => { if (typeof u === "function") u(); }).catch(() => {});
+    }
+  }
+  disconnectedCallback() { this._unsubscribeForecast(); this._fcEntity = undefined; }
+
+  /* ---- top: alarm banner, stat tiles, automation details, type card ---- */
   _renderHero(hub) {
     const a = hub.attributes;
-    const alarm = this.shadowRoot.getElementById("alarm");
+    const sr = this.shadowRoot;
+    const alarm = sr.getElementById("alarm");
+    if (!alarm) return;
     alarm.innerHTML = a.emergency
       ? `<div class="alarm-banner"><ha-icon icon="mdi:alarm-light"></ha-icon>${esc(this.t("emergency_active"))}</div>`
       : a.alarms?.length
       ? `<div class="alarm-banner"><ha-icon icon="mdi:alert"></ha-icon>${esc(this.t("alarm_active"))}: ${a.alarms.map((x) => esc(this.t("alarms")[x] || x)).join(", ")}</div>`
       : "";
-    const flag = (key) => this._entityOnDevice(hub.entity_id, key);
-    const flagChip = (key, icon) => {
-      const id = flag(key);
-      const on = id ? this._hass.states[id]?.state === "on" : a[key];
-      return `<button class="chip ${on ? "on" : ""}" data-toggle="${esc(id || "")}"><ha-icon icon="${icon}"></ha-icon>${esc(this.t(key))}</button>`;
-    };
+
     const elev = Number(a.sun_elevation);
+    const w = this._weatherState();
+    const cond = w?.state || a.weather;
+    const temp = w?.attributes?.temperature;
+    const { rise, set } = this._sunTimes();
+    const weatherTile = `<div class="card stat weather">
+        <ha-icon class="bigicon" icon="${WX_ICON[cond] || (elev > 0 ? "mdi:weather-sunny" : "mdi:weather-night")}"></ha-icon>
+        <div class="grow"><div class="num">${temp != null ? `${Math.round(Number(temp))}${esc(w.attributes.temperature_unit || "°C")}` : `${Math.round(elev)}°`}</div>
+          <div class="lbl">${esc(temp != null ? this._wxLabel(cond) : this.t("sun_height"))}</div></div>
+        <div class="vr"></div>
+        <div class="suntimes"><div><ha-icon icon="mdi:weather-sunset-up"></ha-icon>${esc(this._hm(rise))}</div><div><ha-icon icon="mdi:weather-sunset-down"></ha-icon>${esc(this._hm(set))}</div></div>
+      </div>`;
+
+    const shutters = this._shutterStates().filter((s) => (s.attributes.device_type || "shutter") === "shutter");
+    const closed = shutters.filter((s) => this._isClosed(s)).length;
+    const pct = shutters.length ? Math.round((closed / shutters.length) * 100) : 0;
+    const closedTile = `<div class="card stat"><ha-icon class="bigicon" icon="mdi:window-shutter"></ha-icon>
+        <div class="grow"><div class="num">${closed} <span>${esc(this.t("of"))} ${shutters.length}</span></div>
+          <div class="lbl">${esc(this.t("shutters_closed"))}</div><div class="progress"><i style="width:${pct}%"></i></div></div></div>`;
+
+    const master = this._flagOn(hub, "master");
+    const areasOn = AREAS.filter((ar) => this._flagOn(hub, `auto_${ar}`).on).length;
+    const autoTile = `<button class="card stat auto ${master.on ? "" : "off"}" id="autotile" aria-expanded="${this._autoOpen ? "true" : "false"}">
+        <ha-icon class="bigicon" icon="${master.on ? "mdi:shield-check" : "mdi:shield-off-outline"}"></ha-icon>
+        <div class="grow"><div class="ttl2">${esc(this.t("automations"))}</div>
+          <div class="state ${master.on ? "ok" : "off"}"><i></i>${esc(this.t(master.on ? "active" : "inactive"))}</div>
+          <div class="lbl tight">${esc(this.t("areas_on").replace("{n}", areasOn).replace("{m}", AREAS.length))}</div></div>
+        <ha-icon class="chev" icon="${this._autoOpen ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>`;
+
+    const fc = (this._forecast || []).slice(0, 3);
+    const fcTile = fc.length
+      ? `<div class="card stat"><div class="fc">${fc.map((d) => `<div><b>${esc(new Date(d.datetime).toLocaleDateString(this.locale, { weekday: "short" }))}</b>
+          <ha-icon icon="${WX_ICON[d.condition] || "mdi:weather-partly-cloudy"}"></ha-icon>
+          <span>${d.temperature != null ? Math.round(d.temperature) : "–"}°${d.templow != null ? `/${Math.round(d.templow)}°` : ""}</span></div>`).join("")}</div></div>`
+      : `<div class="card stat"><ha-icon class="bigicon" icon="mdi:calendar-today"></ha-icon><div class="grow">
+          <div class="ttl2">${esc(this.t(a.free_day ? "free_day" : "workday"))}</div>
+          <div class="lbl tight">${esc(this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work"))}</div>
+          ${a.forecast?.max != null ? `<div class="lbl tight">${esc(this.t("forecast_max"))} ${Math.round(a.forecast.max)}°</div>` : ""}</div></div>`;
+    sr.getElementById("stats").innerHTML = weatherTile + closedTile + autoTile + fcTile;
+    sr.getElementById("autotile").addEventListener("click", () => { this._autoOpen = !this._autoOpen; this._renderHero(hub); });
+
+    // Details behind the automation tile: today, hub switches, area times with their auto switches.
+    const flagChip = (key, icon) => {
+      const f = this._flagOn(hub, key);
+      return `<button class="chip ${f.on ? "on" : ""}" data-toggle="${esc(f.id || "")}"><ha-icon icon="${icon}"></ha-icon>${esc(this.t(key))}</button>`;
+    };
     const areaRows = AREAS.map((ar) => {
       const info = a.areas?.[ar] || {};
-      const id = flag(`auto_${ar}`);
-      const on = id ? this._hass.states[id]?.state === "on" : info.auto;
+      const f = this._flagOn(hub, `auto_${ar}`);
       return `<div class="area"><span>${esc(this.t(ar))}</span>
         <span class="t"><ha-icon icon="mdi:arrow-up"></ha-icon>${this._fmtTime(info.open)}</span>
         <span class="t"><ha-icon icon="mdi:arrow-down"></ha-icon>${this._fmtTime(info.close)}</span>
-        <label class="switch" title="${esc(this.t("auto"))}"><input type="checkbox" data-toggle-input="${esc(id || "")}" ${on ? "checked" : ""}><span></span></label></div>`;
+        <label class="switch" title="${esc(this.t("auto"))}"><input type="checkbox" data-toggle-input="${esc(f.id || "")}" ${f.on ? "checked" : ""}><span></span></label></div>`;
     }).join("");
+    const det = sr.getElementById("autodetails");
+    det.innerHTML = this._autoOpen ? `<div class="card autodet">
+        <div><div class="eyebrow"><ha-icon icon="mdi:calendar-today"></ha-icon>${esc(this.t("today"))}</div>
+          <div class="big">${esc(this.t(a.free_day ? "free_day" : "workday"))}</div>
+          <div class="entity-name">${esc(this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work"))}</div>
+          <div class="chips">${flagChip("master", "mdi:power")}${flagChip("vacation", "mdi:beach")}${flagChip("school_holiday", "mdi:school-outline")}
+            ${a.summer ? `<span class="chip"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("summer"))}</span>` : ""}
+            ${a.xmas ? `<span class="chip"><ha-icon icon="mdi:pine-tree"></ha-icon>${esc(this.t("xmas"))}</span>` : ""}</div></div>
+        <div><div class="eyebrow"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(this.t("auto"))}</div><div class="areas">${areaRows}</div></div>
+      </div>` : "";
 
-    // Awnings / garage doors: no areas, no shutter sun protection – their own Automatic | Manual card instead.
-    const dtype = { awnings: "awning", garages: "garage", roofs: "roof_window" }[this._type];
+    // Awnings / garage doors / roof windows: their own Automatic | Manual card.
+    const dtype = this._dtype();
     let typeCard = "";
     if (dtype) {
       const devs = this._shutterStates().filter((s) => (s.attributes.device_type || "shutter") === dtype);
@@ -865,75 +1286,66 @@ class ShutterCaptainPanel extends HTMLElement {
         return `<div class="area tm"><span>${esc(s.attributes.name)}</span><span class="t">${esc(this._stateLabel(s.state, dtype))}</span>
           <label class="switch" title="${esc(this.t("am_auto"))}"><input type="checkbox" data-toggle-input="${esc(id || "")}" ${s.attributes.manual ? "" : "checked"}><span></span></label></div>`;
       }).join("");
-      typeCard = `<div class="card"><div class="eyebrow">${esc(this.t("auto"))} · ${esc(this.t({ awning: "c_awnings", garage: "c_garage", roof_window: "c_roofs" }[dtype]))}</div>
+      typeCard = `<div class="card"><div class="ctitle"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("auto"))} · ${esc(this.t({ awning: "c_awnings", garage: "c_garage", roof_window: "c_roofs" }[dtype]))}</div>
         <div class="segment tmode">${[["auto", "am_auto", allAuto], ["manual", "am_manual", allManual]].map(([k, l, on]) => `<button data-tmode="${k}" class="${on ? "active" : ""}">${esc(this.t(l))}</button>`).join("")}</div>
         <div class="areas">${rows || `<div class="entity-name">${esc(this.t("none_of_type"))}</div>`}</div></div>`;
     }
-    const sunCard = `<div class="card"><div class="eyebrow">${esc(this.t("sun"))}</div>
-        <div class="sunbox">${this._compass(Number(a.sun_azimuth), elev, null, null, 72)}
-          <div><div class="big">${elev > 0 ? "☀" : "☾"} ${Math.round(elev)}°</div>
-          <div class="entity-name">${esc(this.t("azimuth"))} ${Math.round(a.sun_azimuth)}° · ${esc(this.t("elevation"))} ${Math.round(elev)}°</div></div></div></div>`;
-    const hero = this.shadowRoot.getElementById("hero");
-    hero.innerHTML = `
-      <div class="card"><div class="eyebrow">${esc(this.t("today"))}</div>
-        <div class="big">${esc(this.t(a.free_day ? "free_day" : "workday"))}</div>
-        <div class="entity-name">${esc(this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work"))}</div>
-        <div class="chips">${flagChip("master", "mdi:power")}${flagChip("vacation", "mdi:beach")}${flagChip("school_holiday", "mdi:school-outline")}
-          ${a.summer ? `<span class="chip"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("summer"))}</span>` : ""}
-          ${a.xmas ? `<span class="chip"><ha-icon icon="mdi:pine-tree"></ha-icon>${esc(this.t("xmas"))}</span>` : ""}</div></div>
-      ${dtype === "garage" || dtype === "roof_window" ? "" : sunCard}
-      ${dtype ? typeCard : `<div class="card"><div class="eyebrow">${esc(this.t("auto"))}</div><div class="areas">${areaRows}</div></div>`}`;
-    hero.querySelectorAll("[data-tmode]").forEach((b) => b.addEventListener("click", () =>
-      this._hass.callService(DOMAIN, "command", { action: b.dataset.tmode, device_type: dtype })));
-    hero.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.toggle) this._hass.callService("switch", "toggle", { entity_id: b.dataset.toggle });
-    }));
-    hero.querySelectorAll("[data-toggle-input]").forEach((i) => i.addEventListener("change", () => {
-      if (i.dataset.toggleInput) this._hass.callService("switch", i.checked ? "turn_on" : "turn_off", { entity_id: i.dataset.toggleInput });
-    }));
+    sr.getElementById("typecard").innerHTML = typeCard;
+
+    for (const box of [det, sr.getElementById("typecard")]) {
+      box.querySelectorAll("[data-tmode]").forEach((b) => b.addEventListener("click", () =>
+        this._hass.callService(DOMAIN, "command", { action: b.dataset.tmode, device_type: dtype })));
+      box.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.toggle) this._hass.callService("switch", "toggle", { entity_id: b.dataset.toggle });
+      }));
+      box.querySelectorAll("[data-toggle-input]").forEach((i) => i.addEventListener("change", () => {
+        if (i.dataset.toggleInput) this._hass.callService("switch", i.checked ? "turn_on" : "turn_off", { entity_id: i.dataset.toggleInput });
+      }));
+    }
   }
 
+  /* ---- "Rooms" bar: tiles/list, device type, room ---- */
   _renderActions() {
     const el = this.shadowRoot.getElementById("actions");
+    if (!el) return;
     this._type = this._type || "all";
-    const dtype = { awnings: "awning", garages: "garage", roofs: "roof_window" }[this._type];
-    const lbl = (k) => this.t(dtype === "awning" ? { open: "aw_extend", close: "aw_retract" }[k] || k : k);
-    el.innerHTML = `
-      <div class="segment typeseg">${[["all", "t_all", "mdi:view-grid-outline"], ["groups", "c_groups", "mdi:window-shutter-cog"], ["shutters", "c_shutters", "mdi:window-shutter"], ["awnings", "c_awnings", "mdi:awning-outline"], ["garages", "c_garage", "mdi:garage-variant"], ["roofs", "c_roofs", "mdi:window-open-variant"]]
-        .map(([k, l, ic]) => `<button data-type="${k}" class="${this._type === k ? "active" : ""}"><ha-icon icon="${ic}"></ha-icon>${esc(this.t(l))}</button>`).join("")}</div>
-      <div class="break"></div>
-      ${dtype ? "" : `<div class="segment">${["all", ...AREAS].map((ar) => `<button data-area="${ar}" class="${this._area === ar ? "active" : ""}">${esc(this.t(ar))}</button>`).join("")}</div>`}
-      <span class="spacer"></span>
-      <button class="btn" data-cmd="open"><ha-icon icon="mdi:arrow-up-bold"></ha-icon>${esc(lbl("open"))}</button>
-      ${dtype ? "" : `<button class="btn" data-cmd="sun_protect"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("sun_protect"))}</button>`}
-      <button class="btn" data-cmd="close"><ha-icon icon="mdi:arrow-down-bold"></ha-icon>${esc(lbl("close"))}</button>
-      <button class="btn primary" data-cmd="auto"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("auto"))}</button>`;
-    el.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
-      this._type = b.dataset.type;
-      // Areas, sun protection and the hero cards depend on the type.
+    const dtype = this._dtype();
+    const types = [["all", "all_devices"], ["groups", "c_groups"], ["shutters", "c_shutters"], ["awnings", "c_awnings"], ["garages", "c_garage"], ["roofs", "c_roofs"]];
+    el.innerHTML = `<h2><ha-icon icon="mdi:view-grid"></ha-icon>${esc(this.t("rooms"))}</h2><span class="spacer"></span>
+      <div class="segment">${[["tiles", "tiles"], ["list", "list"]].map(([k, l]) => `<button data-layout="${k}" class="${this._layout === k ? "active" : ""}">${esc(this.t(l))}</button>`).join("")}</div>
+      <label class="selpill"><ha-icon icon="mdi:shape-outline"></ha-icon><select id="typesel" aria-label="${esc(this.t("all_devices"))}">
+        ${types.map(([k, l]) => `<option value="${k}" ${this._type === k ? "selected" : ""}>${esc(this.t(l))}</option>`).join("")}</select></label>
+      ${dtype ? "" : `<label class="selpill"><ha-icon icon="mdi:home-outline"></ha-icon><select id="areasel" aria-label="${esc(this.t("all_rooms"))}">
+        ${["all", ...AREAS].map((ar) => `<option value="${ar}" ${this._area === ar ? "selected" : ""}>${esc(ar === "all" ? this.t("all_rooms") : this.t(ar))}</option>`).join("")}</select></label>`}`;
+    el.querySelector("#typesel").addEventListener("change", (ev) => {
+      this._type = ev.target.value;
+      // Areas, sun protection and the cards depend on the type.
       this._renderActions();
       const hub = this._hub();
       if (hub) this._renderHero(hub);
       this._renderGrid();
-    }));
-    el.querySelectorAll("[data-area]").forEach((b) => b.addEventListener("click", () => {
-      this._area = b.dataset.area;
-      el.querySelectorAll("[data-area]").forEach((x) => x.classList.toggle("active", x === b));
+      if (hub) this._renderBottom(hub);
+    });
+    el.querySelector("#areasel")?.addEventListener("change", (ev) => {
+      this._area = ev.target.value;
+      this._renderGrid();
+      const hub = this._hub();
+      if (hub) this._renderBottom(hub);
+    });
+    el.querySelectorAll("[data-layout]").forEach((b) => b.addEventListener("click", () => {
+      this._layout = b.dataset.layout;
+      try { localStorage.setItem(LAYOUT_KEY, this._layout); } catch (_err) { /* private mode */ }
+      el.querySelectorAll("[data-layout]").forEach((x) => x.classList.toggle("active", x === b));
       this._renderGrid();
     }));
-    el.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () =>
-      this._hass.callService(DOMAIN, "command", dtype ? { action: b.dataset.cmd, device_type: dtype } : { action: b.dataset.cmd, area: this._area })));
   }
 
   _renderGrid() {
     const grid = this.shadowRoot.getElementById("grid");
     if (!grid) return;
+    grid.classList.toggle("list", this._layout === "list");
     const type = this._type || "all";
-    const wantType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[type];
-    const shutters = this._shutterStates()
-      .filter((s) => type === "all" || (wantType && (s.attributes.device_type || "shutter") === wantType))
-      .filter((s) => (wantType && wantType !== "shutter") || this._area === "all" || s.attributes.area === this._area
-        || [s.attributes.up_mode, s.attributes.down_mode].some((m) => String(m).replace("_auto", "") === this._area));
+    const shutters = this._filtered();
     this._renderExtra();
     if (!shutters.length && type !== "all") {
       grid.innerHTML = "";
@@ -960,6 +1372,92 @@ class ShutterCaptainPanel extends HTMLElement {
       if (grid.children[index] !== card) grid.insertBefore(card, grid.children[index] || null);
       this._updateCard(card, s);
     });
+  }
+
+  /* ---- bottom: group control, scenes, sun, weather & notices ---- */
+  _renderBottom(hub) {
+    const box = this.shadowRoot.getElementById("bottom");
+    if (!box) return;
+    const a = hub.attributes;
+    const dtype = this._dtype();
+    // Area commands only move shutters – count only those (awnings etc. have their own type filter).
+    const members = this._filtered().filter((s) => dtype || (s.attributes.device_type || "shutter") === "shutter");
+    const closed = members.filter((s) => this._isClosed(s)).length;
+    const pos = members.map((s) => s.attributes.position).filter((p) => typeof p === "number");
+    const avg = pos.length ? Math.round(pos.reduce((x, y) => x + y, 0) / pos.length) : 0;
+    const name = dtype ? this.t({ awning: "c_awnings", garage: "c_garage", roof_window: "c_roofs" }[dtype])
+      : this._area === "all" ? this.t("all_shutters") : this.t(this._area);
+    const openLbl = this.t(dtype === "awning" ? "aw_extend" : "open");
+    const closeLbl = this.t(dtype === "awning" ? "aw_retract" : "close");
+    const group = `<div class="card gcard"><div class="ctitle"><ha-icon icon="mdi:account-group"></ha-icon>${esc(this.t("group_control"))}</div>
+      <div class="gbody"><div><div class="gname">${esc(name)}</div>
+        <div class="lbl">${esc(this.t("n_closed").replace("{n}", closed).replace("{m}", members.length))}</div>
+        <div class="num">${avg} %</div><div class="progress"><i style="width:${avg}%"></i></div></div>
+        <div class="gacts"><div class="rbtns">
+          <button class="rbtn" data-cmd="open" title="${esc(openLbl)}"><ha-icon icon="mdi:arrow-up"></ha-icon></button>
+          <button class="rbtn" data-gstop="1" title="${esc(this.t("stop"))}"><ha-icon icon="mdi:stop"></ha-icon></button>
+          <button class="rbtn" data-cmd="close" title="${esc(closeLbl)}"><ha-icon icon="mdi:arrow-down"></ha-icon></button></div>
+          ${dtype ? "" : `<button class="tbtn" data-cmd="sun_protect"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("sun_protect"))}</button>`}
+          <button class="tbtn" data-cmd="auto"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("auto"))}</button></div></div></div>`;
+
+    const vac = this._flagOn(hub, "vacation");
+    const scenes = [["open", "sc_morning", "mdi:weather-sunset-up", "morning", false], ["sun_protect", "sc_sun", "mdi:white-balance-sunny", "sun", false],
+      ["close", "sc_evening", "mdi:weather-night", "night", false], ["vacation", "sc_vacation", "mdi:beach", "beach", vac.on]];
+    const sceneCard = `<div class="card scard"><div class="ctitle"><ha-icon icon="mdi:star"></ha-icon>${esc(this.t("scenes"))}<span class="aside">${esc(this.t("c_shutters"))}</span></div>
+      <div class="scenes">${scenes.map(([k, l, ic, art, on]) => `<button class="scene s-${art} ${on ? "active" : ""}" data-scene="${k}"><ha-icon icon="${ic}"></ha-icon><span>${esc(this.t(l))}</span></button>`).join("")}</div></div>`;
+
+    const elev = Number(a.sun_elevation);
+    const { rise, set } = this._sunTimes();
+    const now = new Date();
+    let frac = rise && set && set > rise ? (now - rise) / (set - rise) : elev > 0 ? 0.5 : -1;
+    const day = frac >= 0 && frac <= 1;
+    frac = Math.min(1, Math.max(0, frac));
+    const P0 = [22, 96], P1 = [130, -26], P2 = [238, 96];
+    const q = (t, i) => (1 - t) ** 2 * P0[i] + 2 * (1 - t) * t * P1[i] + t ** 2 * P2[i];
+    const sx = q(frac, 0), sy = q(frac, 1);
+    const sunCard = `<div class="card suncard"><div class="ctitle"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("sun_pos"))}
+        <span class="aside">${esc(this.t("azimuth"))} ${Math.round(Number(a.sun_azimuth))}°</span></div>
+      <svg viewBox="0 0 260 110" aria-hidden="true">
+        <defs><linearGradient id="arcg" x1="0" x2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".25"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#f59e0b" stop-opacity=".25"/></linearGradient>
+          <radialGradient id="sung"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs>
+        <line x1="8" y1="96" x2="252" y2="96" stroke="var(--sp-line)" stroke-width="1.5"/>
+        <path d="M${P0.join(",")} Q${P1.join(",")} ${P2.join(",")}" fill="none" stroke="url(#arcg)" stroke-width="3" stroke-linecap="round"/>
+        ${day ? `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="20" fill="url(#sung)"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="#fbbf24"/>`
+          : `<circle cx="130" cy="78" r="9" fill="#cbd5e1" opacity=".85"/><circle cx="134" cy="75" r="8" fill="var(--sp-card)"/>`}
+      </svg>
+      <div class="sunlbl"><div><b>${esc(this._hm(rise))}</b><small>${esc(this.t("sunrise"))}</small></div>
+        <div><b>${esc(this._hm(set))}</b><small>${esc(this.t("sunset"))}</small></div>
+        <div><b>${Math.round(elev)}°</b><small>${esc(this.t("sun_height"))}</small></div></div></div>`;
+
+    const w = this._weatherState();
+    const cond = w?.state || a.weather;
+    const wa = w?.attributes || {};
+    const items = [];
+    if (wa.wind_speed != null) items.push(["ok", "mdi:weather-windy", `${this.t("wind")}: ${Math.round(Number(wa.wind_speed))} ${wa.wind_speed_unit || "km/h"}`]);
+    const today = (this._forecast || [])[0];
+    if (today?.precipitation != null) items.push(["ok", "mdi:weather-rainy", `${this.t("rain")}: ${today.precipitation} ${wa.precipitation_unit || "mm"}`]);
+    if (wa.humidity != null) items.push(["ok", "mdi:water-percent", `${this.t("humidity")}: ${Math.round(Number(wa.humidity))} %`]);
+    const notices = this._notices(a);
+    const list = [...notices, ...items];
+    if (!notices.length) list.push(["ok", "mdi:check-circle", this.t("all_ok")]);
+    const weatherCard = `<div class="card wcard" id="wcard"><div class="ctitle"><ha-icon icon="mdi:weather-partly-rainy"></ha-icon>${esc(this.t("weather_hints"))}</div>
+      <div class="wbody"><div class="wnow"><ha-icon class="wico" icon="${WX_ICON[cond] || "mdi:weather-partly-cloudy"}"></ha-icon>
+        <div><div class="num">${wa.temperature != null ? `${Math.round(Number(wa.temperature))}${esc(wa.temperature_unit || "°C")}` : "–"}</div>
+        <div class="lbl">${esc(cond ? this._wxLabel(cond) : this.t("no_weather"))}</div></div></div>
+        <ul class="wl">${list.map(([k, ic, txt]) => `<li class="${k}"><ha-icon icon="${ic}"></ha-icon><span>${esc(txt)}</span></li>`).join("")}</ul></div></div>`;
+
+    box.innerHTML = group + sceneCard + sunCard + weatherCard;
+    box.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () =>
+      this._hass.callService(DOMAIN, "command", dtype ? { action: b.dataset.cmd, device_type: dtype } : { action: b.dataset.cmd, area: this._area })));
+    box.querySelector("[data-gstop]")?.addEventListener("click", () => {
+      const ids = members.map((s) => s.attributes.cover_entity).filter(Boolean);
+      if (ids.length) this._hass.callService("cover", "stop_cover", { entity_id: ids });
+    });
+    box.querySelectorAll("[data-scene]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.scene;
+      if (k === "vacation") { if (vac.id) this._hass.callService("switch", "toggle", { entity_id: vac.id }); return; }
+      this._hass.callService(DOMAIN, "command", { action: k, area: "all" });
+    }));
   }
 
   /** Covers Shutter Captain does not automate (and the group devices) as simple control tiles. */
@@ -998,48 +1496,55 @@ class ShutterCaptainPanel extends HTMLElement {
     });
   }
 
+  /* ---- device tile ---- */
   _createCard(s) {
     const card = document.createElement("div");
     card.className = "card shutter";
     card.innerHTML = `
-      <div class="win"><div class="stars"></div><div class="wx"></div><div class="glass"></div><div class="mullion"></div><div class="sunray"></div><div class="slats"></div><div class="mv"><ha-icon></ha-icon></div><div class="badge"></div></div>
-      <div>
-        <div class="head"><div class="titles"><h3 class="nm"></h3><div class="status"><ha-icon></ha-icon><span></span></div></div>
-          <div class="compass"></div>
-          <div class="menu"><button class="btn icon" data-act="menu"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
-            <div class="menu-list">
-              <button data-act="resume"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("resume"))}</button>
-              <button data-act="pause60"><ha-icon icon="mdi:pause"></ha-icon>${esc(this.t("pause_1h"))}</button>
-              <button data-act="pause180"><ha-icon icon="mdi:pause"></ha-icon>${esc(this.t("pause_3h"))}</button>
-              <button data-act="pause0"><ha-icon icon="mdi:pause-octagon-outline"></ha-icon>${esc(this.t("pause_inf"))}</button>
-              <button data-act="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("sun_protect"))}</button>
-              <button data-act="vent"><ha-icon icon="mdi:weather-windy"></ha-icon>${esc(this.t("vent"))}</button>
-              <button data-act="privacy"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${esc(this.t("privacy"))}</button>
-              <button data-act="my"><ha-icon icon="mdi:star-outline"></ha-icon>${esc(this.t("my_position"))}</button>
-              <button data-act="edit"><ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>
-            </div></div></div>
-        <div class="reason"></div>
-        <div class="times"><span><ha-icon icon="mdi:arrow-up"></ha-icon><b class="to"></b></span><span><ha-icon icon="mdi:arrow-down"></ha-icon><b class="tc"></b></span></div>
+      <div class="ttop">
+        <div class="win"><div class="stars"></div><div class="wx"></div><div class="glass"></div><div class="mullion"></div><div class="sunray"></div><div class="slats"></div><div class="mv"><ha-icon></ha-icon></div><div class="badge"></div></div>
+        <div class="tinfo">
+          <div class="head"><div class="titles"><h3 class="nm"></h3><div class="typ"></div></div>
+            <div class="menu"><button class="btn icon ghost" data-act="menu" title="${esc(this.t("more"))}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
+              <div class="menu-list">
+                <button data-act="resume"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("resume"))}</button>
+                <button data-act="pause60"><ha-icon icon="mdi:pause"></ha-icon>${esc(this.t("pause_1h"))}</button>
+                <button data-act="pause180"><ha-icon icon="mdi:pause"></ha-icon>${esc(this.t("pause_3h"))}</button>
+                <button data-act="pause0"><ha-icon icon="mdi:pause-octagon-outline"></ha-icon>${esc(this.t("pause_inf"))}</button>
+                <button data-act="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("sun_protect"))}</button>
+                <button data-act="vent"><ha-icon icon="mdi:weather-windy"></ha-icon>${esc(this.t("vent"))}</button>
+                <button data-act="privacy"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${esc(this.t("privacy"))}</button>
+                <button data-act="my"><ha-icon icon="mdi:star-outline"></ha-icon>${esc(this.t("my_position"))}</button>
+                <button data-act="edit"><ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>
+              </div></div></div>
+          <div class="status"><ha-icon></ha-icon><span></span></div>
+          <div class="pctrow"><div class="pctbig"><span class="pv">–</span><small>%</small></div><div class="compass"></div></div>
+        </div>
       </div>
+      <div class="reason"></div>
+      <div class="times"><span><ha-icon icon="mdi:arrow-up"></ha-icon><b class="to"></b></span><span><ha-icon icon="mdi:arrow-down"></ha-icon><b class="tc"></b></span></div>
+      <input type="range" min="0" max="100" step="1" aria-label="${esc(this.t("position"))}">
       <div class="controls">
-        <button class="btn icon" data-act="open" title="${esc(this.t("open"))}"><ha-icon icon="mdi:arrow-up"></ha-icon></button>
-        <button class="btn icon" data-act="stop" title="${esc(this.t("stop"))}"><ha-icon icon="mdi:stop"></ha-icon></button>
-        <button class="btn icon" data-act="close" title="${esc(this.t("close"))}"><ha-icon icon="mdi:arrow-down"></ha-icon></button>
-        <input type="range" min="0" max="100" step="1" aria-label="${esc(this.t("position"))}">
+        <button class="rbtn" data-act="open" title="${esc(this.t("open"))}"><ha-icon icon="mdi:arrow-up"></ha-icon></button>
+        <button class="rbtn" data-act="stop" title="${esc(this.t("stop"))}"><ha-icon icon="mdi:stop"></ha-icon></button>
+        <button class="rbtn" data-act="close" title="${esc(this.t("close"))}"><ha-icon icon="mdi:arrow-down"></ha-icon></button>
+        <button class="wide" data-act="toggle" hidden><ha-icon></ha-icon><span></span></button>
+        <button class="rbtn" data-act="edit" title="${esc(this.t("edit"))}"><ha-icon icon="mdi:cog"></ha-icon></button>
       </div>
       <div class="toggles">
         <span class="am"><button data-am="on">${esc(this.t("am_auto"))}</button><button data-am="off">${esc(this.t("am_manual"))}</button></span>
-        <button class="chip" data-auto="auto_up"><ha-icon icon="mdi:arrow-up-bold-box-outline"></ha-icon>${esc(this.t("auto_up"))}</button>
-        <button class="chip" data-auto="auto_down"><ha-icon icon="mdi:arrow-down-bold-box-outline"></ha-icon>${esc(this.t("auto_down"))}</button>
-        <button class="chip" data-auto="auto_sun"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("auto_sun"))}</button>
+        <button class="chip ico" data-auto="auto_up" title="${esc(this.t("auto_up"))}" aria-label="${esc(this.t("auto_up"))}"><ha-icon icon="mdi:arrow-up-bold-box-outline"></ha-icon></button>
+        <button class="chip ico" data-auto="auto_down" title="${esc(this.t("auto_down"))}" aria-label="${esc(this.t("auto_down"))}"><ha-icon icon="mdi:arrow-down-bold-box-outline"></ha-icon></button>
+        <button class="chip ico" data-auto="auto_sun" title="${esc(this.t("auto_sun"))}" aria-label="${esc(this.t("auto_sun"))}"><ha-icon icon="mdi:weather-sunny"></ha-icon></button>
         <span class="chip win-chip" hidden></span>
       </div>`;
     const range = card.querySelector("input[type=range]");
     range.addEventListener("pointerdown", () => { this._dragging = true; });
+    range.addEventListener("input", () => { range.style.setProperty("--p", `${range.value}%`); });
     range.addEventListener("change", () => {
       this._dragging = false;
       const now = Number(this._hass.states[card._cover]?.attributes?.current_position ?? 100);
-      if (Number(range.value) < now && !this._okToClose(card._cover)) { range.value = now; return; }
+      if (Number(range.value) < now && !this._okToClose(card._cover)) { range.value = now; range.style.setProperty("--p", `${now}%`); return; }
       this._hass.callService("cover", "set_cover_position", { entity_id: card._cover, position: Number(range.value) });
     });
     card.addEventListener("click", (ev) => {
@@ -1060,6 +1565,12 @@ class ShutterCaptainPanel extends HTMLElement {
       }
       if (act === "menu") { menu.classList.toggle("open"); ev.stopPropagation(); return; }
       menu.classList.remove("open");
+      if (act === "toggle") {
+        // Garage doors / roof windows: one big button – open, close, or stop while moving.
+        if (card._toggle === "stop") this._hass.callService("cover", "stop_cover", { entity_id: cover });
+        else if (card._toggle === "close") { if (this._okToClose(cover)) this._hass.callService("cover", "close_cover", { entity_id: cover }); }
+        else this._hass.callService("cover", "open_cover", { entity_id: cover });
+      }
       if (act === "open") this._hass.callService("cover", "open_cover", { entity_id: cover });
       if (act === "close" && this._okToClose(cover)) this._hass.callService("cover", "close_cover", { entity_id: cover });
       if (act === "stop") this._hass.callService("cover", "stop_cover", { entity_id: cover });
@@ -1099,7 +1610,8 @@ class ShutterCaptainPanel extends HTMLElement {
     card._sunLevel = a.sun_level;
     card.style.setProperty("--state-color", style.color);
     card.querySelector(".nm").textContent = a.name;
-    card.querySelector(".status ha-icon").setAttribute("icon", style.icon);
+    const statusIcon = card.querySelector(".status ha-icon");
+    statusIcon.setAttribute("icon", style.icon);
     const dtype = a.device_type || "shutter";
     card._dtype = dtype;
     // Garage doors: no schedule, no sun – only the Automatic/Manual switch.
@@ -1108,47 +1620,68 @@ class ShutterCaptainPanel extends HTMLElement {
     const isAwning = dtype === "awning";
     // Roof windows: rain/wind closing and venting only – no schedule, no sun.
     const isRoof = dtype === "roof_window";
+    const area = a.area ? this.t(a.area) : "";
+    card.querySelector(".typ").textContent = [this.t(`type_${dtype}`), area].filter(Boolean).join(" · ");
     card.querySelectorAll("[data-auto]").forEach((b) => { b.hidden = isGarage || isRoof || (isAwning && b.dataset.auto !== "auto_sun"); });
     card.querySelector(".times").hidden = isGarage || isAwning || isRoof;
     card.querySelector(".compass").hidden = isGarage || isRoof;
-    card.querySelector("[data-act=\"sun\"]")?.toggleAttribute("hidden", isGarage || isRoof);
-    card.querySelectorAll("[data-act=\"privacy\"],[data-act=\"my\"]").forEach((b) => b.toggleAttribute("hidden", isGarage || isRoof));
+    card.querySelector(".menu-list [data-act=\"sun\"]")?.toggleAttribute("hidden", isGarage || isRoof);
+    card.querySelectorAll(".menu-list [data-act=\"privacy\"],.menu-list [data-act=\"my\"]").forEach((b) => b.toggleAttribute("hidden", isGarage || isRoof));
+
+    const coverState = this._hass.states[a.cover_entity]?.state;
+    const motion = motionOf(coverState);
     let label = this._stateLabel(state, dtype);
     if (a.manual_until) label += ` · ${this.t("until")} ${new Date(a.manual_until).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" })}`;
+    if (motion) { label = this.t("in_motion"); statusIcon.setAttribute("icon", "mdi:play"); }
     card.querySelector(".status span").textContent = label;
     card.querySelector(".reason").textContent = REASONS[this.lang][a.reason] || "";
     card.querySelector(".to").innerHTML = this._fmtTime(a.next_open);
     card.querySelector(".tc").innerHTML = this._fmtTime(a.next_close);
 
     const pos = typeof a.position === "number" ? a.position : null;
+    card.querySelector(".pv").textContent = pos === null ? "–" : String(pos);
     const win = card.querySelector(".win");
     const hub = this._hub();
     const elev = Number(hub?.attributes.sun_elevation ?? 0);
     applySky(win, elev, Number(hub?.attributes.sun_azimuth ?? 0), hub?.attributes.weather);
-    const motion = motionOf(this._hass.states[a.cover_entity]?.state);
     win.classList.toggle("moving-opening", motion === "opening");
     win.classList.toggle("moving-closing", motion === "closing");
     if (motion) win.querySelector(".mv ha-icon").setAttribute("icon", motion === "opening" ? "mdi:arrow-up" : "mdi:arrow-down");
     win.classList.toggle("sunny", state === "sun_protect" || state === "heat_protect" || !!a.sun_checks?.azimuth);
-    win.classList.toggle("t-awning", dtype === "awning");
-    win.classList.toggle("t-garage", dtype === "garage");
-    win.classList.toggle("t-roof", dtype === "roof_window");
+    win.classList.toggle("t-awning", isAwning);
+    win.classList.toggle("t-garage", isGarage);
+    win.classList.toggle("t-roof", isRoof);
     // Awning: the fabric grows with the position (extended = open). Shutter/garage: the curtain comes down.
-    const cover = dtype === "awning" ? pos : (pos === null ? null : 100 - pos);
+    const cover = isAwning ? pos : (pos === null ? null : 100 - pos);
     card.querySelector(".slats").style.height = cover === null ? "0" : `calc(${cover}% - ${cover * 0.08}px)`;
-    if (isRoof && (state === "up" || state === "down")) card.querySelector(".status ha-icon").setAttribute("icon", state === "up" ? "mdi:window-open-variant" : "mdi:window-closed-variant");
-    const typeIcon = { awning: "mdi:awning-outline", garage: "mdi:garage-variant" }[dtype];
-    if (typeIcon && (state === "up" || state === "down" || state === "sun_protect")) card.querySelector(".status ha-icon").setAttribute("icon", dtype === "garage" ? (state === "up" ? "mdi:garage-open-variant" : "mdi:garage-variant") : (state === "sun_protect" ? "mdi:awning" : "mdi:awning-outline"));
+    if (!motion) {
+      if (isRoof && (state === "up" || state === "down")) statusIcon.setAttribute("icon", state === "up" ? "mdi:window-open-variant" : "mdi:window-closed-variant");
+      if (isGarage && (state === "up" || state === "down")) statusIcon.setAttribute("icon", state === "up" ? "mdi:garage-open-variant" : "mdi:garage-variant");
+      if (isAwning && ["up", "down", "sun_protect"].includes(state)) statusIcon.setAttribute("icon", state === "sun_protect" ? "mdi:awning" : "mdi:awning-outline");
+    }
     card.querySelector(".badge").textContent = pos === null ? "?" : `${pos}%`;
     const range = card.querySelector("input[type=range]");
-    if (!this._dragging && pos !== null) range.value = pos;
+    if (!this._dragging && pos !== null) { range.value = pos; range.style.setProperty("--p", `${pos}%`); }
     range.disabled = pos === null;
+
+    // Garage doors and roof windows: one big open/close button like a wall switch (stop while moving).
+    const big = isGarage || isRoof;
+    card.querySelectorAll(".controls [data-act=\"open\"],.controls [data-act=\"stop\"],.controls [data-act=\"close\"]").forEach((b) => { b.hidden = big; });
+    range.hidden = isGarage;
+    const wide = card.querySelector(".controls [data-act=\"toggle\"]");
+    wide.hidden = !big;
+    if (big) {
+      const isOpen = coverState === "open" || (pos !== null && pos > Number(a.close_level ?? 0) + 3);
+      card._toggle = motion ? "stop" : isOpen ? "close" : "open";
+      wide.querySelector("ha-icon").setAttribute("icon", motion ? "mdi:stop" : isOpen ? "mdi:arrow-down" : isGarage ? "mdi:car" : "mdi:arrow-up");
+      wide.querySelector("span").textContent = this.t(motion ? "stop" : isOpen ? "close" : "open");
+    }
 
     const azimuth = Number(hub?.attributes.sun_azimuth ?? 0);
     const compassKey = `${Math.round(azimuth)}|${Math.round(elev)}|${a.window_azimuth}|${a.azimuth_range}`;
     if (card._compassKey !== compassKey) {
       card._compassKey = compassKey;
-      card.querySelector(".compass").innerHTML = a.sun_mode === "off" ? "" : this._compass(azimuth, elev, a.window_azimuth, a.azimuth_range, 40);
+      card.querySelector(".compass").innerHTML = a.sun_mode === "off" ? "" : this._compass(azimuth, elev, a.window_azimuth, a.azimuth_range, 34);
     }
     card.querySelectorAll("[data-auto]").forEach((b) => b.classList.toggle("on", !!a[b.dataset.auto]));
     card.querySelectorAll("[data-am]").forEach((b) => b.classList.toggle("on", (b.dataset.am === "on") === !a.manual));
@@ -1560,6 +2093,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const hiddenSections = TYPE_HIDDEN_SECTIONS[data.device_type || "shutter"] || [];
     root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section); });
     this._renderHints(root, data);
+    if (!this._editing && this._view === "settings") this._applyTheme(data.panel_theme);
   }
 
   /** Plausibility hints: settings that contradict each other or can never have an effect. */
@@ -1851,6 +2385,52 @@ Object.assign(T.en, {
   h_privacy_nothing: "Privacy with 'keep height' and slat tilt −1 moves nothing.",
   h_verify_no_position: "'Check moves' has no effect with 'Drive reports no position'.",
 });
+
+/* ---- Captain design (3.4): texts, weather labels and icons ---- */
+Object.assign(T.de, {
+  nav_overview: "Übersicht", nav_shutters: "Rollläden", nav_awnings: "Markisen", nav_garages: "Garagentore", nav_roofs: "Dachfenster",
+  system_online: "System online", system_offline: "Nicht eingerichtet", weather_hints: "Wetter & Hinweise",
+  home_title: "Mein Zuhause", home_sub: "Alles im Blick – intelligent gesteuert", sub_edit: "Geräte einrichten und anpassen", sub_settings: "Zeiten, Alarme, Verhalten und Darstellung",
+  auto_active: "Automatik aktiv", auto_off: "Automatik aus", n_frost_lock: "Frostsperre aktiv – keine automatische Fahrt",
+  g_wind: "Wind – eingefahren / geschlossen", g_rain: "Regen – eingefahren / geschlossen", g_frost: "Frost – eingefahren", g_evening: "abends eingefahren",
+  of: "von", shutters_closed: "Rollläden geschlossen", automations: "Automationen", active: "aktiv", inactive: "aus",
+  areas_on: "{n} von {m} Bereichen", forecast_max: "Heute bis", sun_height: "Sonnenhöhe",
+  rooms: "Räume", tiles: "Kacheln", list: "Liste", all_devices: "Alle Geräte", all_rooms: "Alle Räume",
+  group_control: "Gruppensteuerung", all_shutters: "Alle Rollläden", n_closed: "{n} von {m} geschlossen",
+  scenes: "Szenen", sc_morning: "Morgen", sc_sun: "Sonnenschutz", sc_evening: "Abend", sc_vacation: "Urlaub",
+  sun_pos: "Sonnenstand", sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang",
+  wind: "Wind", rain: "Regen", humidity: "Luftfeuchte", all_ok: "Alles in Ordnung – keine Warnungen", no_weather: "Keine Wetter-Entität",
+  more: "Mehr", in_motion: "In Bewegung",
+  type_shutter: "Rollladen", type_awning: "Markise", type_garage: "Garagentor", type_roof_window: "Dachfenster",
+});
+Object.assign(T.en, {
+  nav_overview: "Overview", nav_shutters: "Shutters", nav_awnings: "Awnings", nav_garages: "Garage doors", nav_roofs: "Roof windows",
+  system_online: "System online", system_offline: "Not set up", weather_hints: "Weather & notices",
+  home_title: "My home", home_sub: "Everything at a glance – smartly controlled", sub_edit: "Set up and adjust devices", sub_settings: "Times, alarms, behaviour and appearance",
+  auto_active: "Automation on", auto_off: "Automation off", n_frost_lock: "Frost lock active – no automatic moves",
+  g_wind: "Wind – retracted / closed", g_rain: "Rain – retracted / closed", g_frost: "Frost – retracted", g_evening: "retracted for the evening",
+  of: "of", shutters_closed: "shutters closed", automations: "Automations", active: "on", inactive: "off",
+  areas_on: "{n} of {m} areas", forecast_max: "Today up to", sun_height: "Sun elevation",
+  rooms: "Rooms", tiles: "Tiles", list: "List", all_devices: "All devices", all_rooms: "All rooms",
+  group_control: "Group control", all_shutters: "All shutters", n_closed: "{n} of {m} closed",
+  scenes: "Scenes", sc_morning: "Morning", sc_sun: "Sun protection", sc_evening: "Evening", sc_vacation: "Vacation",
+  sun_pos: "Sun position", sunrise: "Sunrise", sunset: "Sunset",
+  wind: "Wind", rain: "Rain", humidity: "Humidity", all_ok: "All good – no warnings", no_weather: "No weather entity",
+  more: "More", in_motion: "Moving",
+  type_shutter: "Shutter", type_awning: "Awning", type_garage: "Garage door", type_roof_window: "Roof window",
+});
+const WX_LABEL = {
+  de: { sunny: "Sonnig", "clear-night": "Klare Nacht", partlycloudy: "Teilweise bewölkt", cloudy: "Bewölkt", fog: "Nebel", rainy: "Regen", pouring: "Starkregen",
+    lightning: "Gewitter", "lightning-rainy": "Gewitter mit Regen", snowy: "Schnee", "snowy-rainy": "Schneeregen", hail: "Hagel", windy: "Windig", "windy-variant": "Windig, bewölkt", exceptional: "Unwetter" },
+  en: { sunny: "Sunny", "clear-night": "Clear night", partlycloudy: "Partly cloudy", cloudy: "Cloudy", fog: "Fog", rainy: "Rain", pouring: "Pouring",
+    lightning: "Thunderstorm", "lightning-rainy": "Thunderstorm, rain", snowy: "Snow", "snowy-rainy": "Sleet", hail: "Hail", windy: "Windy", "windy-variant": "Windy, cloudy", exceptional: "Severe weather" },
+};
+const WX_ICON = {
+  sunny: "mdi:weather-sunny", "clear-night": "mdi:weather-night", partlycloudy: "mdi:weather-partly-cloudy", cloudy: "mdi:weather-cloudy", fog: "mdi:weather-fog",
+  rainy: "mdi:weather-rainy", pouring: "mdi:weather-pouring", lightning: "mdi:weather-lightning", "lightning-rainy": "mdi:weather-lightning-rainy",
+  snowy: "mdi:weather-snowy", "snowy-rainy": "mdi:weather-snowy-rainy", hail: "mdi:weather-hail", windy: "mdi:weather-windy", "windy-variant": "mdi:weather-windy-variant",
+  exceptional: "mdi:alert-circle-outline",
+};
 
 const COVER_GROUPS = [
   ["groups", "mdi:window-shutter-cog"],

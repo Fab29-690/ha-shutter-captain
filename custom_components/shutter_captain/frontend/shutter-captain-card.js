@@ -7,6 +7,7 @@
  *   title: Wohnbereich
  *   entities: [cover.wohnbereich, cover.kuche]   # or all_shutters: true
  *   layout: grid            # grid | list | chips
+ *   design: auto            # auto (like the panel setting) | dark | light | classic
  *   shape: soft             # rounded | soft | square
  *   color / background / text_color: amber | #rrggbb
  *   font: rounded           # theme | system | rounded | serif | mono | condensed
@@ -25,7 +26,7 @@ const SINGLE = "shutter-captain-shutter-card";
 
 const SINGLE_OVERRIDES = { show_header_controls: false, show_status_chips: false };
 const CARD_DEFAULTS = {
-  title: "", layout: "grid", entities: [], all_shutters: false, shape: "rounded", color: "", background: "",
+  title: "", layout: "grid", entities: [], all_shutters: false, design: "auto", shape: "rounded", color: "", background: "",
   text_color: "", font: "theme", background_image: "", image_dim: 30,
   show_status_chips: true, show_header_controls: true, show_times: true, show_automation: true, show_slider: true, show_positions: true,
   show_vacation: false, show_auto_mode: false, show_manual_mode: false,
@@ -223,7 +224,48 @@ const SHARED_CSS = SKY_CSS + `
 `;
 
 const CARD_CSS = SHARED_CSS + `
-  ha-card { overflow: hidden; border-radius: var(--sc-radius-card, var(--ha-card-border-radius, 16px)); }
+  ha-card { display: block; overflow: hidden; border-radius: var(--sc-radius-card, var(--ha-card-border-radius, 16px)); }
+  /* ---- Captain design: dark (or light) surfaces with amber accents, like the panel ---- */
+  ha-card.captain { --primary-text-color: #f4ede4; --secondary-text-color: #a99c8c; --sc-muted: #a99c8c; --sc-line: rgba(255,214,150,.13);
+    --sc-chip: rgba(255,255,255,.07); --card-background-color: #19150f; --text-primary-color: #1b1206; --sc-frame: #3b3229;
+    --sc-tile: rgba(255,255,255,.035); --sc-tile-shadow: 0 6px 18px rgba(0,0,0,.35); --sc-track: rgba(255,255,255,.13);
+    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.13), transparent 60%), linear-gradient(160deg, #1e1913, #120f0b);
+    border: 1px solid rgba(255,214,150,.14); color: var(--primary-text-color); color-scheme: dark; }
+  ha-card.captain.light { --primary-text-color: #2a2118; --secondary-text-color: #6b6257; --sc-muted: #6b6257; --sc-line: rgba(120,80,20,.14);
+    --sc-chip: rgba(120,80,20,.07); --card-background-color: #ffffff; --text-primary-color: #1b1206; --sc-frame: #d7cdbf;
+    --sc-tile: #ffffff; --sc-tile-shadow: 0 1px 3px rgba(0,0,0,.05), 0 6px 16px rgba(80,50,10,.07); --sc-track: rgba(120,80,20,.15);
+    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.10), transparent 60%), linear-gradient(160deg, #fffaf3, #fbf6ef);
+    border-color: rgba(120,80,20,.14); color-scheme: light; }
+  ha-card.captain .head h2 { font-size: 19px; font-weight: 800; }
+  ha-card.captain .tile { background: var(--sc-tile); border: 1px solid var(--sc-line); box-shadow: var(--sc-tile-shadow);
+    grid-template-columns: 64px 1fr; border-radius: var(--sc-radius, 16px); }
+  ha-card.captain .tile::before { display: none; }
+  ha-card.captain .tile.group { background: color-mix(in srgb, var(--sc-accent) 10%, var(--sc-tile)); }
+  ha-card.captain .win { width: 64px; height: 72px; border-radius: 11px; box-shadow: inset 0 0 0 3px var(--sc-frame), 0 4px 12px rgba(0,0,0,.4); }
+  ha-card.captain.light .win { box-shadow: inset 0 0 0 3px var(--sc-frame), 0 3px 8px rgba(80,50,10,.15); }
+  ha-card.captain .win .mullion { background: var(--sc-frame); }
+  ha-card.captain .win .slats { background: repeating-linear-gradient(180deg, #c3c7cf 0 5px, #8f96a3 5px 7px); }
+  ha-card.captain .win .slats::after { background: #5b5146; }
+  ha-card.captain .name { font-size: 15px; font-weight: 700; }
+  ha-card.captain .status { display: inline-flex; max-width: 100%; margin-top: 6px; padding: 3px 10px 3px 7px; border-radius: 999px;
+    color: color-mix(in srgb, var(--sc-color) 55%, #fff); background: color-mix(in srgb, var(--sc-color) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sc-color) 48%, transparent); }
+  ha-card.captain.light .status { color: color-mix(in srgb, var(--sc-color) 80%, #000); }
+  ha-card.captain .btn { background: var(--sc-chip); border: 1px solid var(--sc-line); min-width: 36px; height: 36px; }
+  ha-card.captain .btn:hover { border-color: rgba(245,158,11,.55); box-shadow: 0 0 14px rgba(245,158,11,.3); background: var(--sc-chip); }
+  ha-card.captain .row input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; margin: 0 4px; outline: none; cursor: pointer;
+    background: linear-gradient(90deg, var(--sc-accent) 0, #fbbf24 var(--p, 0%), var(--sc-track) var(--p, 0%)); }
+  ha-card.captain .row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fbbf24;
+    border: 3px solid #fff3d6; box-shadow: 0 0 0 3px rgba(245,158,11,.3), 0 0 10px rgba(245,158,11,.65); }
+  ha-card.captain .row input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fbbf24; border: 3px solid #fff3d6;
+    box-shadow: 0 0 0 3px rgba(245,158,11,.3), 0 0 10px rgba(245,158,11,.65); }
+  ha-card.captain .mode { border-color: var(--sc-line); }
+  ha-card.captain .mode.on, ha-card.captain .am button.on, ha-card.captain .linkbtn { color: #1b1206; box-shadow: 0 0 14px rgba(245,158,11,.3); }
+  ha-card.captain .chip.on { background: rgba(245,158,11,.16); color: var(--sc-accent); }
+  ha-card.captain .cchip { background: var(--sc-tile); box-shadow: var(--sc-tile-shadow); }
+  ha-card.captain .cchip .win { width: 28px; height: 32px; box-shadow: inset 0 0 0 2px var(--sc-frame); }
+  ha-card.captain .stat { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  @container (max-width: 380px) { ha-card.captain .tile { grid-template-columns: 48px 1fr; } ha-card.captain .win { width: 48px; height: 56px; } ha-card.captain .btn { min-width: 32px; height: 32px; } }
   ha-card.custom-bg { background: var(--sc-bg); }
   ha-card.has-image { background: linear-gradient(rgba(0,0,0,var(--sc-dim, .3)), rgba(0,0,0,var(--sc-dim, .3))), var(--sc-image) center / cover no-repeat, var(--sc-bg, #2b3445); }
   ha-card.has-image .tile, ha-card.has-image .cchip { background: color-mix(in srgb, var(--card-background-color, #fff) 72%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
@@ -389,7 +431,7 @@ class ShutterCaptainCard extends HTMLElement {
     const hub = hubState(this._hass);
     const members = this._members(cfg.entities);
     const sig = JSON.stringify(cfg) + cfg.entities.concat(members).map((id) => `${this._hass.states[id]?.last_updated}|${status[id]?.last_updated}`).join(",")
-      + this._hass.language + (hub?.last_updated || "") + (this._vacationId() ? this._hass.states[this._vacationId()]?.state : "");
+      + this._hass.language + (hub?.last_updated || "") + (this._hass.themes?.darkMode ? "d" : "l") + (this._vacationId() ? this._hass.states[this._vacationId()]?.state : "");
     if (sig === this._sig && this._built) return;
     const layoutChanged = !this._config || this._config.layout !== cfg.layout;
     this._sig = sig;
@@ -457,6 +499,16 @@ class ShutterCaptainCard extends HTMLElement {
     const c = this._config;
     const card = this.shadowRoot.querySelector("ha-card");
     card.className = `shape-${c.shape || "rounded"}${c.background ? " custom-bg" : ""}${c.background_image ? " has-image" : ""}`;
+    const design = c.design || "auto";
+    if (design !== "classic") {
+      let light = design === "light";
+      if (design === "auto") {
+        const pref = this._hub?.attributes?.panel_theme || "dark";
+        light = pref === "light" || (pref === "auto" && this._hass?.themes?.darkMode === false);
+      }
+      card.classList.add("captain");
+      if (light) card.classList.add("light");
+    }
     if (FONTS[c.font]) card.style.setProperty("--sc-font", FONTS[c.font]);
     else card.style.removeProperty("--sc-font");
     if (c.background_image) {
@@ -591,6 +643,7 @@ class ShutterCaptainCard extends HTMLElement {
       <div class="chips"></div>`;
     const range = el.querySelector("input");
     range.addEventListener("pointerdown", () => { this._dragging = true; });
+    range.addEventListener("input", () => { range.style.setProperty("--p", `${range.value}%`); });
     range.addEventListener("change", () => {
       const now = Number(this._hass.states[id]?.attributes?.current_position ?? 100);
       if (Number(range.value) < now && this._lockedMembers([id]).length) {
@@ -758,7 +811,7 @@ class ShutterCaptainCard extends HTMLElement {
     const range = row.querySelector("input");
     range.hidden = !c.show_slider;
     range.disabled = !avail || pos === null;
-    if (!this._dragging && pos !== null) range.value = pos;
+    if (!this._dragging && pos !== null) { range.value = pos; range.style.setProperty("--p", `${pos}%`); }
 
     const chips = el.querySelector(".chips");
     const showChips = c.show_automation && statusState;
@@ -789,6 +842,7 @@ const ED_TXT = {
     remove: "Entfernen", add: "Hinzufügen",
     title: "Titel", layout: "Darstellung", l_grid: "Raster", l_list: "Liste", l_chips: "Kompakt",
     shape: "Form", s_rounded: "Rund", s_soft: "Weich", s_square: "Eckig",
+    design: "Design", s_auto: "Wie Panel", s_dark: "Dunkel", s_light: "Hell", s_classic: "Klassisch",
     color: "Akzentfarbe", background: "Hintergrund", text_color: "Schriftfarbe", c_default: "Standard", c_custom: "Eigene Farbe",
     font: "Schriftart", f_theme: "Theme", f_system: "System", f_rounded: "Rund", f_serif: "Serif", f_mono: "Mono", f_condensed: "Schmal",
     bg_image: "Hintergrundbild", bg_upload: "Bild hochladen", bg_remove: "Entfernen", bg_url: "oder Adresse: /local/… oder https://…", bg_dim: "Abdunkeln",
@@ -807,6 +861,7 @@ const ED_TXT = {
     remove: "Remove", add: "Add",
     title: "Title", layout: "Layout", l_grid: "Grid", l_list: "List", l_chips: "Compact",
     shape: "Shape", s_rounded: "Round", s_soft: "Soft", s_square: "Square",
+    design: "Design", s_auto: "Like panel", s_dark: "Dark", s_light: "Light", s_classic: "Classic",
     color: "Accent colour", background: "Background", text_color: "Text colour", c_default: "Default", c_custom: "Custom colour",
     font: "Font", f_theme: "Theme", f_system: "System", f_rounded: "Rounded", f_serif: "Serif", f_mono: "Mono", f_condensed: "Condensed",
     bg_image: "Background image", bg_upload: "Upload image", bg_remove: "Remove", bg_url: "or address: /local/… or https://…", bg_dim: "Darken",
@@ -976,6 +1031,7 @@ class ShutterCaptainCardEditor extends HTMLElement {
     const lookBody = `
       <div><div class="lbl">${esc(this._t("title"))}</div><div class="input"><input id="title" value="${esc(c.title)}"></div></div>
       <div><div class="lbl">${esc(this._t("layout"))}</div>${seg("layout", ["grid", "list", "chips"])}</div>
+      <div><div class="lbl">${esc(this._t("design"))}</div>${seg("design", ["auto", "dark", "light", "classic"])}</div>
       <div><div class="lbl">${esc(this._t("shape"))}</div>${seg("shape", ["rounded", "soft", "square"])}</div>
       <div><div class="lbl">${esc(this._t("color"))}</div>${swatches("color", Object.keys(ACCENT_COLORS))}</div>
       <div><div class="lbl">${esc(this._t("background"))}</div>${swatches("background", BG_PRESETS)}</div>

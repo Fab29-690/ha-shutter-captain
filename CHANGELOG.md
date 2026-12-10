@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.4.0
+
+New look for the sidebar panel – everything works as before, it is only arranged differently.
+
+- **Captain design**: dark surfaces with amber accents, a sidebar with *Overview · Shutters · Awnings ·
+  Garage doors · Roof windows · Settings* and a header with the main switch (*Automation on/off*),
+  a notice bell (alarms, emergency, frost lock, awning/roof-window guard) and the language.
+- **Design selectable** under *Settings → Appearance → Panel design*: *Dark* (default), *Light* or
+  *Automatic – like Home Assistant* (follows the Home Assistant light/dark mode). Stored for every
+  device; the change is previewed while editing.
+- **Overview tiles**: weather with temperature, sunrise and sunset · *X of Y shutters closed* ·
+  *Automations* (main switch and area switches – a click opens the times of the day, the area switches
+  and vacation / school holidays) · 3-day forecast (from the forecast or weather entity; without one:
+  today and tomorrow as before).
+- **Rooms**: device tiles with window picture, state badge, big percentage, slider and round
+  up/stop/down buttons; gear = edit, ⋮ = pause, sun protection, vent, privacy, My position.
+  Garage doors and roof windows get one large *Open / Close* button (*Stop* while moving).
+  *Tiles | List* switch (remembered per browser), device type and room as drop-downs.
+- **Bottom row**: *Group control* (open, stop, close, sun protection, automation for the chosen room or
+  device type, with the number closed and the average position), *Scenes* (Morning = open,
+  Sun protection, Evening = close, Vacation switch), *Sun position* (arc with sunrise, sunset and
+  elevation) and *Weather & notices* (wind, rain, humidity and all active warnings).
+- The sidebar shows the version and whether Shutter Captain is set up (*System online*).
+- **Dashboard card in the Captain design** as well: dark (or light) card with amber accents, framed window
+  pictures, state badges, round buttons and amber sliders. New editor option *Design*: *Like panel*
+  (default – follows *Panel design*), *Dark*, *Light* or *Classic* (the previous look). Your own
+  background, text colour and background image still take precedence.
+- Docs: new explainer video (2:03, German and English) and teaser GIFs in the Captain design, new
+  screenshots of panel, editor and card.
+
 ## 3.3.2
 
 - **Closing the door no longer moves a shutter that was opened by hand.** With *catch up after

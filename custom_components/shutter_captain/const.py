@@ -7,7 +7,7 @@ from typing import Any
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "3.3.2"
+VERSION = "3.4.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -78,6 +78,8 @@ WEATHER_CONDITIONS = (
     "lightning", "lightning-rainy", "snowy", "snowy-rainy", "hail", "windy", "windy-variant", "exceptional",
 )
 
+# Panel design: dark (Captain), light, or like the Home Assistant theme (dark/light mode).
+PANEL_THEMES = ("dark", "light", "auto")
 ACCENTS = ("ha", "amber", "indigo", "teal", "ocean", "forest", "rose")
 
 MANUAL_RESET_MODES = ("next_event", "timeout", "never")
@@ -392,6 +394,7 @@ GLOBAL_SECTIONS: dict[str, list[Field]] = {
         Field("roof_window_position_tolerance", "int", 3, min=0, max=20, step=1, unit="%"),
     ],
     "appearance": [
+        Field("panel_theme", "select", "dark", options=PANEL_THEMES),
         Field("accent", "select", "amber", options=ACCENTS),
         Field("weather_entity", "entity", None, domains=("weather",), optional=True),
         Field("forecast_entity", "entity", None, domains=("weather",), optional=True),

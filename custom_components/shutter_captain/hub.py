@@ -827,6 +827,8 @@ class ShutterHub:
             },
             "shutter_count": len(self.shutters),
             "accent": self.options.get("accent", "amber"),
+            # Panel design (dark / light / auto) – the dashboard card follows it with design "auto".
+            "panel_theme": self.options.get("panel_theme", "dark"),
             "weather": self._weather_state(),
             "forecast": self.forecast,
             "master": self.active,
