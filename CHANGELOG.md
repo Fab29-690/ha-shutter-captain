@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.1
+
+- Check door protection at dispatch, including queued group commands and missing position feedback.
+- Cancel pending position retries when paused.
+
 ## 3.4.0
 
 New look for the sidebar panel – everything works as before, it is only arranged differently.
