@@ -1,5 +1,6 @@
-import { studio, startsInStudio } from "./studio.js";
-import { cockpit } from "./operations.js";
+import { shutterSetup } from "./setup.js?v=4.1.0";
+import { studio, startPage } from "./studio.js?v=4.1.0";
+import { cockpit } from "./operations.js?v=4.1.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
 /* Shutter Captain – sidebar panel for Home Assistant.
@@ -538,7 +539,7 @@ button.chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11
 .area.tm { grid-template-columns: 1fr auto auto; }
 .tmode { margin-bottom: 12px; }
 .area .t { font-variant-numeric: tabular-nums; color: var(--sp-muted); display: flex; align-items: center; gap: 2px; --mdc-icon-size: 14px; }
-.segment { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sp-chip); border: 1px solid var(--sp-line); }
+.segment { display: inline-flex; flex-wrap:wrap; max-width:100%; min-width:0; padding: 3px; border-radius: 999px; background: var(--sp-chip); border: 1px solid var(--sp-line); }
 .segment button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
 .segment button.active { background: var(--sp-fill); color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
 .spacer { flex: 1; }
@@ -558,8 +559,28 @@ button.chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11
 .ctitle .aside { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--sp-muted); }
 
 /* ---------- stat tiles ---------- */
+.contacts { padding: 16px 18px; margin-bottom: 18px; }
+.contacts .ctitle { margin-bottom: 6px; }
+.contacts small { display:block; color:var(--sp-muted); font-size:12px; }
+.contact-counts { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; }
+.contact-list,.contact-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:0 18px; }
+.contact-row,.contact-options label { display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; min-height:44px; font-size:14px; }
+.contact-row { border-top:1px solid var(--sp-line); margin-top:10px; padding-top:8px; }
+.contact-row ha-icon { flex:none; --mdc-icon-size:20px; }
+.contact-row b { margin-left:auto; font-size:13px; }
+.contact-row.open ha-icon { color:var(--error-color,#dc5656); }
+.contact-row.tilted ha-icon { color:var(--sp-accent); }
+.contact-row.closed ha-icon { color:var(--success-color,#429b70); }
+.contact-row.unknown ha-icon { color:var(--sp-muted); }
+.contacts summary { cursor:pointer; padding:12px 0; color:var(--sp-muted); font-size:14px; }
+.contact-options input { accent-color:var(--sp-accent); flex:none; width:18px; height:18px; }
 .stats { display: grid; grid-template-columns: minmax(270px, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
 main { container-type: inline-size; }
+@container (max-width:560px) { .segment { border-radius:16px; } .segment button { flex:1 1 115px; min-height:44px; padding:7px; overflow-wrap:anywhere; } }
+#subnav {display:flex;flex-wrap:wrap;gap:6px;max-width:1640px;width:100%;margin:0 auto;padding:16px 28px 0}
+#subnav .btn {min-height:44px;white-space:normal;justify-content:center}
+#subnav [aria-current] {border-color:var(--sp-accent);background:var(--sp-chip);font-weight:700}
+@media(max-width:760px){#subnav{padding:10px 12px 0}#subnav .btn{flex:1 1 124px;padding:7px 9px}}
 @container (max-width: 1060px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 600px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 .stat .num { overflow-wrap: anywhere; }
@@ -928,13 +949,39 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
   main {padding:12px 10px 90px}
 }
 @container captain (max-width:640px) {
-  .tab .lbl,.topbar .home,.pillbtn .lbl {display:none}
-  .tab {min-width:44px;min-height:44px}
+  .topbar .home,.pillbtn .lbl {display:none}
+  .tab .lbl {display:block}
+  .tab {flex:none;flex-direction:column;justify-content:center;min-width:64px;min-height:48px;gap:3px;padding:5px 9px;font-size:12px;--mdc-icon-size:20px}
   .langsel select{max-width:72px}
   .topbar .ttl {flex-basis:100%}
 }
 
 `;
+
+// Each destination has one owner. The page numbers preserve 4.0 browser preferences.
+const SECTIONS = [
+  ["overview", "mdi:home-variant", "nav_overview", [
+    ["overview","Übersicht","Overview"], ["favorites","Favoriten","Favorites","studio",0]]],
+  ["rooms","mdi:floor-plan","nav_rooms",[["rooms","Räume","Rooms","studio",1]]],
+  ["shutters","mdi:window-shutter-cog","nav_shutters"],
+  ["awnings","mdi:awning-outline","nav_awnings"],
+  ["garages","mdi:garage-variant","nav_garages"],
+  ["roofs","mdi:window-open-variant","nav_roofs"],
+  ["automation","mdi:calendar-clock","nav_automation",[
+    ["automation","Regeln","Rules","studio",2], ["scenes","Szenen","Scenes","operations",3]]],
+  ["analysis","mdi:chart-line","nav_analysis",[
+    ["analysis","Diagnose","Diagnostics","operations",0], ["forecast","24 Stunden","24 hours","operations",1],
+    ["dryrun","Testlauf · alle","Dry run · all","studio",3], ["simulate","Simulator · einzeln","Simulator · single","operations",2],
+    ["stats","Statistik","Statistics","studio",4], ["history","Protokoll","History","operations",5],
+    ["maintenance","Wartung","Maintenance","studio",5], ["totals","Laufzeiten","Run times","operations",6]]],
+  ["connect","mdi:link-variant","Captain Connect",[
+    ["connect","Verknüpfungen","Connections","studio",6], ["climate","Heizstatus","Heating status","operations",4]]],
+  ["settings","mdi:cog","settings",[
+    ["settings","Allgemein","General"], ["backup","Sicherung & Startseite","Backup & start page","studio",7]]],
+];
+const ROUTES = new Map(SECTIONS.flatMap(([section,,,pages]) =>
+  (pages || [[section]]).map(([id,de,en,renderer,page]) => [id, {section,de,en,renderer,page}])));
+const studioView = index => [...ROUTES].find(([,r]) => r.renderer === "studio" && r.page === index)?.[0] || "overview";
 
 class ShutterCaptainPanel extends HTMLElement {
   constructor() {
@@ -974,8 +1021,10 @@ class ShutterCaptainPanel extends HTMLElement {
     if (first) this._loadConfig();
     this._applyTheme();
     this._updateHeader();
-    if (this._view === "studio") this._studioUpdate?.();
-    if (this._view !== "overview") return;
+    this._studioUpdate?.();
+    const shutterList = this._view === "shutters" && !this._editing;
+    if (!shutterList && this._view !== "overview") return;
+    if (shutterList && this._dragging) return;
     // Only redraw when one of our own entities changed.
     // Our entities plus the covers themselves (for the moving animation).
     const ours = Object.values(hass.states).filter((st) => st.attributes.shutter_captain);
@@ -983,8 +1032,12 @@ class ShutterCaptainPanel extends HTMLElement {
       .filter((st) => st.entity_id.startsWith("cover."))
       .map((st) => st.last_updated)
       .join(",") + "#" + (hass.states["sun.sun"]?.last_updated || "") + (this._config?.options?.weather_entity ? hass.states[this._config.options.weather_entity]?.last_updated || "" : "");
-    if (sig === this._sig) return;
+    if (sig === this._sig) {
+      if (!shutterList) this._renderContacts();
+      return;
+    }
     this._sig = sig;
+    if (shutterList) { this._renderExtra(); return; }
     this._renderOverview();
   }
   get hass() { return this._hass; }
@@ -999,6 +1052,8 @@ class ShutterCaptainPanel extends HTMLElement {
   get locale() { return this.lang === "de" ? "de-DE" : "en-GB"; }
 
   _setLanguage(pref) {
+    if (this._canLeave && !this._canLeave()) { this.shadowRoot.getElementById("lang").value = this._langPref; return; }
+    this._canLeave = null;
     this._langPref = pref;
     try { localStorage.setItem(LANG_KEY, pref); } catch (_err) { /* private mode */ }
     const view = this._view;
@@ -1014,16 +1069,7 @@ class ShutterCaptainPanel extends HTMLElement {
   _build() {
     this._built = true;
     this._applyTheme();
-    const nav = [
-      ["overview", "mdi:home-variant", "nav_overview"],
-      ["studio", "mdi:view-dashboard-variant", this.lang === "de" ? "Zentrale" : "Dashboard"],
-      ["cockpit", "mdi:home-analytics", "Cockpit"],
-      ["shutters", "mdi:window-shutter-cog", "nav_shutters"],
-      ["awnings", "mdi:awning-outline", "nav_awnings"],
-      ["garages", "mdi:garage-variant", "nav_garages"],
-      ["roofs", "mdi:window-open-variant", "nav_roofs"],
-      ["settings", "mdi:cog", "settings"],
-    ];
+    const nav = SECTIONS;
     this.shadowRoot.innerHTML = `
       <style>${CSS}</style>
       <div class="shell">
@@ -1047,6 +1093,8 @@ class ShutterCaptainPanel extends HTMLElement {
                 <option value="en" ${this._langPref === "en" ? "selected" : ""}>English</option>
               </select></label>
           </header>
+          <div data-setup-guide hidden style="padding:12px 16px 0;max-width:1640px;width:100%;margin:auto auto 0"></div>
+          <nav id="subnav" aria-label="${this.lang === "de" ? "Unterseiten" : "Subpages"}" hidden></nav>
           <main id="main"></main>
         </div>
       </div>
@@ -1094,10 +1142,10 @@ class ShutterCaptainPanel extends HTMLElement {
     const hub = this._hub();
     const a = hub?.attributes || {};
     const titles = {
-      overview: ["home_title", null], cockpit: ["Cockpit",null], studio: [this.lang === "de" ? "Zentrale" : "Dashboard",null],
+      overview: ["home_title", null],
       shutters: ["shutters", "sub_edit"], awnings: ["edit_awnings", "sub_edit"], garages: ["edit_garages", "sub_edit"], roofs: ["edit_roofs", "sub_edit"],
       settings: ["settings", "sub_settings"],
-    }[this._view] || ["home_title", null];
+    }[ROUTES.get(this._view).section] || [SECTIONS.find(([id]) => id === ROUTES.get(this._view).section)[2], null];
     ttl.textContent = this.t(titles[0]);
     const sub = titles[1] ? this.t(titles[1])
       : hub ? `${this.t(a.free_day ? "free_day" : "workday")} · ${this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work")}` : this.t("home_sub");
@@ -1126,10 +1174,44 @@ class ShutterCaptainPanel extends HTMLElement {
     return out;
   }
 
-  _setView(view) {
+  _renderNavigation() {
+    const current = ROUTES.get(this._view);
+    const admin = this._config?.is_admin;
+    const sr = this.shadowRoot;
+    for (const button of sr.querySelectorAll(".tab")) {
+      const active = button.dataset.view === current.section;
+      button.hidden = !admin && !!ROUTES.get(button.dataset.view).renderer;
+      button.classList.toggle("active", active);
+      if (active) {
+        button.setAttribute("aria-current","page");
+        const side = button.closest(".side");
+        if (side.scrollWidth > side.clientWidth) {
+          side.scrollLeft += button.getBoundingClientRect().left - side.getBoundingClientRect().left - (side.clientWidth-button.offsetWidth)/2;
+        }
+      }
+      else button.removeAttribute("aria-current");
+    }
+    const guide = sr.querySelector("[data-setup-guide]");
+    guide.hidden = !admin || this._view !== "overview";
+    if (!guide.hidden) shutterSetup(this);
+    const sub = sr.getElementById("subnav");
+    const pages = SECTIONS.find(([section]) => section === current.section)[3] || [];
+    sub.hidden = !admin || pages.length < 2;
+    sub.innerHTML = sub.hidden ? "" : pages.map(([id,de,en]) =>
+      `<button type="button" class="btn" data-destination="${id}" ${this._view === id ? 'aria-current="page"' : ""}>${esc(this.lang === "de" ? de : en)}</button>`).join("");
+    sub.onclick = e => {
+      const id = e.target.closest("[data-destination]")?.dataset.destination;
+      if (id && id !== this._view) this._setView(id);
+    };
+  }
+
+  _setView(view, sid) {
+    if (!ROUTES.has(view)) return;
+    if (this._canLeave && !this._canLeave()) return;
+    this._canLeave = null;
     this._studioUpdate = null;
     this._view = view;
-    this.shadowRoot.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    this._renderNavigation();
     this._updateHeader();
     this._cards.clear();
     this._editing = null;
@@ -1138,9 +1220,11 @@ class ShutterCaptainPanel extends HTMLElement {
     const main = this.shadowRoot.getElementById("main");
     main.innerHTML = "";
     this._sig = null;
+    const {renderer, page} = ROUTES.get(view);
     if (view === "overview") this._renderOverview();
-    else if (view === "studio") studio(this, main, esc);
-    else if (view === "cockpit") cockpit(this, main, esc, REASONS[this.lang]);
+    else if (renderer && !this._config) main.textContent = this._configError ? this.t("not_setup") : "…";
+    else if (renderer === "studio") studio(this, main, esc, page, sid);
+    else if (renderer === "operations") cockpit(this, main, esc, REASONS[this.lang], page, sid || this._analysisSid);
     else if (["shutters", "awnings", "garages", "roofs"].includes(view)) { this._editType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[view]; this._renderShutterList(); }
     else this._renderSettings();
   }
@@ -1157,11 +1241,13 @@ class ShutterCaptainPanel extends HTMLElement {
     }
     if (this._view === "overview") { this._sig = null; this._renderOverview(); }
     if (["shutters", "awnings", "garages", "roofs"].includes(this._view) && !this._editing) this._renderShutterList();
+    this._renderNavigation();
     if (this._config && !this._startChosen) {
-      this._startChosen=true;
-      if ((this._view==="overview" && startsInStudio(this)) || this._view==="studio") this._setView("studio");
+      this._startChosen = true;
+      const start = startPage(this);
+      if (this._view === "overview" && start != null) this._setView(studioView(start));
     }
-    if (this._view === "cockpit" && !this.shadowRoot.querySelector(".ops")) this._setView("cockpit");
+    if (ROUTES.get(this._view).renderer && !this.shadowRoot.querySelector(".ops")) this._setView(this._view);
     if (this._view === "settings" && !this._draftGlobal) this._renderSettings();
   }
 
@@ -1210,6 +1296,102 @@ class ShutterCaptainPanel extends HTMLElement {
   }
 
   /* ------------------------------------------------------------ overview */
+  _contactStatus(id, tilt) {
+    const read = key => String(this._hass.states[key]?.state ?? "unknown").trim().toLowerCase();
+    const active = v => ["on","open","opened","true","1","offen"].includes(v);
+    const tilted = v => ["tilted","tilt","gekippt"].includes(v);
+    const inactive = v => ["off","closed","close","false","0","zu","geschlossen"].includes(v);
+    const primary = read(id), secondary = read(tilt);
+    if (tilted(primary) || (tilt && (active(secondary) || tilted(secondary)))) return "tilted";
+    if (active(primary)) return "open";
+    // A tilt-only sensor cannot prove the window is closed.
+    if (id && inactive(primary) && (!tilt || inactive(secondary))) return "closed";
+    return "unknown";
+  }
+
+  _contactRows() {
+    const rows = new Map(), linked = new Set();
+    const key = "shutter-captain-contacts:" + this._config.entry_id + ":" + this._hass.user?.id;
+    if (this._contactKey !== key) {
+      this._contactKey = key;
+      this._extraContacts = new Set();
+      try {
+        const ids = JSON.parse(localStorage.getItem(key));
+        if (Array.isArray(ids)) this._extraContacts = new Set(ids.filter(id => typeof id === "string" && id.startsWith("binary_sensor.")));
+      } catch (_) { /* Session only */ }
+    }
+    const add = (id, tilt, title, profile) => {
+      const entity = id || tilt;
+      if (!entity) return;
+      const dc = this._hass.states[entity]?.attributes?.device_class;
+      const row = rows.get(entity) || { entity, names: new Set(), door: dc === "door" || profile === "terrace_door", window: dc === "window" || profile === "vent_window" };
+      if (title) row.names.add(title);
+      if (tilt) row.tilt = tilt;
+      row.status = this._contactStatus(id, row.tilt);
+      rows.set(entity, row);
+    };
+    for (const {data, title} of this._config.shutters) {
+      if ((data.device_type || "shutter") !== "shutter") continue;
+      const {window_entity: id, tilt_entity: tilt} = data;
+      if (id) linked.add(id);
+      if (tilt) linked.add(tilt);
+      add(id, tilt, title, data.window_profile);
+    }
+    for (const id of this._extraContacts) if (!linked.has(id)) add(id);
+    const order = ["open", "tilted", "unknown", "closed"];
+    const sorted = [...rows.values()].sort((a,b) => order.indexOf(a.status)-order.indexOf(b.status)
+      || this._friendly(a.entity).localeCompare(this._friendly(b.entity)));
+    return {sorted, linked, order};
+  }
+
+  _renderContacts() {
+    const root = this.shadowRoot.getElementById("contacts");
+    if (!root || !this._config) return;
+    const {sorted, linked, order} = this._contactRows();
+    const de = this.lang === "de";
+    const labels = de ? {open:"Offen", tilted:"Gekippt", unknown:"Unbekannt", closed:"Geschlossen"}
+      : {open:"Open", tilted:"Tilted", unknown:"Unknown", closed:"Closed"};
+    const choices = new Set(this._extraContacts);
+    for (const [id,s] of Object.entries(this._hass.states)) {
+      if (id.startsWith("binary_sensor.") && ["door","window","opening"].includes(s.attributes.device_class)) choices.add(id);
+    }
+    const extras = [...choices].filter(id => !linked.has(id)).sort((a,b) => this._friendly(a).localeCompare(this._friendly(b)));
+    root.hidden = !sorted.length && !extras.length;
+    if (root.hidden) return;
+    if (!root.firstElementChild) {
+      root.innerHTML = `<div class="card contacts">
+        <div class="ctitle"><ha-icon icon="mdi:window-closed-variant"></ha-icon>${de?"Fenster & Türen":"Windows & doors"}</div>
+        <div class="contact-counts" role="status"></div><div class="contact-list"></div>
+        <details><summary>${de?"Weitere Kontakte auswählen":"Choose additional contacts"}</summary>
+        <small>${de?"Verknüpfte Kontakte erscheinen automatisch. Die zusätzliche Auswahl gilt für diesen Browser.":"Linked contacts appear automatically. Extra selections apply to this browser."}</small>
+        <div class="contact-options"></div></details></div>`;
+      root.querySelector("details").addEventListener("change", e => {
+        const box = e.target;
+        if (!box.matches("input[data-contact]")) return;
+        this._extraContacts[box.checked ? "add" : "delete"](box.dataset.contact);
+        try { localStorage.setItem(this._contactKey, JSON.stringify([...this._extraContacts])); } catch (_) { /* Session only */ }
+        this._renderContacts();
+      });
+    }
+    const update = (selector, html) => {
+      const el = root.querySelector(selector);
+      if (el._html !== html) { el.innerHTML = html; el._html = html; }
+    };
+    update(".contact-counts", sorted.length ? order.map(k => {
+      const n = sorted.filter(r => r.status === k).length;
+      return n || k === "open" ? `<span>${labels[k]} <b>${n}</b></span>` : "";
+    }).join("") : "");
+    update(".contact-list", sorted.map(r => {
+      const icon = r.door ? "door" : r.window ? "window" : null;
+      const mdi = icon ? icon + (r.status === "closed" ? "-closed" : "-open") + (r.window && !r.door ? "-variant" : "") : "access-point";
+      return `<div class="contact-row ${r.status}"><ha-icon icon="mdi:${r.status === "unknown" ? "help-circle-outline" : mdi}"></ha-icon>
+        <div>${esc(this._friendly(r.entity))}<small>${esc([...r.names].join(" · "))}</small></div><b>${labels[r.status]}</b></div>`;
+    }).join(""));
+    root.querySelector("details").hidden = !extras.length;
+    update(".contact-options", extras.map(id => `<label><input type="checkbox" data-contact="${esc(id)}">${esc(this._friendly(id))}</label>`).join(""));
+    for (const box of root.querySelectorAll("input[data-contact]")) box.checked = this._extraContacts.has(box.dataset.contact);
+  }
+
   _renderOverview() {
     const main = this.shadowRoot.getElementById("main");
     if (!main || !this._hass) return;
@@ -1221,7 +1403,7 @@ class ShutterCaptainPanel extends HTMLElement {
       return;
     }
     if (!main.querySelector("#stats")) {
-      main.innerHTML = `<div id="alarm"></div><section class="stats" id="stats"></section><div id="autodetails"></div>
+      main.innerHTML = `<div id="alarm"></div><section class="stats" id="stats"></section><div id="autodetails"></div><section id="contacts"></section>
         <div class="sechead" id="actions"></div><div id="typecard"></div><section class="grid" id="grid"></section>
         <section class="bottom" id="bottom"></section><section id="extra"></section>`;
       this._cards.clear();
@@ -1233,6 +1415,7 @@ class ShutterCaptainPanel extends HTMLElement {
       else this.style.removeProperty(token);
     }
     this._subscribeForecast();
+    this._renderContacts();
     this._renderHero(hub);
     this._renderGrid();
     this._renderBottom(hub);
@@ -1576,9 +1759,15 @@ class ShutterCaptainPanel extends HTMLElement {
     const type = this._type || "all";
     const managed = new Set(this._shutterStates().map((s) => s.attributes.cover_entity));
     const map = { groups: "groups", shutters: "shutters", awnings: "awnings", garages: "garage", roofs: "roofs" };
-    const cats = type === "all" ? ["groups", "shutters", "awnings", "garage", "roofs"] : [map[type]];
+    const shutterList = this._view === "shutters";
+    const cats = shutterList ? ["shutters"] : type === "all"
+      ? ["groups", "awnings", "garage", "roofs"]
+      : type === "shutters" ? [] : [map[type]];
+    for (const row of this._config?.shutters || []) managed.add(row.data.cover_entity);
+    const query = shutterList ? this._search.trim().toLowerCase() : "";
     const ids = Object.keys(this._hass.states)
       .filter((id) => id.startsWith("cover.") && !managed.has(id))
+      .filter((id) => !query || id.toLowerCase().includes(query) || this._friendly(id).toLowerCase().includes(query))
       .sort((a, b) => this._friendly(a).localeCompare(this._friendly(b)));
     const sections = cats.map((cat) => {
       const list = ids.filter((id) => this._coverCategory(id) === cat);
@@ -1592,6 +1781,7 @@ class ShutterCaptainPanel extends HTMLElement {
     box.querySelectorAll("[data-cact]").forEach((b) => b.addEventListener("click", () => this._controlAction(b.dataset.id, b.dataset.cact)));
     box.querySelectorAll("input[data-cpos]").forEach((r) => {
       r.addEventListener("pointerdown", () => { this._dragging = true; });
+      r.addEventListener("lostpointercapture", () => { this._dragging = false; });
       r.addEventListener("change", () => {
         this._dragging = false;
         this._hass.callService("cover", "set_cover_position", { entity_id: r.dataset.cpos, position: Number(r.value) });
@@ -1686,7 +1876,7 @@ class ShutterCaptainPanel extends HTMLElement {
       if (act === "sun") this._hass.callService("cover", "set_cover_position", { entity_id: cover, position: card._sunLevel });
       if (act === "vent") this._hass.callService(DOMAIN, "vent", { entity_id: cover });
       if (act === "privacy" || act === "my") this._positionAction(card._status, act === "privacy" ? "privacy" : "my_position");
-      if (act === "diagnose") { this._cockpitSid = card._subentry; this._setView("cockpit"); }
+      if (act === "diagnose") { this._setView("analysis", card._subentry); }
       if (act === "edit") { this._setView({ awning: "awnings", garage: "garages", roof_window: "roofs" }[card._dtype] || "shutters"); this._openEditor("edit", [card._subentry]); }
     });
     return card;
@@ -1792,7 +1982,10 @@ class ShutterCaptainPanel extends HTMLElement {
     card.querySelectorAll("[data-auto]").forEach((b) => b.classList.toggle("on", !!a[b.dataset.auto]));
     card.querySelectorAll("[data-am]").forEach((b) => b.classList.toggle("on", (b.dataset.am === "on") === !a.manual));
     const wc = card.querySelector(".win-chip");
-    if (a.window && a.window !== "closed") {
+    if (a.window === "unknown") {
+      wc.hidden = false;
+      wc.textContent = this.lang === "de" ? "Kontakt unbekannt" : "Contact unknown";
+    } else if (a.window && a.window !== "closed") {
       wc.hidden = false;
       wc.innerHTML = `<ha-icon icon="mdi:window-open-variant"></ha-icon>${esc(this.t(a.window === "tilted" ? "window_tilted" : "window_open"))}`;
     } else wc.hidden = true;
@@ -1864,6 +2057,10 @@ class ShutterCaptainPanel extends HTMLElement {
         </tbody></table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:window-shutter"></ha-icon><h2>${esc(this.t("empty_title"))}</h2><p>${esc(this.t("empty_text"))}</p></div>`}`;
 
+    if (this._view === "shutters") {
+      main.insertAdjacentHTML("beforeend", '<section id="extra"></section>');
+      this._renderExtra();
+    }
     const search = main.querySelector("#search");
     search?.addEventListener("input", () => {
       this._search = search.value;
@@ -2494,7 +2691,7 @@ Object.assign(T.en, {
 
 /* ---- Captain design (3.4): texts, weather labels and icons ---- */
 Object.assign(T.de, {
-  nav_overview: "Übersicht", nav_shutters: "Rollläden", nav_awnings: "Markisen", nav_garages: "Garagentore", nav_roofs: "Dachfenster",
+  nav_rooms: "Räume", nav_automation: "Automatik", nav_analysis: "Analyse", nav_overview: "Übersicht", nav_shutters: "Rollläden", nav_awnings: "Markisen", nav_garages: "Garagentore", nav_roofs: "Dachfenster",
   system_online: "System online", system_offline: "Nicht eingerichtet", weather_hints: "Wetter & Hinweise",
   home_title: "Mein Zuhause", home_sub: "Alles im Blick – intelligent gesteuert", sub_edit: "Geräte einrichten und anpassen", sub_settings: "Zeiten, Alarme, Verhalten und Darstellung",
   auto_active: "Automatik aktiv", auto_off: "Automatik aus", n_frost_lock: "Frostsperre aktiv – keine automatische Fahrt",
@@ -2510,7 +2707,7 @@ Object.assign(T.de, {
   type_shutter: "Rollladen", type_awning: "Markise", type_garage: "Garagentor", type_roof_window: "Dachfenster",
 });
 Object.assign(T.en, {
-  nav_overview: "Overview", nav_shutters: "Shutters", nav_awnings: "Awnings", nav_garages: "Garage doors", nav_roofs: "Roof windows",
+  nav_rooms: "Rooms", nav_automation: "Automation", nav_analysis: "Analysis", nav_overview: "Overview", nav_shutters: "Shutters", nav_awnings: "Awnings", nav_garages: "Garage doors", nav_roofs: "Roof windows",
   system_online: "System online", system_offline: "Not set up", weather_hints: "Weather & notices",
   home_title: "My home", home_sub: "Everything at a glance – smartly controlled", sub_edit: "Set up and adjust devices", sub_settings: "Times, alarms, behaviour and appearance",
   auto_active: "Automation on", auto_off: "Automation off", n_frost_lock: "Frost lock active – no automatic moves",
