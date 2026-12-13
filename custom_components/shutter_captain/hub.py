@@ -24,7 +24,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import logic
+from . import logic, operations, studio
 from .const import (
     ALARMS,
     AREAS,
@@ -84,6 +84,15 @@ class ShutterHub:
     async def async_setup(self) -> None:
         """Create controllers, restore runtime state and start listeners."""
         stored = await self._store.async_load() or {}
+        self.studio = stored.get("studio", {})
+        self.previous = stored.get("previous")
+        self.alerts = stored.get("alerts", {})
+        self.daily = stored.get("daily", {})
+        self.learning = stored.get("learning", {})
+        self.journal = stored.get("journal", [])[:250]
+        self.counters = stored.get("counters", {})
+        self.scenes = stored.get("scenes", {})
+        self.pairs = stored.get("pairs", {})
         self.flags.update(
             {k: v for k, v in stored.get("flags", {}).items() if k in self.flags}
         )
@@ -96,6 +105,15 @@ class ShutterHub:
             ctrl = ShutterController(self, subentry_id, subentry.title, cfg)
             ctrl.restore(saved_shutters.get(subentry_id, {}))
             self.shutters[subentry_id] = ctrl
+
+        valid = {sid for sid, c in self.shutters.items() if c.device_type == "shutter"}
+        for collection in (self.pairs, self.learning, self.daily, self.studio.get("devices", {})):
+            for stale in set(collection) - valid:
+                collection.pop(stale)
+        self.scenes = {name: {k: v for k, v in targets.items() if k in valid}
+                       for name, targets in self.scenes.items() if valid.intersection(targets)}
+        if self.studio.get("settings", {}).get("cinema") not in self.scenes:
+            self.studio.setdefault("settings", {})["cinema"] = ""
 
         async def _started(_hass: HomeAssistant) -> None:
             await self._async_start()
@@ -228,8 +246,19 @@ class ShutterHub:
             ctrl.async_stop()
         await self._store.async_save(self._data_to_store())
 
+    def captain_vacation(self, thermostat_ids):
+        """Optional read-only Captain Connect capability. No partner imports."""
+        cfg = studio.settings(self)
+        return bool(cfg["holiday"] and not cfg["test"] and self.active and self.vacation
+                    and any(sid in self.shutters and entity in thermostat_ids
+                            for sid, entity in self.pairs.items()))
+
     def _data_to_store(self) -> dict[str, Any]:
         return {
+            "studio": self.studio, "previous": self.previous, "daily": self.daily,
+            "learning": self.learning, "alerts": self.alerts,
+            "journal": self.journal, "counters": self.counters,
+            "scenes": self.scenes, "pairs": self.pairs,
             "flags": self.flags,
             "shutters": {sid: c.as_store() for sid, c in self.shutters.items()},
         }
@@ -445,6 +474,10 @@ class ShutterHub:
 
     async def _on_tick(self, now: datetime) -> None:
         """Every minute: sun protection and brightness control."""
+        try:
+            await studio.tick(self)
+        except Exception:
+            _LOGGER.exception("Maintenance update failed")
         self._check_brightness(now)
         for ctrl in self.shutters.values():
             if ctrl.device_type == "garage":
@@ -892,6 +925,8 @@ class ShutterHub:
                     ctrl.note_external_move(int(target))
             await self.hass.services.async_call(domain, service, data, blocking=False)
             self._last_cmd = time.monotonic()
+            if not checked and ctrl is not None and target is not None:
+                operations.record(self, ctrl, "sent", target, "group")
             return True
 
     # ------------------------------------------------------- weather forecast
@@ -915,7 +950,7 @@ class ShutterHub:
             _LOGGER.debug("Forecast for %s not available: %s", entity_id, err)
             return
         today = days[0] if days else {}
-        self.forecast = {"max": today.get("temperature"), "condition": today.get("condition")}
+        self.forecast = {"day": str(today.get("datetime") or dt_util.now().date())[:10], "max": today.get("temperature"), "condition": today.get("condition")}
         self.async_update()
 
     def _weather_state(self) -> str | None:

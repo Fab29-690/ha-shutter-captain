@@ -14,7 +14,7 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 
-from . import logic
+from . import logic, operations, studio
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -35,6 +35,7 @@ TRANSLATIONS = Path(__file__).parent / "translations"
 def async_register_websocket(hass: HomeAssistant) -> None:
     """Register all commands."""
     websocket_api.async_register_command(hass, ws_get_config)
+    websocket_api.async_register_command(hass, ws_operations)
     websocket_api.async_register_command(hass, ws_update_options)
     websocket_api.async_register_command(hass, ws_save_shutter)
     websocket_api.async_register_command(hass, ws_delete_shutter)
@@ -158,6 +159,7 @@ def ws_update_options(hass: HomeAssistant, connection: websocket_api.ActiveConne
     except (vol.Invalid, ValueError, TypeError) as err:
         connection.send_error(msg["id"], "invalid", str(err))
         return
+    _snapshot_before(entry)
     hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
     connection.send_result(msg["id"], {"ok": True})
 
@@ -196,6 +198,7 @@ def ws_save_shutter(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             return
     title = data.get("name") or _friendly(hass, cover)
 
+    _snapshot_before(entry)
     if existing:
         hass.config_entries.async_update_subentry(
             entry, existing, data=data, title=title, unique_id=cover
@@ -227,6 +230,7 @@ def ws_delete_shutter(hass: HomeAssistant, connection: websocket_api.ActiveConne
     if entry is None or msg["subentry_id"] not in entry.subentries:
         connection.send_error(msg["id"], "not_found", "Shutter not found")
         return
+    _snapshot_before(entry)
     hass.config_entries.async_remove_subentry(entry, msg["subentry_id"])
     connection.send_result(msg["id"], {"ok": True})
 
@@ -236,3 +240,105 @@ def _friendly(hass: HomeAssistant, entity_id: str) -> str:
     if state and state.attributes.get("friendly_name"):
         return str(state.attributes["friendly_name"])
     return entity_id
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/operations",
+    vol.Required("entry_id"): str,
+    vol.Required("action"): vol.In(["read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position"]),
+    vol.Optional("data", default={}): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_operations(hass, connection, msg):
+    """Only administrators can change pairings or move a collection of covers."""
+    entry = _entry(hass, msg["entry_id"])
+    if not entry or entry not in hass.config_entries.async_loaded_entries(DOMAIN):
+        connection.send_error(msg["id"], "not_loaded", "Shutter Captain unavailable")
+        return
+    try:
+        result = await _studio(hass, entry.runtime_data, msg["action"], msg["data"])
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, vol.Invalid) as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], result)
+
+def _snapshot_before(entry):
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime and hasattr(runtime, "studio"):
+        studio.remember(runtime)
+
+
+def _restore(hass, hub, b):
+    entry = hub.entry
+    prefs = studio.validate_backup(hub, b)
+    # Validate the entire document before changing the first device.
+    def checked(src, old, fields):
+        if not isinstance(src, dict) or set(src) - fields.keys() - old.keys():
+            raise ValueError("Unknown configuration field")
+        changed = {k: v for k, v in src.items() if k in fields and v != old.get(k)}
+        return {**{k: v for k, v in old.items() if k not in fields},
+                **{k: v for k, v in old.items() if k in src and k not in changed},
+                **_coerce_all(fields, changed)}
+    options = checked(b["options"], entry.options, GLOBAL_FIELDS)
+    devices = {k: checked(b["covers"][k], sub.data, SHUTTER_FIELDS) for k, sub in entry.subentries.items()}
+    for k, value in devices.items():
+        if not value.get("cover_entity") or value.get("device_type") != entry.subentries[k].data.get("device_type"):
+            raise ValueError("Invalid device")
+    hub.previous = studio.backup(hub)
+    hub.studio, hub.pairs, hub.scenes = prefs, b["pairs"], b["scenes"]
+    for k, value in devices.items():
+        sub = entry.subentries[k]
+        if value != sub.data:
+            hass.config_entries.async_update_subentry(entry, sub, data=value, title=value.get("name") or sub.title)
+    if options != entry.options:
+        hass.config_entries.async_update_entry(entry, options=options)
+    hub.async_save()
+    hub.async_update()
+
+
+async def _studio(hass, hub, action, data):
+    if action == "position":
+        return await studio.position(hub, data["sid"], data["level"])
+    if action == "dashboard":
+        return studio.dashboard(hub)
+    if action == "preview":
+        return studio.preview(hub, {**data, "_plan": operations.timetable(hub, studio.dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0))})
+    if action == "export":
+        return studio.backup(hub)
+    if action == "restore":
+        _restore(hass, hub, data.get("backup", hub.previous))
+        return {"ok": True}
+    if action == "save_backup":
+        hub.previous = studio.backup(hub)
+    elif action == "vacation":
+        if type(data["value"]) is not bool:
+            raise ValueError("Invalid vacation")
+        await hub.async_set_flag("vacation", data["value"])
+    elif action == "configure":
+        cfg = studio.validate(data["settings"], studio.DEFAULT)
+        sid = data.get("sid")
+        if sid and (sid not in hub.shutters or hub.shutters[sid].device_type != "shutter"):
+            raise ValueError("Invalid shutter")
+        policy = studio.validate(data["policy"], studio.DEVICE) if sid else None
+        if cfg["cinema"] and cfg["cinema"] not in hub.scenes:
+            raise ValueError("Unknown scene")
+        studio.remember(hub)
+        hub.studio["settings"] = cfg
+        if not cfg["learn"]:
+            hub.learning.clear()
+        if sid:
+            hub.studio.setdefault("devices", {})[sid] = policy
+    else:
+        if action == "save" and data.get("name", "").strip() == studio.settings(hub)["cinema"] and data.get("name", "").strip():
+            raise ValueError("Unlink the media scene before replacing it")
+        if action in ("save", "delete", "pair"):
+            studio.remember(hub)
+        if action == "delete" and studio.settings(hub)["cinema"] == data["name"]:
+            raise ValueError("Unlink the media scene first")
+        if action == "run" and studio.settings(hub)["test"]:
+            raise ValueError("Test mode")
+        return await operations.operate(hub, action, data)
+    hub.async_save()
+    hub.async_update()
+    return {"ok": True}
