@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.0
+
+- Responsive Zentrale für Handy, Tablet und Desktop mit Favoriten, 2D-Grundrissen, Raumfotos und Wandansicht.
+- Statistik, Laufzeitprüfung, Wartung, Meldungen, Sicherung und Testlauf.
+- Lernvorschläge, Sonnenwinkel, Wetterprognose, sanftes Öffnen, Urlaub und Medienszenen sind optional.
+- Captain Connect 2.0 mit freiwilliger Heizkopplung, Nachtprogramm und Energiemodell.
+- [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
+
+## 3.5.0
+
+- Das Cockpit für Administratoren bietet Hausansicht, Diagnose, 24-Stunden-Plan und einen Sonnenschutz-Simulator für den heutigen Tag. Sperren, Kontakte, Wetter und Zusatzbedingungen entsprechen dem aktuellen Stand. Die Simulation sendet keine Fahrbefehle.
+- Bis zu 30 lokale Szenen. Ausführen aktiviert Handbetrieb für die übernommenen Rollläden. Das Protokoll speichert die letzten 250 Befehle und Prüfereignisse. Laufzeiten erfordern Bewegungsmeldungen des Antriebs.
+- Captain Connect benötigt Heating Captain ab 1.3.0 auf derselben Home-Assistant-Instanz. Dort in der Raumanalyse freigeben, hier jedem gewünschten Rollladen ein Thermostat zuordnen und die Sonnenautomatik aktivieren. Direkte Sonne kann unter 15 °C Außentemperatur zur Erwärmung genutzt werden. Bei Kühlung oder Übertemperatur wird verschattet. Hitzeschutz hat Vorrang.
+
 ## 3.4.1
 
 - Check door protection at dispatch, including queued group commands and missing position feedback.

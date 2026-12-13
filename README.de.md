@@ -7,6 +7,8 @@ eigenen Panel in der Seitenleiste einstellbar.
 
 Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu gebaut.
 
+**Neu in 4.0** · Personalisierbare Zentrale für Handy, Tablet und Computer mit 2D-Grundrissen, optionalem Lernassistenten, Medienszenen, Testlauf, Wartung und Sicherungen. Shutter Captain läuft eigenständig. Captain Connect benötigt eine kompatible Heating-Captain-Installation. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
+
 [![Shutter Captain in Aktion](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser-de.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
 ▶️ **[Erklärvideo ansehen (2:03, Deutsch)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)** · [Englische Fassung](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
