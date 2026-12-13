@@ -12,7 +12,7 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
-**New in 4.0** · Customize the dashboard for phone, tablet or desktop. Try 2D floor plans, opt-in learning, media scenes, dry runs, maintenance and local backups. Shutter Captain works independently. Captain Connect features require a compatible Heating Captain installation. [Setup guide (German)](docs/CAPTAIN-4.md)
+**New in 4.1** · The setup guide walks you through positions, schedules, sensors and shading. See windows and doors in Overview, find unautomated devices under Shutters and use dedicated Rooms, Automation and Analysis pages. Captain Connect remains optional. [Setup guide (German)](docs/CAPTAIN-4.md)
 
 [![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 

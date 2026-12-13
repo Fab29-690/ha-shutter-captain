@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.1.0
+
+- Einrichtungsassistent für Rollläden und Jalousien mit Überprüfung der gespeicherten Werte.
+- Neue Erklärvideos auf Deutsch und Englisch.
+- Die Übersicht zeigt verknüpfte Fenster und Türen mit optionalen weiteren Kontakten pro Browser.
+- Rollläden und Jalousien ohne Automatik stehen unter Rollläden.
+- Favoriten, Räume, Automatik, Analyse, Captain Connect und Sicherung ersetzen Zentrale und Cockpit. Bestehende Startseiten bleiben erhalten.
+- Beschriftete Navigation auf kleinen Displays und umbrechende Schaltflächen in den Einstellungen.
+
 ## 4.0.0
 
 - Responsive Zentrale für Handy, Tablet und Desktop mit Favoriten, 2D-Grundrissen, Raumfotos und Wandansicht.
