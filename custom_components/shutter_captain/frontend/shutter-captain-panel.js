@@ -1,3 +1,7 @@
+import { studio, startsInStudio } from "./studio.js";
+import { cockpit } from "./operations.js";
+import { appearance, observeAppearance } from "./captain-appearance.js";
+
 /* Shutter Captain – sidebar panel for Home Assistant.
  * Plain web component (no build step). Uses Home Assistant theme variables,
  * so light and dark themes work automatically.
@@ -162,7 +166,7 @@ const T = {
 };
 
 const REASONS = {
-  de: {
+  de: { dashboard_manual:"Handbetrieb", studio_cinema:"Kino",studio_return:"Kino beendet",studio_night:"Nachtdämmung",studio_away_open:"Urlaub",studio_away_close:"Urlaub",studio_learned:"Lernregel",studio_wake:"Aufwachen",scene: "Szene", connect_gain: "Sonnenwärme nutzen", connect_shade: "Hitzeschutz",
     start: "Gestartet",
     scheduled_open: "Zeitplan: geöffnet",
     scheduled_close: "Zeitplan: geschlossen",
@@ -231,7 +235,7 @@ const REASONS = {
     lock_on: "Sperre aktiv – keine automatische Fahrt", blocked_lock: "Gesperrt – Fahrt wird nach der Sperre nachgeholt", lock_cleared: "Sperre beendet", lock_cleared_stay: "Sperre beendet – bleibt stehen (Nachholen ist aus)",
     move_retry: "Position nicht erreicht – Befehl wiederholt", move_failed: "Position nicht erreicht – bitte Antrieb prüfen",
   },
-  en: {
+  en: { dashboard_manual:"Manual", studio_cinema:"Cinema",studio_return:"Cinema ended",studio_night:"Night insulation",studio_away_open:"Vacation",studio_away_close:"Vacation",studio_learned:"Learned rule",studio_wake:"Wake up",scene: "Scene", connect_gain: "Solar gain", connect_shade: "Heat protection",
     start: "Started",
     scheduled_open: "Schedule: opened",
     scheduled_close: "Schedule: closed",
@@ -333,7 +337,7 @@ const esc = (v) =>
 
 /* ---- Window visuals shared by panel and card: sky by sun position, weather, motion, accents ---- */
 const ACCENT_COLORS = {
-  amber: "#f59e0b", indigo: "#5c6bc0", teal: "#0d9488", ocean: "#0284c7", forest: "#16a34a", rose: "#e11d48",
+  amber: "#ffb53e", indigo: "#5c6bc0", teal: "#0d9488", ocean: "#0284c7", forest: "#16a34a", rose: "#e11d48",
 };
 
 /** CSS classes for the window: time of day from the sun, plus rain/snow/clouds from the weather. */
@@ -415,19 +419,21 @@ const CSS = SKY_CSS + `
   min-height: 100vh;
   font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif);
   /* Captain design (dark, amber) – the default */
-  --primary-text-color: #f4ede4;
-  --secondary-text-color: #a99c8c;
+  --primary-text-color: #f5f5f4;
+  --secondary-text-color: #afb5bf;
   --text-primary-color: #1b1206;
   --input-fill-color: rgba(255,255,255,.05);
-  --sp-bg: #0d0b09;
-  --sp-side: linear-gradient(180deg, #17120d 0%, #0f0c09 100%);
-  --sp-top: rgba(13,11,9,.78);
+  --sp-bg: #131416;
+  --sp-side: linear-gradient(180deg, #1b1d21 0%, #141518 100%);
+  --sp-top: rgba(19,20,22,.94);
   --sp-radius: 18px;
-  --sp-card: #19150f;
+  --sp-card: #202125;
   --sp-card-hi: rgba(255,176,64,.07);
-  --sp-muted: #a99c8c;
+  --sp-muted: #afb5bf;
   --sp-line: rgba(255,214,150,.11);
-  --sp-accent: #f59e0b;
+  --sp-accent: #ffb53e;
+  --sp-fill: #ffb53e;
+  --card-background-color: #202125;
   --sp-shadow: 0 10px 28px rgba(0,0,0,.45);
   --sp-chip: rgba(255,255,255,.06);
   --sp-btn: rgba(255,255,255,.07);
@@ -445,9 +451,11 @@ const CSS = SKY_CSS + `
   --secondary-text-color: var(--sc-ha-muted, #6b7280);
   --text-primary-color: #fff;
   --input-fill-color: rgba(0,0,0,.04);
-  --sp-bg: #f5f2ee;
-  --sp-side: linear-gradient(180deg, #fffaf3 0%, #f7efe4 100%);
-  --sp-top: rgba(245,242,238,.85);
+  --sp-bg: #f7f4ed;
+  --card-background-color: #fffefa;
+  --sp-accent: #895000;
+  --sp-side: linear-gradient(180deg, #fffefa 0%, #f7f4ed 100%);
+  --sp-top: rgba(247,244,237,.94);
   --sp-card: #ffffff;
   --sp-card-hi: rgba(245,158,11,.06);
   --sp-muted: #6b6257;
@@ -488,10 +496,10 @@ const CSS = SKY_CSS + `
 .side .foot .dot.off { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
 .side .foot small { display: block; color: var(--sp-muted); font-size: 12px; margin-top: 2px; }
 .content { min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 16px 28px;
+.topbar { flex-wrap: wrap; position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 16px 28px;
   background: var(--sp-top); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--sp-line); }
 .topbar .home { --mdc-icon-size: 34px; color: var(--sp-accent); filter: drop-shadow(0 0 10px rgba(245,158,11,.4)); }
-.topbar .ttl { flex: 1; min-width: 0; }
+.topbar .ttl { flex: 1 1 150px; min-width: 0; }
 .topbar h1 { margin: 0; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .sub { color: var(--sp-muted); font-size: 13.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pillbtn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--sp-line); background: var(--sp-chip); color: inherit;
@@ -532,19 +540,19 @@ button.chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11
 .area .t { font-variant-numeric: tabular-nums; color: var(--sp-muted); display: flex; align-items: center; gap: 2px; --mdc-icon-size: 14px; }
 .segment { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sp-chip); border: 1px solid var(--sp-line); }
 .segment button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
-.segment button.active { background: var(--sp-accent); color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
+.segment button.active { background: var(--sp-fill); color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
 .spacer { flex: 1; }
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sp-line); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px;
   font-weight: 500; cursor: pointer; background: var(--sp-btn); color: var(--primary-text-color); --mdc-icon-size: 18px; transition: background .15s, transform .1s, border-color .15s; }
 .btn:hover { border-color: rgba(245,158,11,.45); }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: var(--sp-accent); border-color: transparent; color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
+.btn.primary { background: var(--sp-fill); border-color: transparent; color: #1b1206; font-weight: 700; box-shadow: var(--sp-glow); }
 .btn.danger { color: #f87171; }
 .btn.icon { padding: 8px; }
 .btn.ghost { background: transparent; border-color: transparent; }
 .progress { height: 8px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
 :host(.light) .progress { background: rgba(120,80,20,.12); }
-.progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 10px rgba(245,158,11,.5); }
+.progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffb53e, #fbbf24); box-shadow: 0 0 10px rgba(245,158,11,.5); }
 .ctitle { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; margin-bottom: 14px; --mdc-icon-size: 24px; }
 .ctitle ha-icon { color: var(--sp-accent); }
 .ctitle .aside { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--sp-muted); }
@@ -620,7 +628,60 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .win.sunny .sunray { opacity: 1; }
 .win .badge { display: none; }
 .tinfo { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.shutter h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sc4 {container-type:inline-size}
+.sc4.tablet {position:fixed;inset:0;z-index:99;overflow:auto;background:var(--sp-bg);max-width:none;padding:14px}
+main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
+.sc4:fullscreen {background:var(--sp-bg);padding:clamp(12px,3vw,40px);width:100%;height:100%;overflow:auto;max-width:none}
+.sc4,.sc4 * {min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+.sc4 .scgrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sc4 form {display:grid;gap:14px;align-items:stretch}
+.sc4 .one,.sc4 .mode2 {grid-template-columns:1fr}
+.sc4 section {background:var(--sp-card);border:1px solid var(--sp-line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.sc4 section section {padding:0;border:0}
+.sc4 section h3,.sc4 p {margin:0}
+.sc4 strong {font-size:23px;color:var(--sp-accent)}
+.sc4 .scplan {position:relative;margin:22px 40px}
+.sc4 .scplan img {width:100%;height:auto;aspect-ratio:auto}
+.sc4 .scpin {position:absolute;transform:translate(-50%,-50%);background:var(--sp-card);color:var(--sp-accent);padding:4px 8px;min-width:60px;border:1px solid var(--sp-accent)}
+.sc4 .track {height:6px;border-radius:4px;background:var(--sp-line);overflow:hidden}
+.sc4 .track div {height:100%;background:var(--sp-accent);transition:width .5s}
+.sc4 img {display:block;width:100%;aspect-ratio:2;object-fit:cover;border-radius:14px}
+.sc4 .mode2 section {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sc4 .mode2 .track {display:none}
+.sc4 .opbar {align-items:center}
+.sc4 .scdim,.sc4 small {color:var(--sp-muted)}
+.ops .btn,.ops select,.ops input:not([type=checkbox]) {white-space:normal;height:auto;min-height:42px;max-width:100%}
+.ops .opline>div {min-width:0;max-width:100%}
+.ops input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:var(--sp-accent)}
+.sc4 .opline {padding:7px 0;align-items:center;flex-wrap:wrap}
+.sc4 select {width:100%;text-overflow:ellipsis}
+.sc4 .opline input[type=number]{width:95px}
+@container (min-width:900px){.sc4 .mode0,.sc4 .mode1 {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:620px){
+ .sc4 .scgrid {grid-template-columns:1fr;gap:10px}
+ .sc4 section {padding:13px}
+ .sc4 .opbar>.btn {flex:1 1 105px}
+ .sc4 .opline>div:last-child {text-align:left}
+ .sc4 input,.sc4 select {font-size:16px}
+}
+@container (max-width:480px){.ops .opline{flex-wrap:wrap;gap:6px}.ops .opline>div:last-child{text-align:left}}
+@media(pointer:coarse){.ops .btn,.ops label,.ops select,.tab {min-height:44px}.ops label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
+.ops {max-width:1100px;margin:auto}
+.opbar,.ops form {display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.opbody section,.op-house {padding:18px;border:1px solid var(--sp-line);border-radius:18px;background:var(--sp-card);margin:16px 0}
+.op-house {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px;border-top:6px solid var(--sp-accent)}
+.op-house button {background:var(--sp-bg);color:inherit;border:2px solid transparent;cursor:pointer;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.op-house button[aria-pressed=true] {border-color:var(--sp-accent)}
+.op-glass {display:block;width:70px;height:76px;margin:0 auto 10px;background:linear-gradient(130deg,#95bcd4,#fae1ac);border:4px solid var(--sp-muted);border-radius:5px}
+.op-glass i {display:block;background:repeating-linear-gradient(#566474 0 5px,#86929e 5px 7px)}
+.op-house b,.ops label {display:block;margin:6px 0}
+.opline {display:flex;gap:14px;justify-content:space-between;border-bottom:1px solid var(--sp-line);padding:12px 0;overflow-wrap:anywhere}
+.opline>div:last-child {text-align:right}
+.ops input,.ops select,.op-check {box-sizing:border-box;max-width:100%;border:1px solid var(--sp-line);border-radius:9px;padding:8px;color:inherit;background:var(--sp-bg)}
+.op-check {display:inline-block;margin:4px;font-size:13px}
+.opmsg,.opresult {margin-top:12px;color:var(--sp-accent)}
+.shutter h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap:anywhere; }
 .typ { font-size: 13px; color: var(--sp-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head { display: flex; align-items: flex-start; gap: 6px; }
 .head .titles { flex: 1; min-width: 0; }
@@ -639,8 +700,8 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .times span { display: flex; align-items: center; gap: 3px; --mdc-icon-size: 15px; color: var(--sp-muted); }
 .times b { color: var(--primary-text-color); font-weight: 600; }
 .shutter input[type=range], .rng { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; margin: 6px 0; cursor: pointer;
-  background: linear-gradient(90deg, #f59e0b 0, #fbbf24 var(--p, 0%), rgba(255,255,255,.12) var(--p, 0%)); outline: none; }
-:host(.light) .shutter input[type=range] { background: linear-gradient(90deg, #f59e0b 0, #fbbf24 var(--p, 0%), rgba(120,80,20,.15) var(--p, 0%)); }
+  background: linear-gradient(90deg, #ffb53e 0, #fbbf24 var(--p, 0%), rgba(255,255,255,.12) var(--p, 0%)); outline: none; }
+:host(.light) .shutter input[type=range] { background: linear-gradient(90deg, #ffb53e 0, #fbbf24 var(--p, 0%), rgba(120,80,20,.15) var(--p, 0%)); }
 .shutter input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fbbf24;
   border: 3px solid #fff3d6; box-shadow: 0 0 0 3px rgba(245,158,11,.35), 0 0 12px rgba(245,158,11,.7); }
 .shutter input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; border: 3px solid #fff3d6;
@@ -658,7 +719,7 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .toggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1px solid var(--sp-line); }
 .am { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--sp-chip); margin-right: 4px; }
 .am button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
-.am button.on { background: var(--sp-accent); color: #1b1206; font-weight: 700; }
+.am button.on { background: var(--sp-fill); color: #1b1206; font-weight: 700; }
 .compass { flex: none; }
 .menu { position: relative; }
 .menu-list { position: absolute; right: 0; top: 100%; z-index: 3; min-width: 210px; padding: 6px; display: none; max-height: 340px; overflow-y: auto;
@@ -728,7 +789,7 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .wl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--sp-line); display: grid; gap: 8px; font-size: 13.5px; }
 .wl li { display: flex; align-items: flex-start; gap: 8px; --mdc-icon-size: 18px; }
 .wl li.ok ha-icon { color: #22c55e; }
-.wl li.warn ha-icon { color: #f59e0b; }
+.wl li.warn ha-icon { color: #ffb53e; }
 .wl li.bad ha-icon { color: #ef4444; }
 .empty { text-align: center; padding: 48px 16px; }
 .empty ha-icon { --mdc-icon-size: 56px; color: var(--sp-accent); }
@@ -773,7 +834,7 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .switch input { opacity: 0; width: 0; height: 0; }
 .switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(160,150,140,.35); transition: background .2s; cursor: pointer; }
 .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-.switch input:checked + span { background: var(--sp-accent); box-shadow: var(--sp-glow); }
+.switch input:checked + span { background: var(--sp-fill); box-shadow: var(--sp-glow); }
 .switch input:checked + span::after { transform: translateX(20px); }
 .ms { display: flex; flex-wrap: wrap; gap: 6px; }
 .ms .chip { cursor: pointer; }
@@ -802,10 +863,10 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
 .editor-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .editor-head h2 { margin: 0; font-size: 22px; flex: 1; min-width: 200px; }
 .notice { padding: 12px 16px; border-radius: 12px; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); margin-bottom: 14px; font-size: 14px; }
-.hints { border-left: 4px solid #f59e0b; padding: 14px 18px; margin-bottom: 14px; }
+.hints { border-left: 4px solid #ffb53e; padding: 14px 18px; margin-bottom: 14px; }
 .hints ul { margin: 8px 0 0; padding-left: 22px; }
 .hints li { margin: 3px 0; }
-.hint-ico { color: #f59e0b; --mdc-icon-size: 18px; vertical-align: -3px; margin-left: 6px; }
+.hint-ico { color: #ffb53e; --mdc-icon-size: 18px; vertical-align: -3px; margin-left: 6px; }
 .toast { position: fixed; right: 20px; bottom: 20px; z-index: 7; background: #2a231b; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px;
   border: 1px solid var(--sp-line); opacity: 0; transform: translateY(10px); transition: all .2s; pointer-events: none; }
 .toast.show { opacity: 1; transform: none; }
@@ -852,6 +913,27 @@ button.stat:hover { border-color: rgba(245,158,11,.45); }
   .gbody, .wbody { grid-template-columns: 1fr; }
   .wl { border-left: 0; padding-left: 0; }
 }
+:host {container-type:inline-size;container-name:captain}
+.ops.sc4 form {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:14px}
+.sc4 .opbar button {line-height:1.35}
+.side {overflow-y:auto}
+@container captain (max-width:960px) {
+  .shell {grid-template-columns:minmax(0,1fr)}
+  .side {height:auto;flex-direction:row;align-items:center;padding:8px;overflow-x:auto;border-right:0}
+  .side::after,.brand,.side .foot{display:none}
+  .nav {flex-direction:row;gap:4px}
+  .tab {width:auto;white-space:nowrap;gap:6px;padding:10px}
+  .topbar {position:static;flex-wrap:wrap;padding:10px}
+  .topbar .ttl {flex:1 1 155px}
+  main {padding:12px 10px 90px}
+}
+@container captain (max-width:640px) {
+  .tab .lbl,.topbar .home,.pillbtn .lbl {display:none}
+  .tab {min-width:44px;min-height:44px}
+  .langsel select{max-width:72px}
+  .topbar .ttl {flex-basis:100%}
+}
+
 `;
 
 class ShutterCaptainPanel extends HTMLElement {
@@ -876,6 +958,10 @@ class ShutterCaptainPanel extends HTMLElement {
     this._autoOpen = false;
   }
 
+  connectedCallback() {
+    this._stopAppearance = observeAppearance(() => this._applyTheme());
+  }
+
   /* ------------------------------------------------------------ HA hooks */
   set hass(hass) {
     const first = !this._hass;
@@ -888,6 +974,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (first) this._loadConfig();
     this._applyTheme();
     this._updateHeader();
+    if (this._view === "studio") this._studioUpdate?.();
     if (this._view !== "overview") return;
     // Only redraw when one of our own entities changed.
     // Our entities plus the covers themselves (for the moving animation).
@@ -929,6 +1016,8 @@ class ShutterCaptainPanel extends HTMLElement {
     this._applyTheme();
     const nav = [
       ["overview", "mdi:home-variant", "nav_overview"],
+      ["studio", "mdi:view-dashboard-variant", this.lang === "de" ? "Zentrale" : "Dashboard"],
+      ["cockpit", "mdi:home-analytics", "Cockpit"],
       ["shutters", "mdi:window-shutter-cog", "nav_shutters"],
       ["awnings", "mdi:awning-outline", "nav_awnings"],
       ["garages", "mdi:garage-variant", "nav_garages"],
@@ -940,7 +1029,7 @@ class ShutterCaptainPanel extends HTMLElement {
       <div class="shell">
         <aside class="side">
           <div class="brand"><ha-icon icon="mdi:garage-variant"></ha-icon><span class="b1">Shutter</span><span class="b2">Captain</span></div>
-          <nav class="nav">${nav.map(([v, ic, l]) => `<button class="tab" data-view="${v}"><ha-icon icon="${ic}"></ha-icon><span class="lbl">${esc(this.t(l))}</span></button>`).join("")}</nav>
+          <nav class="nav">${nav.map(([v, ic, l]) => `<button class="tab" aria-label="${esc(this.t(l))}" data-view="${v}"><ha-icon icon="${ic}"></ha-icon><span class="lbl">${esc(this.t(l))}</span></button>`).join("")}</nav>
           <div class="foot"><span class="dot" id="sysdot"></span><div><span id="systxt">${esc(this.t("system_online"))}</span><small id="ver"></small></div></div>
         </aside>
         <div class="content">
@@ -948,6 +1037,7 @@ class ShutterCaptainPanel extends HTMLElement {
             <span id="menu"></span>
             <ha-icon class="home" icon="mdi:home-outline"></ha-icon>
             <div class="ttl"><h1 id="ttl"></h1><div class="sub" id="subttl"></div></div>
+            <captain-appearance-v1 lang="${this.lang}"></captain-appearance-v1>
             <button class="pillbtn" id="masterbtn"><ha-icon icon="mdi:white-balance-sunny"></ha-icon><span class="lbl" id="mastertxt"></span></button>
             <button class="iconbtn" id="bell" title="${esc(this.t("weather_hints"))}"><ha-icon icon="mdi:bell-outline"></ha-icon><span class="count" id="bellcount"></span></button>
             <label class="langsel" title="Sprache / Language"><ha-icon icon="mdi:translate"></ha-icon>
@@ -988,7 +1078,10 @@ class ShutterCaptainPanel extends HTMLElement {
 
   /** Design from Settings → Appearance: dark (default), light or like Home Assistant. */
   _applyTheme(pref) {
-    const choice = pref || this._config?.options?.panel_theme || "dark";
+    const local = appearance();
+    const choice = local === "default"
+      ? pref || this._draftGlobal?.data?.panel_theme || this._config?.options?.panel_theme || "dark"
+      : local;
     const light = choice === "light" || (choice === "auto" && this._hass?.themes?.darkMode === false);
     this.classList.toggle("light", light);
   }
@@ -1001,7 +1094,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const hub = this._hub();
     const a = hub?.attributes || {};
     const titles = {
-      overview: ["home_title", null],
+      overview: ["home_title", null], cockpit: ["Cockpit",null], studio: [this.lang === "de" ? "Zentrale" : "Dashboard",null],
       shutters: ["shutters", "sub_edit"], awnings: ["edit_awnings", "sub_edit"], garages: ["edit_garages", "sub_edit"], roofs: ["edit_roofs", "sub_edit"],
       settings: ["settings", "sub_settings"],
     }[this._view] || ["home_title", null];
@@ -1034,6 +1127,7 @@ class ShutterCaptainPanel extends HTMLElement {
   }
 
   _setView(view) {
+    this._studioUpdate = null;
     this._view = view;
     this.shadowRoot.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
     this._updateHeader();
@@ -1045,6 +1139,8 @@ class ShutterCaptainPanel extends HTMLElement {
     main.innerHTML = "";
     this._sig = null;
     if (view === "overview") this._renderOverview();
+    else if (view === "studio") studio(this, main, esc);
+    else if (view === "cockpit") cockpit(this, main, esc, REASONS[this.lang]);
     else if (["shutters", "awnings", "garages", "roofs"].includes(view)) { this._editType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[view]; this._renderShutterList(); }
     else this._renderSettings();
   }
@@ -1061,6 +1157,11 @@ class ShutterCaptainPanel extends HTMLElement {
     }
     if (this._view === "overview") { this._sig = null; this._renderOverview(); }
     if (["shutters", "awnings", "garages", "roofs"].includes(this._view) && !this._editing) this._renderShutterList();
+    if (this._config && !this._startChosen) {
+      this._startChosen=true;
+      if ((this._view==="overview" && startsInStudio(this)) || this._view==="studio") this._setView("studio");
+    }
+    if (this._view === "cockpit" && !this.shadowRoot.querySelector(".ops")) this._setView("cockpit");
     if (this._view === "settings" && !this._draftGlobal) this._renderSettings();
   }
 
@@ -1127,8 +1228,10 @@ class ShutterCaptainPanel extends HTMLElement {
       this._renderActions();
     }
     const accent = ACCENT_COLORS[hub.attributes.accent];
-    if (accent) this.style.setProperty("--sp-accent", accent);
-    else this.style.removeProperty("--sp-accent");
+    for (const token of ["--sp-accent", "--sp-fill"]) {
+      if (accent && hub.attributes.accent !== "amber") this.style.setProperty(token, accent);
+      else this.style.removeProperty(token);
+    }
     this._subscribeForecast();
     this._renderHero(hub);
     this._renderGrid();
@@ -1195,7 +1298,7 @@ class ShutterCaptainPanel extends HTMLElement {
       Promise.resolve(p).then((u) => { if (typeof u === "function") u(); }).catch(() => {});
     }
   }
-  disconnectedCallback() { this._unsubscribeForecast(); this._fcEntity = undefined; }
+  disconnectedCallback() { this._stopAppearance?.(); this._unsubscribeForecast(); this._fcEntity = undefined; }
 
   /* ---- top: alarm banner, stat tiles, automation details, type card ---- */
   _renderHero(hub) {
@@ -1418,8 +1521,8 @@ class ShutterCaptainPanel extends HTMLElement {
     const sunCard = `<div class="card suncard"><div class="ctitle"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("sun_pos"))}
         <span class="aside">${esc(this.t("azimuth"))} ${Math.round(Number(a.sun_azimuth))}°</span></div>
       <svg viewBox="0 0 260 110" aria-hidden="true">
-        <defs><linearGradient id="arcg" x1="0" x2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".25"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#f59e0b" stop-opacity=".25"/></linearGradient>
-          <radialGradient id="sung"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs>
+        <defs><linearGradient id="arcg" x1="0" x2="1"><stop offset="0" stop-color="#ffb53e" stop-opacity=".25"/><stop offset=".5" stop-color="#ffb53e"/><stop offset="1" stop-color="#ffb53e" stop-opacity=".25"/></linearGradient>
+          <radialGradient id="sung"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#ffb53e" stop-opacity="0"/></radialGradient></defs>
         <line x1="8" y1="96" x2="252" y2="96" stroke="var(--sp-line)" stroke-width="1.5"/>
         <path d="M${P0.join(",")} Q${P1.join(",")} ${P2.join(",")}" fill="none" stroke="url(#arcg)" stroke-width="3" stroke-linecap="round"/>
         ${day ? `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="20" fill="url(#sung)"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="#fbbf24"/>`
@@ -1515,6 +1618,7 @@ class ShutterCaptainPanel extends HTMLElement {
                 <button data-act="vent"><ha-icon icon="mdi:weather-windy"></ha-icon>${esc(this.t("vent"))}</button>
                 <button data-act="privacy"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${esc(this.t("privacy"))}</button>
                 <button data-act="my"><ha-icon icon="mdi:star-outline"></ha-icon>${esc(this.t("my_position"))}</button>
+                <button data-act="diagnose"><ha-icon icon="mdi:home-analytics"></ha-icon>${this.lang==="de"?"Diagnose":"Diagnostics"}</button>
                 <button data-act="edit"><ha-icon icon="mdi:pencil-outline"></ha-icon>${esc(this.t("edit"))}</button>
               </div></div></div>
           <div class="status"><ha-icon></ha-icon><span></span></div>
@@ -1582,6 +1686,7 @@ class ShutterCaptainPanel extends HTMLElement {
       if (act === "sun") this._hass.callService("cover", "set_cover_position", { entity_id: cover, position: card._sunLevel });
       if (act === "vent") this._hass.callService(DOMAIN, "vent", { entity_id: cover });
       if (act === "privacy" || act === "my") this._positionAction(card._status, act === "privacy" ? "privacy" : "my_position");
+      if (act === "diagnose") { this._cockpitSid = card._subentry; this._setView("cockpit"); }
       if (act === "edit") { this._setView({ awning: "awnings", garage: "garages", roof_window: "roofs" }[card._dtype] || "shutters"); this._openEditor("edit", [card._subentry]); }
     });
     return card;
@@ -1614,6 +1719,7 @@ class ShutterCaptainPanel extends HTMLElement {
     statusIcon.setAttribute("icon", style.icon);
     const dtype = a.device_type || "shutter";
     card._dtype = dtype;
+    card.querySelector('[data-act="diagnose"]').style.display = dtype==="shutter" && this._config?.is_admin ? "" : "none";
     // Garage doors: no schedule, no sun – only the Automatic/Manual switch.
     const isGarage = dtype === "garage";
     // Awnings: no schedule either – only their sun automation.

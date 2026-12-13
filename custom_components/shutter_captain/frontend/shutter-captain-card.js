@@ -1,3 +1,5 @@
+import { appearance, observeAppearance } from "./captain-appearance.js";
+
 /* Shutter Captain – dashboard card.
  *
  * Add it like any card (Edit dashboard → Add card → Shutter Captain). Its visual editor picks the
@@ -130,7 +132,7 @@ function isDark(hex) {
 
 /* ---- Window visuals shared by panel and card: sky by sun position, weather, motion, accents ---- */
 const ACCENT_COLORS = {
-  amber: "#f59e0b", indigo: "#5c6bc0", teal: "#0d9488", ocean: "#0284c7", forest: "#16a34a", rose: "#e11d48",
+  amber: "#ffb53e", indigo: "#5c6bc0", teal: "#0d9488", ocean: "#0284c7", forest: "#16a34a", rose: "#e11d48",
 };
 
 /** CSS classes for the window: time of day from the sun, plus rain/snow/clouds from the weather. */
@@ -226,15 +228,15 @@ const SHARED_CSS = SKY_CSS + `
 const CARD_CSS = SHARED_CSS + `
   ha-card { display: block; overflow: hidden; border-radius: var(--sc-radius-card, var(--ha-card-border-radius, 16px)); }
   /* ---- Captain design: dark (or light) surfaces with amber accents, like the panel ---- */
-  ha-card.captain { --primary-text-color: #f4ede4; --secondary-text-color: #a99c8c; --sc-muted: #a99c8c; --sc-line: rgba(255,214,150,.13);
-    --sc-chip: rgba(255,255,255,.07); --card-background-color: #19150f; --text-primary-color: #1b1206; --sc-frame: #3b3229;
+  ha-card.captain { --primary-text-color: #f5f5f4; --secondary-text-color: #afb5bf; --sc-muted: #afb5bf; --sc-line: rgba(255,214,150,.13);
+    --sc-chip: rgba(255,255,255,.07); --card-background-color: #202125; --text-primary-color: #1b1206; --sc-frame: #34373b;
     --sc-tile: rgba(255,255,255,.035); --sc-tile-shadow: 0 6px 18px rgba(0,0,0,.35); --sc-track: rgba(255,255,255,.13);
-    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.13), transparent 60%), linear-gradient(160deg, #1e1913, #120f0b);
+    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.13), transparent 60%), linear-gradient(160deg, #202125, #16181b);
     border: 1px solid rgba(255,214,150,.14); color: var(--primary-text-color); color-scheme: dark; }
   ha-card.captain.light { --primary-text-color: #2a2118; --secondary-text-color: #6b6257; --sc-muted: #6b6257; --sc-line: rgba(120,80,20,.14);
     --sc-chip: rgba(120,80,20,.07); --card-background-color: #ffffff; --text-primary-color: #1b1206; --sc-frame: #d7cdbf;
     --sc-tile: #ffffff; --sc-tile-shadow: 0 1px 3px rgba(0,0,0,.05), 0 6px 16px rgba(80,50,10,.07); --sc-track: rgba(120,80,20,.15);
-    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.10), transparent 60%), linear-gradient(160deg, #fffaf3, #fbf6ef);
+    background: radial-gradient(520px 260px at 100% 0, rgba(245,158,11,.10), transparent 60%), linear-gradient(160deg, #fffefa, #f7f4ed);
     border-color: rgba(120,80,20,.14); color-scheme: light; }
   ha-card.captain .head h2 { font-size: 19px; font-weight: 800; }
   ha-card.captain .tile { background: var(--sc-tile); border: 1px solid var(--sc-line); box-shadow: var(--sc-tile-shadow);
@@ -287,7 +289,7 @@ const CARD_CSS = SHARED_CSS + `
   .mode { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--sc-line);
     background: transparent; color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer; --mdc-icon-size: 16px; transition: background .15s, color .15s; }
   .mode:hover { background: var(--sc-chip); }
-  .mode.on { background: var(--sc-accent); border-color: var(--sc-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
+  .mode.on { background: var(--sc-fill, var(--sc-accent)); border-color: var(--sc-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
   .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
   .tiles.list { grid-template-columns: 1fr; }
   .tile { position: relative; display: grid; grid-template-columns: 54px 1fr; gap: 10px 12px; padding: 12px; border-radius: var(--sc-radius, 14px);
@@ -309,7 +311,7 @@ const CARD_CSS = SHARED_CSS + `
     background: radial-gradient(circle, #ffd54f 0 40%, rgba(255,213,79,0) 70%); opacity: 0; transition: opacity .6s; }
   .win.sunny .sun { opacity: 1; }
   .info { min-width: 0; }
-  .name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .name { font-size: 14px; font-weight: 600; white-space: normal; overflow-wrap:anywhere; cursor: pointer; }
   .status { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--sc-color); --mdc-icon-size: 13px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .times { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 12px; color: var(--sc-muted); font-variant-numeric: tabular-nums; --mdc-icon-size: 13px; }
@@ -321,9 +323,9 @@ const CARD_CSS = SHARED_CSS + `
   .chips { grid-column: 1 / -1; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .am { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--sc-chip); }
   .am button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 11px; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
-  .am button.on { background: var(--sc-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
+  .am button.on { background: var(--sc-fill, var(--sc-accent)); color: var(--text-primary-color, #fff); font-weight: 600; }
   .empty { color: var(--sc-muted); font-size: 14px; padding: 8px 4px; display: grid; gap: 10px; justify-items: start; }
-  .linkbtn { border: 0; background: var(--sc-accent); color: var(--text-primary-color, #fff); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  .linkbtn { border: 0; background: var(--sc-fill, var(--sc-accent)); color: var(--text-primary-color, #fff); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
   .tiles.chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .cchip { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: var(--sc-radius-chip, 999px); cursor: pointer;
     background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
@@ -373,6 +375,14 @@ const CARD_CSS = SHARED_CSS + `
 /* ================================================================ card */
 
 class ShutterCaptainCard extends HTMLElement {
+  connectedCallback() {
+    this._stopAppearance = observeAppearance(() => {
+      if (this._built && this._config && this.shadowRoot?.querySelector("ha-card")) this._applyLook();
+    });
+  }
+
+  disconnectedCallback() { this._stopAppearance?.(); }
+
   static getConfigElement() { return document.createElement(EDITOR); }
 
   static getStubConfig(hass) {
@@ -503,7 +513,8 @@ class ShutterCaptainCard extends HTMLElement {
     if (design !== "classic") {
       let light = design === "light";
       if (design === "auto") {
-        const pref = this._hub?.attributes?.panel_theme || "dark";
+        const local = appearance();
+        const pref = local === "default" ? this._hub?.attributes?.panel_theme || "dark" : local;
         light = pref === "light" || (pref === "auto" && this._hass?.themes?.darkMode === false);
       }
       card.classList.add("captain");
@@ -519,8 +530,11 @@ class ShutterCaptainCard extends HTMLElement {
       card.style.removeProperty("--sc-dim");
     }
     const accent = ACCENT_COLORS[c.color] || (/^#/.test(c.color || "") ? c.color : ACCENT_COLORS[this._hub?.attributes?.accent]);
-    if (accent) this.style.setProperty("--sc-accent", accent);
+    const gold = design !== "classic" && !c.color && (!this._hub?.attributes?.accent || this._hub.attributes.accent === "amber");
+    if (gold) this.style.setProperty("--sc-accent", card.classList.contains("light") ? "#895000" : "#ffb53e");
+    else if (accent) this.style.setProperty("--sc-accent", accent);
     else this.style.removeProperty("--sc-accent");
+    card.style.setProperty("--sc-fill", gold ? "#ffb53e" : "var(--sc-accent)");
     if (c.background) {
       card.style.setProperty("--sc-bg", c.background);
       const dark = isDark(c.background);
@@ -898,7 +912,7 @@ const EDITOR_CSS = SHARED_CSS + `
   .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
   .switch span { position: absolute; inset: 0; border-radius: 999px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); transition: background .2s; }
   .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-  .switch input:checked + span { background: var(--sc-accent); }
+  .switch input:checked + span { background: var(--sc-fill, var(--sc-accent)); }
   .switch input:checked + span::after { transform: translateX(18px); }
   .sel { display: grid; gap: 6px; padding: 8px; border-radius: 12px; min-height: 52px;
     border: 2px dashed color-mix(in srgb, var(--sc-accent) 40%, transparent); background: color-mix(in srgb, var(--sc-accent) 4%, transparent); }
@@ -1003,7 +1017,7 @@ class ShutterCaptainCardEditor extends HTMLElement {
       return `<div class="sw-row">
         <button class="sw def ${!val ? "on" : ""}" data-sw="${key}" data-val="" title="${esc(this._t("c_default"))}"></button>
         ${presets.map((p) => `<button class="sw ${val === p ? "on" : ""}" data-sw="${key}" data-val="${esc(p)}" style="background:${esc(ACCENT_COLORS[p] || p)}" title="${esc(p)}"></button>`).join("")}
-        <label class="sw custom ${custom ? "on" : ""}" title="${esc(this._t("c_custom"))}"><input type="color" data-color="${key}" value="${esc(/^#/.test(val) ? val : "#f59e0b")}"></label>
+        <label class="sw custom ${custom ? "on" : ""}" title="${esc(this._t("c_custom"))}"><input type="color" data-color="${key}" value="${esc(/^#/.test(val) ? val : "#ffb53e")}"></label>
       </div>`;
     };
     const avail = (list) => list.filter((id) => !chosen.includes(id)).map((id) => `
