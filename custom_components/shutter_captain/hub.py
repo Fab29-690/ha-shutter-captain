@@ -860,34 +860,39 @@ class ShutterHub:
     # ------------------------------------------------------- command queue
 
     async def async_cover_call(
-        self, service: str, data: dict[str, Any], *, checked: bool = False, domain: str = "cover"
-    ) -> None:
+        self, service: str, data: dict[str, Any], *, checked: bool = False,
+        domain: str = "cover", guard: Callable[[], bool] | None = None,
+    ) -> bool:
         """Send one cover command, keeping the configured gap to the previous one.
 
         Commands that did not come from a shutter controller (group covers) are checked
         against the lockout protection of every managed shutter here. `domain` other than
         "cover" is used for the My button of a drive (button, script, scene) – same queue.
         """
-        if not checked:
-            ctrl = next((c for c in self.shutters.values() if c.cover_entity == data.get("entity_id")), None)
-            target = {"open_cover": 100, "close_cover": 0, "set_cover_position": data.get("position")}.get(service)
-            if ctrl is not None and target is not None and ctrl.lockout_blocks(int(target)):
-                _LOGGER.info("%s: lockout – group command %s skipped", ctrl.name, service)
-                ctrl.pending = True
-                ctrl.state = "window_locked"
-                ctrl.reason = "window_lockout"
-                self.async_update()
-                return
-            if ctrl is not None and target is not None:
-                # Drives without position feedback only know where they are from our commands.
-                ctrl.note_external_move(int(target))
         async with self._cmd_lock:
             gap = float(self.options.get("command_gap", 0) or 0)
             wait = self._last_cmd + gap - time.monotonic()
             if wait > 0:
                 await asyncio.sleep(wait)
+            # State can change while waiting for the queue or radio gap.
+            if guard is not None and not guard():
+                return False
+            if not checked:
+                ctrl = next((c for c in self.shutters.values() if c.cover_entity == data.get("entity_id")), None)
+                target = {"open_cover": 100, "close_cover": 0, "set_cover_position": data.get("position")}.get(service)
+                if ctrl is not None and target is not None and ctrl.lockout_blocks(int(target)):
+                    _LOGGER.info("%s: lockout – group command %s skipped", ctrl.name, service)
+                    ctrl.pending = True
+                    ctrl.state = "window_locked"
+                    ctrl.reason = "window_lockout"
+                    self.async_update()
+                    return False
+                if ctrl is not None and target is not None:
+                    # Drives without position feedback only know where they are from our commands.
+                    ctrl.note_external_move(int(target))
             await self.hass.services.async_call(domain, service, data, blocking=False)
             self._last_cmd = time.monotonic()
+            return True
 
     # ------------------------------------------------------- weather forecast
 

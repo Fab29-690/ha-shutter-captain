@@ -184,6 +184,7 @@ class ShutterController:
         self._lock_pending = False
         self._lock_timer: Callable[[], None] | None = None
         # move check: target, retries left
+        self._verify_generation = 0
         self._verify_target: int | None = None
         self._verify_left = 0
         self._verify_unsub: Callable[[], None] | None = None
@@ -406,7 +407,11 @@ class ShutterController:
         if not self.cfg.get("window_entity") and not self.cfg.get("tilt_entity"):
             return False
         current = self.position if current is None else current
-        if current is None or target >= current - self._tolerance():
+        # Unknown height: assume fully open so only a full opening is certainly safe.
+        # Position tolerance must never authorize an actual downward command.
+        if current is None:
+            current = 100
+        if target >= current:
             return False
         if self.window_state() == "closed":
             return False
@@ -860,7 +865,8 @@ class ShutterController:
         self.manual = True
         self.paused = False
         self.manual_until = None
-        await self._move(level, force=True, reason="vent_button")
+        if not await self._move(level, force=True, reason="vent_button"):
+            return
         self.state = STATE_MANUAL
         self._set_reason("vent_button")
 
@@ -878,7 +884,10 @@ class ShutterController:
         self.paused = False
         self.manual_until = None
         tilt = _tilt_value(self.cfg.get("privacy_tilt")) if kind == "privacy" else None
-        await self._move(level, tilt, force=True, reason=f"{kind}_button", override_lockout=override_lockout)
+        if not await self._move(
+            level, tilt, force=True, reason=f"{kind}_button", override_lockout=override_lockout
+        ):
+            return
         self.state = STATE_PRIVACY if kind == "privacy" else STATE_MY
         self._set_reason(f"{kind}_button")
 
@@ -951,6 +960,7 @@ class ShutterController:
         """Hold the shutter where it is (minutes=None: until resumed)."""
         self.manual = True
         self.paused = True
+        self._cancel_verify()
         self.manual_until = (
             dt_util.utcnow() + timedelta(minutes=minutes) if minutes else None
         )
@@ -1118,8 +1128,12 @@ class ShutterController:
         if not force and current is not None and abs(current - level) <= self._tolerance():
             await self._send_tilt()
             return True
+        generation = self._verify_generation
+        if not await self._send_position(level, my=why == "my_button", override_lockout=override_lockout):
+            return False
+        if generation != self._verify_generation:
+            return False
         self.last_move = dt_util.utcnow()
-        await self._send_position(level, my=why == "my_button")
         if self._pending_tilt is not None and self.cfg.get("tilt_after_height"):
             # Slats only once the height is reached – at the latest after a few minutes.
             self._tilt_timer = async_call_later(self.hass, TILT_FALLBACK_SECONDS, self._tilt_timeout)
@@ -1156,28 +1170,50 @@ class ShutterController:
             MY_BUTTON_RANGE,
         )
 
-    async def _send_position(self, level: int, *, my: bool = False) -> None:
+    async def _send_position(
+        self, level: int, *, my: bool = False, override_lockout: bool = False, retry: bool = False
+    ) -> bool:
         """Position command: My button, set position or open/close – and remember it without feedback."""
         state = self.hass.states.get(self.cover_entity)
         features = int(state.attributes.get("supported_features", 0)) if state is not None else 0
+        domain = "cover"
+        data = {"entity_id": self.cover_entity}
         if self._use_my_button(level, features, my):
             entity_id = self.cfg["my_button_entity"]
             domain = entity_id.split(".", 1)[0]
             service = "press" if domain in ("button", "input_button") else "turn_on"
-            await self.hub.async_cover_call(service, {"entity_id": entity_id}, checked=True, domain=domain)
+            data = {"entity_id": entity_id}
             reached = int(self.cfg.get("my_level", 50))
         elif features & CoverEntityFeature.SET_POSITION:
-            await self.hub.async_cover_call(
-                "set_cover_position", {"entity_id": self.cover_entity, "position": level}, checked=True
-            )
+            service = "set_cover_position"
+            data["position"] = level
             reached = level
         else:
             service = "open_cover" if level >= 50 else "close_cover"
-            await self.hub.async_cover_call(service, {"entity_id": self.cover_entity}, checked=True)
             reached = 100 if level >= 50 else 0
+
+        generation = self._verify_generation
+
+        def can_dispatch() -> bool:
+            if generation != self._verify_generation or (retry and self.paused):
+                return False
+            if not override_lockout and self.lockout_blocks(reached):
+                self._cancel_verify()
+                self._expected = self.position
+                self._command_until = None
+                self._pending_tilt = None
+                self.pending = True
+                self.state = STATE_LOCKED
+                self._set_reason("window_lockout")
+                return False
+            return True
+
+        if not await self.hub.async_cover_call(service, data, checked=True, domain=domain, guard=can_dispatch):
+            return False
         if self.cfg.get("no_position"):
             self._assumed = reached
             self._expected = reached
+        return True
 
     def note_external_move(self, target: int) -> None:
         """A group cover moved this drive directly – a drive without feedback needs to know."""
@@ -1198,6 +1234,7 @@ class ShutterController:
         self._verify_unsub = async_call_later(self.hass, delay, self._verify_cb)
 
     def _cancel_verify(self) -> None:
+        self._verify_generation += 1
         if self._verify_unsub:
             self._verify_unsub()
             self._verify_unsub = None
@@ -1206,9 +1243,14 @@ class ShutterController:
     @callback
     def _verify_cb(self, _now: datetime | None = None) -> None:
         self._verify_unsub = None
-        self.hass.async_create_task(self._verify())
+        self.hass.async_create_task(self._verify(self._verify_generation))
 
-    async def _verify(self) -> None:
+    async def _verify(self, generation: int) -> None:
+        if generation != self._verify_generation:
+            return
+        if self.paused:
+            self._cancel_verify()
+            return
         target = self._verify_target
         if target is None or self._expected != target:
             # A newer command or a manual move replaced this one.
@@ -1238,7 +1280,8 @@ class ShutterController:
         left = self._verify_left - 1
         _LOGGER.info("%s: position %s%% not reached (now %s%%) – sending again", self.name, target, position)
         self._command_until = dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
-        await self._send_position(target)
+        if not await self._send_position(target, retry=True) or generation != self._verify_generation:
+            return
         self._start_verify(target, left)
         self._set_reason("move_retry")
 
