@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;font:15px system-ui}iframe{display:block;border:0}</style><pre id="result">running</pre><script type=module>
+const result=document.querySelector("pre"),fail=[];if(location.search)result.hidden=true;
+try{
+if(!location.search){
+addEventListener('message',e=>{if(e.origin===location.origin)result.textContent=e.data});
+const frame=document.createElement("iframe");frame.src="?test";frame.height=820;frame.width=320;document.body.append(frame)
+}else{
+await import(location.pathname === "/" ? "/s/shutter-captain-panel.js" : "../custom_components/shutter_captain/frontend/shutter-captain-panel.js")
+const p=document.createElement("shutter-captain-panel"),s=p.shadowRoot;
+const data={rows:[{sid:"one",name:"Wohnzimmer Terrasse",cover:"cover.test",up:[],down:[],window:"open",policy:{watts:100},missing:[],days:Array(4).fill({seconds:100,runs:2,gain:2,night:0}),stats:{},sun:{}}],settings:{price:31,tariff:25},scenes:{},events:[],plan:[],now:Date.now(),history:[]};
+const states={};function state(id,attr,v="off"){states[id]={entity_id:id,state:v,attributes:attr,last_updated:new Date().toISOString()}}
+state("sensor.hub",{shutter_captain:"hub",alarms:[]});
+state("binary_sensor.door",{device_class:"door",friendly_name:"Terrassentür Wohnzimmer"},"on");state("binary_sensor.test",{device_class:"window",friendly_name:"Fenster Küche"});
+state("cover.other",{device_class:"blind",friendly_name:"Jalousie Nord"},"open");
+state("cover.test",{device_class:"shutter",friendly_name:"Wohnzimmer",current_position:65},"open");
+state("sensor.one",{name:"Wohnzimmer Terrasse",shutter_captain:"shutter",subentry_id:"one",cover_entity:"cover.test",window:"open",position:65});
+const cfg={entry_id:"example41",global_schema:{},shutter_schema:{},options:{panel_theme:"auto"},is_admin:true,shutters:[{title:"Wohnzimmer Terrasse",subentry_id:"one",data:{window_entity:"binary_sensor.door",cover_entity:"cover.test"}}]};
+const h={user:{id:"test"},language:"de",states,entities:{},services:{},themes:{darkMode:false},config:{},callWS:async o=>o.type.endsWith("get_config")?cfg:data};
+document.body.append(p);p.hass=h;await Promise.resolve();await Promise.resolve();
+let count=0;
+for(const lang of ["de","en"])for(const dark of [false,true])for(const width of [320,768,1280]){
+h.language=lang;h.themes.darkMode=dark;p._langPref=lang;p._build();p._applyTheme();
+frameElement.width=width;
+for(const b of [...s.querySelectorAll(".tab")]){
+const v=b.dataset.view;
+try{
+p._setView(v);
+const sub=[...s.querySelectorAll("#subnav button")];
+for(const id of sub.length?sub.map(el=>el.dataset.destination):[v]){
+p._setView(id);await Promise.resolve();await Promise.resolve();count++;
+let err=s.querySelector(".opmsg")?.textContent;
+if(err)fail.push([id,err]);
+if(!s.querySelector("main").textContent.trim())fail.push([id,"empty"]);
+if(document.documentElement.scrollWidth>width+2)fail.push([id,width,document.documentElement.scrollWidth,[...s.querySelectorAll("main *")].filter(x=>x.getBoundingClientRect().right>width+2).slice(0,4).map(x=>x.className)]);
+if(id==="overview"&&(!s.querySelector(".contact-list")?.textContent.includes(lang==="de"?"Offen":"Open")||s.querySelector("#extra")?.textContent.includes("Nord")))fail.push("overview")
+if(id==="shutters"&&!s.querySelector("#extra")?.textContent.includes("Nord"))fail.push("list")
+}
+}catch(e){fail.push([v,e.stack.slice(0,160)])}
+}}
+const key="sc4.example41.test";
+const previous=localStorage.getItem(key);
+try {
+  for (const [tab,view] of ["favorites","rooms","automation","dryrun","stats","maintenance","connect","backup"].entries()) {
+    localStorage.setItem(key,JSON.stringify({start:true,tab}));
+    p._startChosen=false;p._setView("overview");await p._loadConfig();
+    if(p._view!==view)fail.push(["start",tab,p._view]);
+  }
+} finally {
+  if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous);
+}
+cfg.is_admin=false;p._setView("overview");if(s.querySelector(".tab[data-view=analysis]").hidden!==true)fail.push("admin visibility");
+parent.postMessage(JSON.stringify({checked:count,startPages:8,failures:fail.length,details:fail.slice(0,4)}),location.origin)
+}
+}catch(e){parent.postMessage(e.stack,location.origin)}
+</script>
