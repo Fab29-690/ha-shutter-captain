@@ -26,7 +26,12 @@ def load_hub():
     modules["homeassistant.util"].dt.utcnow = datetime.now
     modules['homeassistant.components.cover'].CoverEntityFeature.SET_POSITION = 4
     with patch.dict(sys.modules, modules):
-        return importlib.import_module(package.__name__ + ".hub")
+        backend = importlib.import_module(package.__name__ + ".hub")
+        sys.modules["voluptuous"] = MagicMock()
+        sys.modules["homeassistant.components"] = MagicMock()
+        sys.modules["homeassistant.config_entries"] = MagicMock()
+        backend.ws = importlib.import_module(package.__name__ + ".websocket")
+        return backend
 
 
 hub = load_hub()
@@ -51,6 +56,239 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         self.c._changed = MagicMock()
         self.c._opt = lambda key: 3
         self.c._locked = lambda: False
+
+    def prepare_ops(self):
+        h = self.h
+        h.journal, h.counters, h.pairs, h.scenes, h.flags = [], {}, {}, {}, {}
+        h.async_save = MagicMock()
+        h.is_summer = lambda: False
+        h.area_auto = lambda _: True
+        h.frost_locked = False
+        h.sun_events = lambda _: {}
+        h.sun_position = lambda *_: (180, 40)
+        h.forecast = {}
+        self.c.cfg.update(up_mode="time", down_mode="time", sun_mode="azimuth")
+        self.c._moment = lambda direction, day, _: datetime(day.year, day.month, day.day, 8 if direction == "up" else 19)
+        hub.operations.dt_util.now = datetime.now
+
+    def setup_studio(self):
+        self.prepare_ops()
+        h = self.h
+        h.previous = None
+        h.entry = SimpleNamespace(options={}, subentries={"a": SimpleNamespace(data=self.c.cfg)})
+        h.alerts, h.studio, h.daily, h.learning = {}, {}, {}, {}
+        h.flags["vacation"] = False
+        h.alarms_active = {}
+        h.hass.config_entries.async_loaded_entries.return_value = []
+        self.c.cfg["heat_protection"] = False
+        self.c._insect_back = None
+        self.c._opt = lambda k: 3
+        return h
+
+    def test_independent_dashboard(self):
+        h = self.setup_studio()
+        h.pairs["a"] = "climate.living"
+        result = hub.studio.dashboard(h)
+        self.assertFalse(result["partner"])
+        self.assertIsNone(result["rows"][0]["energy"])
+        self.assertEqual(len(result["rows"][0]["days"]), 4)
+        self.assertFalse(result["settings"]["learn"])
+
+    def test_learning_is_opt_in(self):
+        h = self.setup_studio()
+        hub.studio.manual(self.c, 41)
+        self.assertFalse(h.learning)
+        h.studio["settings"] = {"learn": True}
+        for day in (10, 11, 12, 13):
+            with patch.object(hub.studio.dt_util, "now", return_value=datetime(2026, 12, day, 18, 3)):
+                hub.studio.manual(self.c, 41)
+                hub.studio.manual(self.c, 42)
+                result = hub.studio.suggestion(self.c)
+        self.assertEqual(result, {"at": 1080, "level": 40, "days": 4})
+        self.assertFalse(hub.studio.device(self.c)["enabled"])
+        self.send.assert_not_awaited()
+
+    async def test_dashboard_guard(self):
+        h = self.setup_studio()
+        self.door.state = "on"
+        with self.assertRaises(ValueError):
+            await hub.studio.position(h, "a", 0)
+        self.send.assert_not_awaited()
+        self.door.state = "off"
+        await hub.studio.position(h, "a", 50)
+        self.assertTrue(self.c.manual)
+        self.assertEqual(hub.studio.summary(self.c)[0]["manual"], 1)
+
+    def test_vacation_contract(self):
+        h = self.setup_studio()
+        h.flags["vacation"] = True
+        h.pairs["a"] = "climate.room"
+        self.assertFalse(h.captain_vacation({"climate.room"}))
+        h.studio["settings"] = {"holiday": True}
+        self.assertTrue(h.captain_vacation({"climate.room"}))
+        self.assertFalse(h.captain_vacation({"climate.other"}))
+        h.studio["settings"]["test"] = True
+        self.assertFalse(h.captain_vacation({"climate.room"}))
+
+    def test_wake_steps_and_daily_totals(self):
+        h = self.setup_studio()
+        h.studio["devices"] = {"a": {"wake": 30}}
+        self.c._wake_start = datetime(2026, 12, 12, 7).timestamp()
+        levels = [hub.studio.options(self.c, datetime(2026, 12, 12, 7, minute), False, False, 8)[0][1]
+                  for minute in (0, 10, 20, 30)]
+        self.assertEqual(levels, [25, 50, 75, 100])
+        h.daily["a"] = {"2026-12-11": {"runs": 1}, "2026-12-01": {"runs": 4}}
+        with patch.object(hub.studio.dt_util, "now", return_value=datetime(2026, 12, 12, 7)):
+            self.assertEqual([a["runs"] for a in hub.studio.summary(self.c)], [0, 1, 5, 5])
+
+    async def test_roundtrip(self):
+        h = self.setup_studio()
+
+        async def call(action, data=None):
+            return await hub.ws._studio(h.hass, h, action, data or {})
+
+        snap = await call("dashboard")
+        original = await call("export")
+        await call("configure", {"settings": {**snap["settings"], "learn": True},
+                                 "policy": {"enabled": True}, "sid": "a"})
+        self.assertEqual(h.previous, original)
+        await call("restore")
+        self.assertFalse(h.studio["settings"]["learn"])
+        self.assertTrue(await call("preview", {"time": 450, "movie": False, "vacation": False,
+                                              "inside": 21, "outside": 25, "lux": 30000}))
+        self.send.assert_not_awaited()
+
+    def test_backup_integrity(self):
+        h = self.setup_studio()
+        h.scenes["Movie"] = {"a": 25}
+        b = hub.studio.backup(h)
+        hub.studio.validate_backup(h, b)
+        b["scenes"]["Movie"]["a"] = 102
+        with self.assertRaises(ValueError):
+            hub.studio.validate_backup(h, b)
+        self.assertEqual(h.scenes["Movie"]["a"], 25)
+        for key, value in [("threshold", 0), ("notify", "cover.open_cover"), ("holiday", "false")]:
+            with self.assertRaises(ValueError):
+                hub.studio.validate({key: value}, hub.studio.DEFAULT)
+
+    def test_conflict_preview_is_read_only(self):
+        h = self.setup_studio()
+        h.scenes["Movie"] = {"a": 10}
+        h.studio = {"settings": {"cinema": "Movie"}, "devices": {"a": {"enabled": True, "at": 800, "level": 35}}}
+        data = {"time": 800, "movie": True, "vacation": False, "outside": 19, "inside": 22, "lux": 12000}
+        result = hub.studio.preview(h, data)[0]
+        self.assertTrue(result["conflict"])
+        self.assertEqual(result["choices"][0][0], "cinema")
+        self.assertEqual(self.c.position, 80)
+        self.send.assert_not_awaited()
+
+    async def test_studio_guard_and_dispatch(self):
+        h = self.setup_studio()
+        h.studio = {"settings": {}, "devices": {"a": {"enabled": True, "at": 600, "level": 40}}}
+        with patch.object(hub.studio.dt_util, "now", return_value=datetime(2026, 12, 12, 10)):
+            self.door.state = "on"
+            self.assertFalse(await hub.studio.apply_rules(self.c))
+            self.door.state = "off"
+            h.studio["settings"]["test"] = True
+            self.assertFalse(await hub.studio.apply_rules(self.c))
+            h.studio["settings"]["test"] = False
+            self.send.assert_not_awaited()
+            self.assertTrue(await hub.studio.apply_rules(self.c))
+            self.assertTrue(await hub.studio.apply_rules(self.c))
+            self.send.assert_awaited_once()
+
+    def test_weather_and_altitude(self):
+        h = self.setup_studio()
+        h.studio["devices"] = {"a": {"forecast": True, "angle": True}}
+        h.forecast = {"max": 33, "condition": "sunny", "day": datetime.now().date().isoformat()}
+        self.assertTrue(hub.studio.solar(self.c, False, False, 45, True, True))
+        self.assertGreaterEqual(self.c._adaptive_level, self.c.cfg["sun_level"])
+        h.forecast["condition"] = "cloudy"
+        self.assertFalse(hub.studio.solar(self.c, False, False, 45, True, True))
+
+    def test_night_requires_live_partner(self):
+        h = self.setup_studio()
+        h.studio["devices"] = {"a": {"night": True}}
+        h.pairs["a"] = "climate.test"
+        args = (self.c, datetime(2026, 1, 1, 22), False, False, -12)
+        self.assertEqual(hub.studio.options(*args), [])
+        reader = SimpleNamespace(captain_energy=lambda _: {"cool": False, "outdoor": 5})
+        h.hass.config_entries.async_loaded_entries.return_value = [SimpleNamespace(runtime_data=reader)]
+        self.assertEqual(hub.studio.options(*args)[0][0], "night")
+        h.hass.config_entries.async_loaded_entries.return_value = []
+        self.assertEqual(hub.studio.options(*args), [])
+
+    async def test_maintenance(self):
+        h = self.setup_studio()
+        h.counters["a"] = {"full_runs": [10]*5+[13]*3}
+        self.assertEqual(hub.studio.issue(self.c), "slow")
+        h.studio["settings"] = {"reminder": True}
+        await hub.studio.tick(h)
+        await hub.studio.tick(h)
+        self.send.assert_awaited_once()
+        self.assertEqual(self.send.await_args.args[0], "persistent_notification")
+
+    def test_connect(self):
+        decide = hub.operations.coordinated
+        data = {"cool": False, "temp": 18, "target": 20}
+        self.assertEqual(decide(data, True, False, True, True, 5, ""), (False, "gain"))
+        self.assertEqual(decide(data, True, True, True, True, 5, ""), (True, ""))
+        data["temp"] = 22
+        self.assertEqual(decide(data, False, False, True, True, 25, ""), (True, "shade"))
+        self.assertEqual(decide(data, False, False, False, True, 25, ""), (False, ""))
+
+    def test_motion_counts(self):
+        self.prepare_ops()
+        old = SimpleNamespace(state="opening", last_changed=datetime(2026, 1, 1, 8))
+        new = SimpleNamespace(state="open", last_changed=datetime(2026, 1, 1, 8, 0, 20))
+        hub.operations.observe_motion(self.c, old, new)
+        self.assertEqual(self.h.counters["a"], {"runs": 1, "seconds": 20})
+        hub.operations.observe_motion(self.c, new, new)
+        self.assertEqual(self.h.counters["a"]["runs"], 1)
+
+    def test_paired_controller(self):
+        self.prepare_ops()
+        self.h.pairs["a"] = "climate.living"
+        entries = self.h.hass.config_entries.async_loaded_entries
+        entries.return_value = []
+        self.assertIsNone(hub.operations.climate(self.c))
+        service = SimpleNamespace(captain_climate=lambda _: {"temp": 21.6, "target": 21, "cool": False, "eco": True})
+        entries.return_value = [SimpleNamespace(runtime_data=service)]
+        self.c.cfg["sun_mode"] = "off"
+        self.assertIsNone(hub.operations.climate(self.c))
+        self.c.cfg["sun_mode"] = "azimuth"
+        data = hub.operations.climate(self.c)
+        self.assertEqual(hub.operations.coordinated(data, False, False, True, True, 25, ""), (True, "shade"))
+        self.send.assert_not_awaited()
+
+    async def test_cockpit(self):
+        self.prepare_ops()
+        snap = hub.operations.snapshot(self.h)
+        self.assertEqual(len(snap["plan"]), 2)
+        flags = self.c._sun_flags.copy()
+        result = await hub.operations.operate(self.h, "simulate", {
+            "sid": "a", "time": "12:30", "inside": 28, "outside": 32, "lux": 40000,
+        })
+        self.assertEqual(result["az"], 180)
+        self.assertEqual(flags, self.c._sun_flags)
+        self.send.assert_not_awaited()
+
+    async def test_scene(self):
+        self.prepare_ops()
+        ops = hub.operations.operate
+        with self.assertRaises(ValueError):
+            await ops(self.h, "save", {"name": "TV", "targets": {"a": 101}})
+        await ops(self.h, "save", {"name": "TV", "targets": {"a": 30}})
+        self.door.state = "on"
+        self.assertFalse((await ops(self.h, "run", {"name": "TV"}))["result"][0]["sent"])
+        self.door.state = "off"
+        self.cover.attributes["supported_features"] = 0
+        self.assertFalse((await ops(self.h, "run", {"name": "TV"}))["result"][0]["sent"])
+        self.send.assert_not_awaited()
+        self.cover.attributes["supported_features"] = 4
+        self.assertTrue((await ops(self.h, "run", {"name": "TV"}))["result"][0]["sent"])
+        self.assertEqual(self.h.counters["a"]["sent"], 1)
+        self.assertTrue(self.c.manual)
 
     async def test_unknown_height(self):
         self.cover.state = "closing"
