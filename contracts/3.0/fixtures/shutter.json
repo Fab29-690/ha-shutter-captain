@@ -1,0 +1,38 @@
+{
+  "plugin_id": "shutter_captain",
+  "config_entry_id": "local",
+  "schema_version": "3.0",
+  "generated_at": "2026-12-01T10:00:00+00:00",
+  "rooms": [
+    {
+      "area_id": "kitchen",
+      "floor_id": "ground",
+      "capabilities": {
+        "shutter.state": [
+          {
+            "source": {
+              "entity_id": "cover.a",
+              "entity_registry_id": "shutter",
+              "device_id": "motor",
+              "area_id": "kitchen"
+            },
+            "state": {
+              "value": "open",
+              "unit": null,
+              "kind": "measured",
+              "observed_at": "2026-12-01T10:00:00+00:00",
+              "quality": "ok"
+            },
+            "position": {
+              "value": 0,
+              "unit": "%",
+              "kind": "measured",
+              "observed_at": "2026-12-01T10:00:00+00:00",
+              "quality": "ok"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

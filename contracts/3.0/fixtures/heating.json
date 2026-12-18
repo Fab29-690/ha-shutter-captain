@@ -1,0 +1,73 @@
+{
+  "manifest": {
+    "plugin_id": "heating_captain",
+    "config_entry_id": "entry1",
+    "plugin_version": "1.0.0-test",
+    "connect_version": "3.0",
+    "status": "connected",
+    "capabilities": [
+      "room.temperature",
+      "heating.demand"
+    ]
+  },
+  "snapshot": {
+    "plugin_id": "heating_captain",
+    "config_entry_id": "entry1",
+    "schema_version": "3.0",
+    "generated_at": "2026-12-01T10:00:00+00:00",
+    "rooms": [
+      {
+        "area_id": "kitchen",
+        "floor_id": "ground",
+        "capabilities": {
+          "room.temperature": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "entity_registry_id": "thermostat",
+                "device_id": "heater",
+                "area_id": "kitchen"
+              },
+              "temperature": {
+                "value": 21,
+                "unit": "°C",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok",
+                "kind": "measured"
+              }
+            }
+          ],
+          "heating.demand": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "entity_registry_id": "thermostat",
+                "device_id": "heater",
+                "area_id": "kitchen"
+              },
+              "demand": {
+                "value": null,
+                "unit": "%",
+                "observed_at": null,
+                "quality": "unavailable",
+                "kind": "requested"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "event": {
+    "schema_version": "3.0",
+    "source": "heating_captain",
+    "timestamp": "2026-12-01T10:00:00+00:00",
+    "area_ids": [
+      "kitchen"
+    ],
+    "changed_capabilities": [
+      "room.temperature"
+    ],
+    "correlation_id": "example-1"
+  }
+}

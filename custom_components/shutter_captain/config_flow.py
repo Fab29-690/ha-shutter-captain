@@ -18,6 +18,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import logic
+from . import close_delay
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -252,6 +253,8 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = clean(fields, user_input)
+            if step == "close_delay" and not close_delay.valid({**self._data, **data}):
+                errors["base"] = "invalid_delay"
             if step == "main" and not errors:
                 errors = self._check_cover(data["cover_entity"])
             if not errors:
@@ -288,7 +291,12 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
 
     async def async_step_conditions(self, user_input=None) -> SubentryFlowResult:
         """Own conditions."""
-        return await self._step("conditions", "stages", user_input)
+        nxt = "close_delay" if self._data.get("device_type", "shutter") == "shutter" else "stages"
+        return await self._step("conditions", nxt, user_input)
+
+    async def async_step_close_delay(self, user_input=None) -> SubentryFlowResult:
+        """Optional evening hold and arrival settings."""
+        return await self._step("close_delay", "stages", user_input)
 
     async def async_step_stages(self, user_input=None) -> SubentryFlowResult:
         """Closing stages."""

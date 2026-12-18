@@ -17,7 +17,8 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import logic, operations, studio
+from . import coordination, logic, operations, studio
+from .evening import EveningMixin
 from .const import (
     ALARM_PRIORITY,
     AREAS,
@@ -111,7 +112,7 @@ def state_number(state: State | None) -> float | None:
         return None
 
 
-class ShutterController:
+class ShutterController(EveningMixin):
     """Everything one shutter does on its own."""
 
     def __init__(self, hub: ShutterHub, subentry_id: str, title: str, cfg: dict[str, Any]) -> None:
@@ -123,6 +124,8 @@ class ShutterController:
         self.cfg = {**cfg, **profile} if profile else cfg
         self.cover_entity: str = cfg["cover_entity"]
         self.name: str = cfg.get("name") or title
+
+        self._init_delay()
 
         # automation switches
         self.auto_up = True
@@ -198,6 +201,7 @@ class ShutterController:
         """Restore runtime state saved before a restart/reload."""
         if not data:
             return
+        self._restore_delay(data.get("evening"))
         self.auto_up = data.get("auto_up", True)
         self.auto_down = data.get("auto_down", True)
         self.auto_sun = data.get("auto_sun", True)
@@ -227,6 +231,7 @@ class ShutterController:
     def as_store(self) -> dict[str, Any]:
         """Data for the hub's Store."""
         return {
+            **({"evening": self._delay_store()} if self.delay_enabled else {}),
             "auto_up": self.auto_up,
             "auto_down": self.auto_down,
             "auto_sun": self.auto_sun,
@@ -281,6 +286,7 @@ class ShutterController:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, window_entities, self._on_window_change)
             )
+        self._listen_delay()
         self._last_window = self.window_state()
         if lock := self.cfg.get("lock_entity"):
             self._unsubs.append(async_track_state_change_event(self.hass, [lock], self._on_lock_change))
@@ -331,6 +337,8 @@ class ShutterController:
     @callback
     def async_stop(self) -> None:
         """Cancel listeners and timers."""
+        self._delay_stopped = True
+        self._stop_delay_timer()
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -763,6 +771,7 @@ class ShutterController:
         if self.cfg.get("cond_mode") == "no_open" and self.conditions_ok():
             self._set_reason("condition_no_open")
             return
+        self._cancel_evening()
         self._event_releases_manual()
         if self.cfg.get("open2_enabled") and self._stage_results("open2", dt_util.now(), False):
             # Opening stage 1: first only partly open; stage 2 opens fully later (lux, time, entity).
@@ -797,6 +806,8 @@ class ShutterController:
         if cond_mode == "no_close" and self.conditions_ok():
             self._set_reason("condition_no_close")
             return
+        if await self._delay_trigger():
+            return
         self._event_releases_manual()
         self._wake_start = None
         self._studio_mode = ""
@@ -811,8 +822,10 @@ class ShutterController:
         await self.async_check_stages()
 
     async def async_late_close(self) -> None:
-        """Late close ignores the lockout protection (as documented)."""
+        """Late close also respects the normal lockout and any active evening hold."""
         if not self.auto_down or not self.hub.active:
+            return
+        if await self._delay_trigger(full=True):
             return
         self._event_releases_manual()
         await self._apply(
@@ -821,7 +834,12 @@ class ShutterController:
 
     async def async_full_close(self) -> None:
         """Intermediate position -> fully closed."""
+        if self.delay_intermediate:
+            await self._delay_trigger(full=True)
+            return
         if self.desired_state != STATE_INTERMEDIATE or not self.hub.active:
+            return
+        if await self._delay_trigger(full=True):
             return
         await self._apply(
             int(self.cfg["close_level"]),
@@ -910,6 +928,7 @@ class ShutterController:
 
     async def async_command(self, action: str) -> None:
         """Group/panel command: open | close | sun_protect | auto."""
+        self._cancel_evening()
         if action == "auto":
             await self.async_resume()
             return
@@ -968,6 +987,7 @@ class ShutterController:
 
     async def async_pause(self, minutes: int | None) -> None:
         """Hold the shutter where it is (minutes=None: until resumed)."""
+        self._cancel_evening()
         self.manual = True
         self.paused = True
         self._cancel_verify()
@@ -979,6 +999,8 @@ class ShutterController:
 
     def set_auto(self, kind: str, value: bool) -> None:
         """Per-shutter automation switch."""
+        if kind == "down" and not value:
+            self._cancel_evening()
         setattr(self, f"auto_{kind}", value)
         self._changed()
         if kind == "sun":
@@ -1008,7 +1030,8 @@ class ShutterController:
         ignore_lockout: bool = False,
         vent: bool = False,
         reason: str = "",
-    ) -> None:
+        delay_guard=None,
+    ) -> bool | None:
         """Remember the automation target and drive there if nothing blocks it."""
         if tilt is None:
             # Slat angle for open / closed (venetian blinds); sun protection passes its own.
@@ -1019,6 +1042,21 @@ class ShutterController:
         if current is not None and reason != "stage2" and self._keep_height(state):
             # Height unchanged: only the slats move; returns (window, lock) keep this height too.
             level = current
+        if delay_guard is not None:
+            # Commit intent only after the queue has revalidated the very same decision.
+            if not delay_guard() or self._keep_height(state):
+                return False
+            if not await self._move(level, tilt, reason=reason, partner_guard=delay_guard):
+                return False
+            self.desired_level, self.desired_state, self.desired_tilt = level, state, tilt
+            self.state, self.reason = state, reason
+            return True
+        if self.delay_pending and reason in (
+            "window_closed", "lock_cleared", "privacy_off", "resumed", "frost_lock_cleared",
+            "frost_cleared", "emergency_cleared", "alarm_cleared",
+        ) and (current is None or level < current or reason == "frost_cleared"):
+            await self.async_check_delay()
+            return
         if reason.startswith(("scheduled_", "command_", "alarm_", "stage")):
             self._studio_mode = ""
             self._wake_start = None
@@ -1110,12 +1148,19 @@ class ShutterController:
         force: bool = False,
         reason: str | None = None,
         override_lockout: bool = False,
+        partner_guard=None,
     ) -> bool:
         """Send the actual cover command. False = nothing sent (lock, lockout, cover missing)."""
         state = self.hass.states.get(self.cover_entity)
         if state is None:
             return False
         why = reason or self.reason
+        if why in ("scene", "dashboard_manual", "my_button", "vent_button", "privacy_button"):
+            self._cancel_evening()
+        elif self._cycle and self._cycle.target is not None and why != "delay_reopen":
+            # Safety, contact and other movements supersede the original close.
+            self._cycle.target = None
+            self._changed()
         if self._locked() and not _lock_exempt(why):
             # Lock entity (window cleaning, actuator lock): no automatic command; caught up afterwards.
             _LOGGER.info("%s: locked – not moving to %s%% (%s)", self.name, level, why)
@@ -1132,9 +1177,18 @@ class ShutterController:
             self.state = STATE_LOCKED
             self._set_reason("window_lockout")
             return False
+        # A queued partner request must not change the expected position before acceptance.
+        if partner_guard is not None:
+            generation = self._verify_generation
+            if not await self._send_position(level, source=why, partner_guard=partner_guard):
+                return False
+            if generation != self._verify_generation:
+                return False
         self._expected = level
         self._command_until = dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
         self._pending_tilt = tilt if tilt is not None and tilt >= 0 else None
+        self._tilt_from_delay = (why or "").startswith("delay_")
+        self._tilt_from_connect = (why or "").startswith("connect_")
         self._cancel_tilt_timer()
         self._cancel_verify()
 
@@ -1142,7 +1196,7 @@ class ShutterController:
             await self._send_tilt()
             return True
         generation = self._verify_generation
-        if not await self._send_position(level, my=why == "my_button", override_lockout=override_lockout, source=why):
+        if partner_guard is None and not await self._send_position(level, my=why == "my_button", override_lockout=override_lockout, source=why):
             return False
         if generation != self._verify_generation:
             return False
@@ -1151,7 +1205,10 @@ class ShutterController:
             # Slats only once the height is reached – at the latest after a few minutes.
             self._tilt_timer = async_call_later(self.hass, TILT_FALLBACK_SECONDS, self._tilt_timeout)
         self._verify_source = why or ""
-        self._start_verify(level)
+        if partner_guard is not None:
+            self._start_verify(level, 0)
+        else:
+            self._start_verify(level)
         # For own automations, notifications or a log book.
         self.hass.bus.async_fire(
             f"{DOMAIN}_cover_moved",
@@ -1185,7 +1242,7 @@ class ShutterController:
         )
 
     async def _send_position(
-        self, level: int, *, my: bool = False, override_lockout: bool = False, retry: bool = False, source: str = ""
+        self, level: int, *, my: bool = False, override_lockout: bool = False, retry: bool = False, source: str = "", partner_guard=None
     ) -> bool:
         """Position command: My button, set position or open/close – and remember it without feedback."""
         state = self.hass.states.get(self.cover_entity)
@@ -1211,10 +1268,20 @@ class ShutterController:
         def can_dispatch() -> bool:
             if generation != self._verify_generation or (retry and self.paused):
                 return False
+            if partner_guard is not None and (reached != level or domain != "cover" or not partner_guard()):
+                return False
+            if source == "stage2" and self._cycle and (
+                self._cycle.phase != "closed" or self._blocked_for_stages()
+                or coordination.safety_blocks(self) or self.privacy_target() is not None
+            ):
+                return False
+            if self.delay_pending and (source or "").startswith(("sun_", "connect_", "scheduled_close", "stage2")):
+                if source != "sun_heat_protect":
+                    return False
             if source == "dashboard_manual" and (reached != level or not studio.manual_allowed(self, level)):
                 return False
             if (source or "").startswith("studio_") and (
-                reached != level or studio.settings(self.hub)["test"] or studio.guards(self, level)
+                self.delay_owns_drive or reached != level or studio.settings(self.hub)["test"] or studio.guards(self, level)
                 or (source == "studio_cinema" and not studio.movie(self.hub))
             ):
                 return False
@@ -1224,6 +1291,7 @@ class ShutterController:
                 return False
             if (source or "").startswith("connect_") and (
                 operations.blockers(self) or not self.auto_sun or not operations.climate(self)
+                or coordination.safety_blocks(self)
                 or self.privacy_target() is not None or self._insect_back is not None
             ):
                 return False
@@ -1240,6 +1308,7 @@ class ShutterController:
 
         if not await self.hub.async_cover_call(service, data, checked=True, domain=domain, guard=can_dispatch):
             return False
+        self._last_dispatched = (reached, dt_util.utcnow().isoformat())
         operations.record(self.hub, self, "retry" if retry else "sent", reached, source or self.reason)
         if self.cfg.get("no_position"):
             self._assumed = reached
@@ -1248,6 +1317,8 @@ class ShutterController:
 
     def note_external_move(self, target: int) -> None:
         """A group cover moved this drive directly – a drive without feedback needs to know."""
+        self._cancel_evening()
+        self._last_dispatched = (target, dt_util.utcnow().isoformat())
         if self.cfg.get("no_position"):
             self._assumed = target
             self._expected = target
@@ -1350,8 +1421,26 @@ class ShutterController:
         features = int(state.attributes.get("supported_features", 0))
         self._pending_tilt = None
         if features & CoverEntityFeature.SET_TILT_POSITION:
+            generation = self._verify_generation
+
+            def allowed():
+                if getattr(self, "_tilt_from_delay", False):
+                    return (
+                        generation == self._verify_generation and not self._delay_stopped
+                        and self._cycle is not None and self._cycle.phase != "cancelled"
+                        and not self._blocked_for_stages() and not coordination.safety_blocks(self)
+                        and self.privacy_target() is None
+                    )
+                return (
+                    generation == self._verify_generation and self.auto_sun
+                    and not operations.blockers(self) and not coordination.safety_blocks(self)
+                    and self.privacy_target() is None and self._insect_back is None
+                    and bool(operations.climate(self))
+                )
+
             await self.hub.async_cover_call(
-                "set_cover_tilt_position", {"entity_id": self.cover_entity, "tilt_position": tilt}
+                "set_cover_tilt_position", {"entity_id": self.cover_entity, "tilt_position": tilt},
+                guard=allowed if getattr(self, "_tilt_from_connect", False) or getattr(self, "_tilt_from_delay", False) else None,
             )
 
     def _sun_tilt(self) -> int | None:
@@ -1365,6 +1454,7 @@ class ShutterController:
         new = event.data["new_state"]
         if self.device_type == "shutter":
             old = event.data.get("old_state")
+            self._observe_evening_motion(old, new)
             if new and new.state in ("opening", "closing") and old and old.state not in ("opening", "closing"):
                 self._trip_origin = old.attributes.get("current_position")
             if new and new.state in ("open", "closed"):
@@ -1448,6 +1538,7 @@ class ShutterController:
         if old_pos is not None and int(old_pos) == pos:
             return
 
+        self._cancel_evening()
         if old is not None and old.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN) and not self.alarm:
             studio.manual(self, pos)
         self._studio_mode = ""
@@ -1548,6 +1639,11 @@ class ShutterController:
     async def _window_closed(self) -> None:
         if self.emergency or self.alarm or self.fire_latched or self._manual_active() or not self.hub.active:
             self.hub.async_update()
+            return
+        if self.delay_pending:
+            self.pending = False
+            await self.async_check_delay()
+            self._changed()
             return
         # "Catch up" only returns when something was postponed (pending): a move held
         # back by the lockout or a move made because the window opened. "Open" alone
@@ -1651,6 +1747,11 @@ class ShutterController:
             data, wanted, heat, checks["azimuth"], all(extra.values()), out_value,
             getattr(self, "_connect_reason", ""),
         )
+        if data and studio.settings(self.hub)["connect_weather"]:
+            wanted, self._connect_reason = studio.outlook.adjust(
+                data, studio.outlook.window(self, dt_util.now()), wanted, self._connect_reason,
+                heat, checks["azimuth"], all(extra.values()),
+            )
         return wanted, heat
 
     def _sun_extra_checks(self) -> dict[str, bool]:
@@ -1673,6 +1774,29 @@ class ShutterController:
             out["conditions"] = self.conditions_ok()
         return out
 
+    def _open_for_independent_shading(self) -> bool:
+        """Use reported opening instead of an inferred night target when opening is off."""
+        if (
+            not self.auto_sun or self.manual_only or self.paused or self.pending
+            or self.cfg.get("no_position") or getattr(self, "_studio_mode", "")
+            or getattr(self, "_wake_start", None)
+            or self._locked() or self._frost_lock_active() or self.privacy_target() is not None
+            or self.window_state() != "closed"
+        ):
+            return False
+        if self._command_until and dt_util.utcnow() < self._command_until:
+            return False
+        if self.auto_down and self.plan_today.close and dt_util.now() >= self.plan_today.close:
+            return False
+        cover = self.hass.states.get(self.cover_entity)
+        if not cover or cover.state != "open" or cover.attributes.get("current_position") is None:
+            return False
+        pos = self.position
+        return (
+            pos is not None and pos > int(self.cfg["close_level"]) + self._tolerance()
+            and abs(pos - int(self.cfg["open_level"])) <= self._tolerance()
+        )
+
     async def async_evaluate_sun(self) -> None:
         """Start/stop shading. Runs every minute and after every open."""
         if self.device_type in ("garage", "roof_window"):
@@ -1685,18 +1809,31 @@ class ShutterController:
             return
         if self._insect_back is not None:
             return
+        if self.delay_owns_drive and not (self.auto_sun and self.cfg["heat_protection"] and self._sun_wanted()[1]):
+            return
         try:
             if self.device_type == "shutter" and await studio.apply_rules(self):
                 return
+            manager = getattr(self.hub, "connect_manager", None)
+            if manager and await manager.evaluate(self.subentry_id):
+                return
         except Exception:
             _LOGGER.exception("Optional rules failed for %s", self.name)
-        if self.desired_state not in DAY_STATES:
-            return
         if self.cfg["sun_mode"] == "off" and not self.cfg["heat_protection"]:
             if self.desired_state in (STATE_SUN, STATE_HEAT):
                 await self._apply(self._open_level(), STATE_UP, reason="sun_disabled")
             return
 
+        # A missing morning event makes _infer_desired assume night, even if
+        # the shutter is already open. Do not change its target until shade starts.
+        current = self.desired_state
+        if self.cfg["up_mode"] == "off" and current not in (STATE_SUN, STATE_HEAT):
+            if current not in (None, STATE_UP, STATE_DOWN) or not self._open_for_independent_shading():
+                self._sun_start_since = None
+                return
+            current = STATE_UP
+        if current not in DAY_STATES:
+            return
         wanted, heat = self._sun_wanted()
         if not self.auto_sun:
             wanted = heat = False
@@ -1710,7 +1847,7 @@ class ShutterController:
 
         if target_state == STATE_SUN and self._adaptive_level is not None:
             level = self._adaptive_level
-        if target_state == self.desired_state and not (
+        if target_state == current and not (
             target_state == STATE_SUN and self._adaptive_level is not None
             and abs(level - (self.desired_level or 0)) >= 5
         ):
@@ -1719,7 +1856,7 @@ class ShutterController:
             self.hub.async_update()
             return
 
-        if target_state in (STATE_SUN, STATE_HEAT) and self.desired_state == STATE_UP:
+        if target_state in (STATE_SUN, STATE_HEAT) and current == STATE_UP:
             start_delay = int(self.cfg.get("sun_start_delay", 0))
             if start_delay:
                 now = dt_util.utcnow()
@@ -2083,6 +2220,8 @@ class ShutterController:
         # Brightness is measured all the time, so a stage can follow immediately.
         dark_long_enough = self._lux_held("close2", "_dark_since", below=True)
         bright_long_enough = self._lux_held("open2", "_bright_since", below=False)
+        if self.delay_pending:
+            return
         if await self._check_open_stage(now, bright_long_enough):
             return
 
@@ -2104,6 +2243,8 @@ class ShutterController:
             return
         if self._stage2_for == self._stage1_at or now - self._stage1_at > timedelta(hours=16):
             return
+        if self.delay_owns_drive:
+            return
         if self.desired_state != STATE_DOWN or self._blocked_for_stages():
             return
         # AND: every configured trigger must apply · OR: one is enough. No trigger = never.
@@ -2111,6 +2252,9 @@ class ShutterController:
         if not logic.conditions_met(results, cfg.get("close2_logic", "and")):
             return
         self._stage2_for = self._stage1_at
+        if self._cycle:
+            self._cycle.stage_done = True
+            self._cycle.target = None
         tilt = int(cfg.get("close2_tilt", -1))
         await self._apply(
             int(cfg.get("close2_level", 0)),
@@ -2154,7 +2298,7 @@ class ShutterController:
     async def async_check_insect(self) -> None:
         """Once a day briefly fully up and back (insects in the shutter box) – runs every minute."""
         cfg = self.cfg
-        if self.device_type != "shutter" or not cfg.get("insect_enabled") or self._insect_back is not None:
+        if self.delay_owns_drive or self.device_type != "shutter" or not cfg.get("insect_enabled") or self._insect_back is not None:
             return
         now = dt_util.now()
         today = now.date()
@@ -2329,6 +2473,7 @@ class ShutterController:
         manual_until = self.manual_until if self._manual_active() else None
         return {
             "shutter_captain": "shutter",
+            **({"close_delay": self.delay_info()} if self.delay_enabled else {}),
             "entry_id": self.hub.entry.entry_id,
             "subentry_id": self.subentry_id,
             "name": self.name,

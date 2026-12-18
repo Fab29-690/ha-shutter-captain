@@ -37,7 +37,7 @@ const GLOBAL = {
   brightness_close: ["Schließen unter (abends)", "Close below (evening)"],
   brightness_open: ["Öffnen über (morgens)", "Open above (morning)"],
   brightness_delay: ["Mindestdauer", "Minimum duration", "So lange muss der Wert anliegen, bevor gefahren wird (gegen Wolken).", "How long the value must hold before moving (against clouds)."],
-  late_close_time: ["Spät schließen um", "Late close at", "Für Rollläden mit „Spät schließen“ – ignoriert den Aussperrschutz!", "For shutters with 'Late close' – ignores lockout protection!"],
+  late_close_time: ["Spät schließen um", "Late close at", "Aussperrschutz und Schließverzögerung bleiben aktiv.", "Lockout protection and close delay still apply."],
   intermediate_close_time: ["Zwischenposition komplett schließen um", "Close intermediate position at"],
   min_minutes_since_move: ["Öffnen nur, wenn letzte Fahrt älter als", "Open only if last move older than"],
   wait_time: ["Fahrzeit / Wartezeit", "Travel / wait time", "Mindestens die Fahrzeit des Rollladens. Bewegungen in dieser Zeit gelten nicht als Handbetrieb.", "At least the shutter travel time. Moves during this time are not treated as manual."],
@@ -134,8 +134,8 @@ const SHUTTER = {
   sun_mode: ["Sonnenschutz-Auslöser", "Sun protection trigger", "Alle gewählten Auslöser müssen aktiv sein. Ein Lichtsensor wird zusätzlich UND-verknüpft.", "All selected triggers must be active. A light sensor is ANDed on top."],
   sun_level: ["Höhe Sonnenschutz", "Sun protection position"],
   sun_tilt: ["Lamellenwinkel im Sonnenschutz", "Slat tilt in sun protection", "Für Jalousien mit Lamellen. −1 = nicht verstellen.", "For venetian blinds. −1 = do not change."],
-  azimuth: ["Fensterausrichtung", "Window orientation", "0° = Nord, 90° = Ost, 180° = Süd, 270° = West.", "0° = north, 90° = east, 180° = south, 270° = west."],
-  azimuth_range: ["± Bereich", "± range"],
+  azimuth: ["Fensterausrichtung", "Window orientation", "Vom Fenster gerade nach draußen blicken. Eine Himmelsrichtung wählen oder den genauen Winkel eingeben.", "Face straight out of the window. Choose a compass direction or enter the exact angle."],
+  azimuth_range: ["± Bereich", "± range", "Ost mit ±45° erfasst Sonnenrichtungen von 45° bis 135°.", "East with ±45° covers solar directions from 45° to 135°."],
   out_temp_entity: ["Außentemperatur", "Outside temperature"],
   out_temp_setpoint: ["Außentemperatur ab", "Outside temperature from"],
   out_temp_hyst: ["Hysterese außen", "Hysteresis outside"],
@@ -150,6 +150,16 @@ const SHUTTER = {
   heat_protection: ["Hitzeschutz (ganz schließen)", "Heat protection (close fully)"],
   heat_temp: ["Hitzeschutz ab", "Heat protection from"],
   late_close: ["Spät schließen", "Late close"],
+  delay_enabled: ["Schließverzögerung aktivieren", "Enable close delay", "Hält die aktuelle Position ab dem regulären Schließimpuls. Sicherheit und Handbetrieb haben Vorrang.", "Hold the current position from the regular closing trigger. Safety and manual control take priority."],
+  delay_mode: ["Offen halten bei", "Hold open when"],
+  delay_entity: ["Entität zum Offenhalten", "Hold entity", "Zum Beispiel die Weihnachtsbeleuchtung. Ein unbekannter Zustand zählt nicht als aktiv.", "For example, the Christmas lights. Unknown states do not count as active."],
+  delay_people: ["Anwesenheit erkennen über", "Presence sources", "Personen, Tracker, Gruppen, Zonen oder Belegungssensoren auswählen.", "Select people, trackers, groups, zones or occupancy sensors."],
+  delay_match: ["Anwesenheit gilt für", "Presence requires"],
+  delay_latest: ["Spätestens schließen", "Latest closing time", "Zeiten vor 12 Uhr gelten für den Folgemorgen. Eine Sperre kann die Fahrt verhindern.", "Times before noon refer to the following morning. A safety lock can prevent movement."],
+  delay_minutes: ["Nachlauf nach Ende der Bedingung", "Delay after hold ends", "0 schließt sofort. Bei erneuter Aktivität beginnt die Wartezeit von vorn.", "0 closes immediately. Renewed activity resets the countdown."],
+  delay_period: ["Gültiger Zeitraum", "Active period", "Verwendet die Zeiträume aus den Einstellungen.", "Uses the seasons defined in settings."],
+  delay_reopen: ["Bei Heimkehr wieder öffnen", "Reopen on arrival", "Nur nach eigener automatischer Schließung, nach Sonnenuntergang und vor der Frist. Die Haltebedingung muss erfüllt sein.", "Only after this automation closed the shutter, after sunset and before the deadline. The hold condition must be met."],
+  delay_level: ["Öffnung bei Heimkehr", "Opening on arrival"],
   close1_entity: ["Stufe 1: auch schließen wenn an", "Stage 1: also close when on", "Z. B. Licht an. Schließt zusätzlich zur Zeit-/Helligkeitsautomatik.", "E.g. a light turning on. Closes in addition to the time/brightness automation."],
   close1_from: ["Stufe 1 per Entität frühestens ab", "Stage 1 by entity not before"],
   close2_enabled: ["Zweite Schließstufe (Nacht)", "Second closing stage (night)", "Fährt nach dem vollständigen Schließen (Stufe 1) auf eine zweite Höhe/Lamellenstellung – nur bei Automatik an, ohne Sperre und mit geschlossenem Fenster.", "After a full close (stage 1) moves to a second position/slat angle – only with automation on, no lock and the window closed."],
@@ -229,6 +239,9 @@ const SHUTTER = {
 for (const [a, [de, en]] of Object.entries(ALARM_NAMES)) SHUTTER[`alarm_${a}`] = [`Alarm ${de}`, `${en} alarm`];
 
 const SELECTORS = {
+  delay_mode: {entity:["Entität aktiv","Entity active"],presence:["Anwesenheit","Presence"],and:["Entität UND Anwesenheit","Entity AND presence"],or:["Entität ODER Anwesenheit","Entity OR presence"]},
+  delay_match: {any:["Mindestens eine Quelle","Any source"],all:["Alle Quellen","All sources"]},
+  delay_period: {always:["Ganzjährig","All year"],xmas:["Nur Weihnachtszeit","Christmas only"],summer:["Nur Sommer","Summer only"]},
   mode: { time: ["Nur Zeit", "Time only"], sun: ["Sonnenauf-/-untergang", "Sunrise/sunset"], golden_hour: ["Golden Hour", "Golden hour"] },
   drive: {
     off: ["Aus", "Off"], living: ["Wohnbereich", "Living area"], sleep: ["Schlafbereich", "Sleeping area"], children: ["Kinderbereich", "Children's area"],
@@ -260,6 +273,7 @@ const SECTION_TITLES = {
   area_living: ["Wohnbereich", "Living area"], area_sleep: ["Schlafbereich", "Sleeping area"], area_children: ["Kinderbereich", "Children's area"],
   astro: ["Astro & Versatz", "Astro & delays"], days: ["Arbeitstage, Feiertage, Urlaub", "Workdays, holidays, vacation"], seasons: ["Sommer & Weihnachten", "Summer & Christmas"],
   brightness: ["Helligkeitssensor", "Brightness sensor"], special: ["Sonderzeiten", "Special times"], alarms: ["Alarme", "Alarms"], behaviour: ["Verhalten & Handbetrieb", "Behaviour & manual mode"], appearance: ["Darstellung", "Appearance"], awnings: ["Markisen", "Awnings"], garages: ["Garagentore", "Garage doors"], roof_windows: ["Dachfenster", "Roof windows"],
+  close_delay: ["Schließverzögerung", "Close Delay"],
   main: ["Rollladen & Zeiten", "Shutter & schedule"], window: ["Fenster & Tür", "Window & door"], sun: ["Sonnenschutz", "Sun protection"], conditions: ["Eigene Bedingungen", "Own conditions"], stages: ["Öffnungs- & Schließstufen", "Opening & closing stages"], extra: ["Extras & Alarme", "Extras & alarms"], positions: ["Positionen, Frost & Insekten", "Positions, frost & insects"],
   privacy: ["Sichtschutz per Entität", "Privacy by entity"], drive: ["Antrieb, Sperre & Lamellen", "Drive, lock & slats"],
 };
@@ -315,7 +329,7 @@ function build(i) {
   };
 
   const optionSteps = {
-    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "stages", "extra", "positions", "privacy", "drive"].includes(k)).map(([k, v]) => [k, v[i]])) },
+    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "close_delay", "stages", "extra", "positions", "privacy", "drive"].includes(k)).map(([k, v]) => [k, v[i]])) },
   };
   for (const area of Object.keys(AREA_NAMES)) {
     const keys = Object.keys(AREA).map((k) => `${area}_${k}`);
@@ -341,6 +355,7 @@ function build(i) {
     window: ["window_profile", "window_entity", "tilt_entity", "window_action", "window_open_level", "window_tilt_level", "lockout", "vent_on_close", "drive_after_close", "window_open_delay", "window_close_delay", "vent_level"],
     sun: ["sun_mode", "sun_level", "sun_tilt", "azimuth", "azimuth_range", "out_temp_entity", "out_temp_setpoint", "out_temp_hyst", "in_temp_entity", "in_temp_setpoint", "in_temp_hyst", "light_entity", "light_setpoint", "light_hyst", "keep_sun", "sun_start_delay", "sun_end_delay", "sun_month_from", "sun_month_to", "forecast_temp", "weather_conditions", "heat_protection", "heat_temp"],
     conditions: ["cond_mode", "cond_logic", "cond1_entity", "cond1_op", "cond1_value", "cond2_entity", "cond2_op", "cond2_value", "cond_level"],
+    close_delay: ["delay_enabled","delay_mode","delay_entity","delay_people","delay_match","delay_latest","delay_minutes","delay_period","delay_reopen","delay_level"],
     stages: ["close1_entity", "close1_from", "close2_enabled", "close2_level", "close2_tilt", "close2_lux", "close2_lux_entity", "close2_lux_minutes", "close2_entity", "close2_from", "close2_logic", "open2_enabled", "open1_level", "open2_lux", "open2_lux_entity", "open2_lux_minutes", "open2_entity", "open2_from", "open2_logic"],
     positions: ["privacy_level", "my_level", "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity"],
     extra: ["lamp_entity", "lamp_brightness", "late_close", "summer_no_close", "xmas", "xmas_level", "intermediate", "intermediate_level", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost"],
@@ -373,7 +388,7 @@ function build(i) {
         initiate_flow: { user: ["Rollladen hinzufügen", "Add shutter"][i] },
         entry_type: ["Rollladen", "Shutter"][i],
         step: subSteps,
-        error: { already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
+        error: { invalid_delay: ["Bitte die für den gewählten Modus benötigten Entitäten auswählen.", "Select the entities required for this mode."][i], already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
         abort: { reconfigure_successful: ["Rollladen gespeichert.", "Shutter saved."][i] },
       },
     },
@@ -385,6 +400,7 @@ function build(i) {
       accent: sel(SELECTORS.accent), panel_theme: sel(SELECTORS.panel_theme),
       device_type: sel(SELECTORS.device_type), window_profile: sel(SELECTORS.window_profile), cond_mode: sel(SELECTORS.cond_mode), cond_logic: sel(SELECTORS.cond_logic),
       cond1_op: sel(SELECTORS.cond_op), cond2_op: sel(SELECTORS.cond_op), garage_open_op: sel(SELECTORS.cond_op), garage_close_op: sel(SELECTORS.cond_op),
+      delay_mode: sel(SELECTORS.delay_mode), delay_match: sel(SELECTORS.delay_match), delay_period: sel(SELECTORS.delay_period),
       close2_logic: sel(SELECTORS.cond_logic), open2_logic: sel(SELECTORS.cond_logic), garage_open_mode: sel(SELECTORS.garage_open_mode), garage_close_mode: sel(SELECTORS.garage_close_mode), weather_conditions: sel(SELECTORS.weather_conditions),
     },
     device: Object.fromEntries(Object.entries(DEVICES).map(([k, v]) => [k, { name: v[i] }])),

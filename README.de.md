@@ -7,7 +7,9 @@ eigenen Panel in der Seitenleiste einstellbar.
 
 Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu gebaut.
 
-**Neu in 4.1** · Der Einrichtungsassistent führt durch Positionen, Fahrzeiten, Kontakte und Sonnenschutz. Fenster und Türen in der Übersicht, Geräte ohne Automatik unter Rollläden sowie eigene Bereiche für Räume, Automatik und Analyse. Captain Connect bleibt optional. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
+**Neu in 4.4.0** · Mit der [Schließverzögerung](docs/CLOSE-DELAY.md#deutsch) bleibt der Rollladen zum Beispiel offen, solange die Weihnachtsbeleuchtung an und jemand zu Hause ist. Du bestimmst die späteste Schließzeit und kannst das Wiederöffnen bei Heimkehr aktivieren. Beide Funktionen sind standardmäßig aus und funktionieren ohne Captain Connect.
+
+Der Einrichtungsassistent führt durch Positionen, Fahrzeiten, Kontakte und Sonnenschutz. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
 
 [![Shutter Captain in Aktion](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser-de.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
@@ -114,6 +116,12 @@ Hinweises zu Community-Projekten. Ein GitHub-Konto ist nicht nötig.
 3. *Rollläden bearbeiten → Rollladen hinzufügen*.
 
 > **Positionen** wie in Home Assistant: `100 %` = ganz offen, `0 %` = geschlossen.
+
+### Anwesenheit und Schließverzögerung
+
+Öffne **Rollläden → Bearbeiten → Schließverzögerung**. Wenn du zum Beispiel die Gartenbeleuchtung sehen möchtest, wähle **Entität UND Anwesenheit**, die Beleuchtung und die gewünschten Personen. Mit fünf Minuten Nachlauf und einer Frist um 22:30 Uhr fährt der Rollladen auch dann um 22:30 Uhr, wenn die letzte Person erst um 22:28 Uhr geht. Über **Nur Weihnachtszeit** gelten deine vorhandenen Weihnachtsdaten.
+
+Die Verzögerung und das Wiederöffnen sind standardmäßig aus. Für das Wiederöffnen müssen eine bestätigte automatische Schließung, eine neue Heimkehr nach Sonnenuntergang und die Haltebedingung vor Fristablauf zusammenkommen. Geräteeinstellungen und Analyse zeigen Zeiten und aktuellen Status. Schutzfunktionen behalten Vorrang. [Konfiguration, Fristen und Neustart](docs/CLOSE-DELAY.md#deutsch).
 
 ## Gruppen
 

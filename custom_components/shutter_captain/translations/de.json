@@ -161,7 +161,7 @@
           "random_only_vacation": "Simulation nur im Urlaub"
         },
         "data_description": {
-          "late_close_time": "Für Rollläden mit „Spät schließen“ – ignoriert den Aussperrschutz!",
+          "late_close_time": "Aussperrschutz und Schließverzögerung bleiben aktiv.",
           "random_offset": "Verschiebt die Fahrzeiten täglich zufällig um bis zu so viele Minuten. 0 = aus."
         }
       },
@@ -413,7 +413,8 @@
           "data_description": {
             "sun_mode": "Alle gewählten Auslöser müssen aktiv sein. Ein Lichtsensor wird zusätzlich UND-verknüpft.",
             "sun_tilt": "Für Jalousien mit Lamellen. −1 = nicht verstellen.",
-            "azimuth": "0° = Nord, 90° = Ost, 180° = Süd, 270° = West.",
+            "azimuth": "Vom Fenster gerade nach draußen blicken. Eine Himmelsrichtung wählen oder den genauen Winkel eingeben.",
+            "azimuth_range": "Ost mit ±45° erfasst Sonnenrichtungen von 45° bis 135°.",
             "light_hyst": "Beispiel: 30.000 lx und 40 % → aktiv bis unter 18.000 lx.",
             "sun_start_delay": "So lange muss die Sonne anhaltend scheinen – gegen Hoch und Runter bei Wolken.",
             "sun_month_from": "1–12. Über den Jahreswechsel möglich, z. B. 4 bis 9. Im Winter bleibt die Sonne so drin.",
@@ -437,6 +438,30 @@
           "data_description": {
             "cond_mode": "Sonnenschutz nur wenn erfüllt · abends nur bis zur Höhe unten · nicht schließen · nicht öffnen.",
             "cond1_value": "Für größer/kleiner/gleich, z. B. 24 oder home."
+          }
+        },
+        "close_delay": {
+          "title": "Schließverzögerung",
+          "data": {
+            "delay_enabled": "Schließverzögerung aktivieren",
+            "delay_mode": "Offen halten bei",
+            "delay_entity": "Entität zum Offenhalten",
+            "delay_people": "Anwesenheit erkennen über",
+            "delay_match": "Anwesenheit gilt für",
+            "delay_latest": "Spätestens schließen",
+            "delay_minutes": "Nachlauf nach Ende der Bedingung",
+            "delay_period": "Gültiger Zeitraum",
+            "delay_reopen": "Bei Heimkehr wieder öffnen",
+            "delay_level": "Öffnung bei Heimkehr"
+          },
+          "data_description": {
+            "delay_enabled": "Hält die aktuelle Position ab dem regulären Schließimpuls. Sicherheit und Handbetrieb haben Vorrang.",
+            "delay_entity": "Zum Beispiel die Weihnachtsbeleuchtung. Ein unbekannter Zustand zählt nicht als aktiv.",
+            "delay_people": "Personen, Tracker, Gruppen, Zonen oder Belegungssensoren auswählen.",
+            "delay_latest": "Zeiten vor 12 Uhr gelten für den Folgemorgen. Eine Sperre kann die Fahrt verhindern.",
+            "delay_minutes": "0 schließt sofort. Bei erneuter Aktivität beginnt die Wartezeit von vorn.",
+            "delay_period": "Verwendet die Zeiträume aus den Einstellungen.",
+            "delay_reopen": "Nur nach eigener automatischer Schließung, nach Sonnenuntergang und vor der Frist. Die Haltebedingung muss erfüllt sein."
           }
         },
         "stages": {
@@ -574,6 +599,7 @@
         }
       },
       "error": {
+        "invalid_delay": "Bitte die für den gewählten Modus benötigten Entitäten auswählen.",
         "already_configured": "Dieser Rollladen ist bereits eingerichtet.",
         "invalid_day_month": "Bitte im Format TT.MM. eingeben, z. B. 01.05."
       },
@@ -773,6 +799,27 @@
         "lt": "kleiner als",
         "eq": "gleich",
         "ne": "ungleich"
+      }
+    },
+    "delay_mode": {
+      "options": {
+        "entity": "Entität aktiv",
+        "presence": "Anwesenheit",
+        "and": "Entität UND Anwesenheit",
+        "or": "Entität ODER Anwesenheit"
+      }
+    },
+    "delay_match": {
+      "options": {
+        "any": "Mindestens eine Quelle",
+        "all": "Alle Quellen"
+      }
+    },
+    "delay_period": {
+      "options": {
+        "always": "Ganzjährig",
+        "xmas": "Nur Weihnachtszeit",
+        "summer": "Nur Sommer"
       }
     },
     "close2_logic": {

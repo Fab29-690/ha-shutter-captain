@@ -24,7 +24,8 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import logic, operations, studio
+from . import logic, operations, outlook, studio
+from .connect import CaptainConnect, ConnectManager
 from .const import (
     ALARMS,
     AREAS,
@@ -84,6 +85,8 @@ class ShutterHub:
     async def async_setup(self) -> None:
         """Create controllers, restore runtime state and start listeners."""
         stored = await self._store.async_load() or {}
+        from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
+
         self.studio = stored.get("studio", {})
         self.previous = stored.get("previous")
         self.alerts = stored.get("alerts", {})
@@ -115,6 +118,12 @@ class ShutterHub:
         if self.studio.get("settings", {}).get("cinema") not in self.scenes:
             self.studio.setdefault("settings", {})["cinema"] = ""
 
+        registries = tuple(reg.async_get(self.hass) for reg in (
+            entity_registry, device_registry, area_registry, floor_registry
+        ))
+        self.connect_manager = ConnectManager(self, stored.get("connect_v3"), registries)
+        self.captain_connect = CaptainConnect(self.connect_manager)
+
         async def _started(_hass: HomeAssistant) -> None:
             await self._async_start()
 
@@ -124,6 +133,7 @@ class ShutterHub:
 
     async def _async_start(self) -> None:
         self.started = True
+        self.connect_manager.start()
         self._update_frost_temp()
         self._read_alarms()
         for ctrl in self.shutters.values():
@@ -234,10 +244,15 @@ class ShutterHub:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, [weather], self._on_weather_change)
             )
+        # Recover only a persisted evening, after all alarm and emergency listeners are live.
+        for ctrl in self.shutters.values():
+            if ctrl.delay_pending:
+                await ctrl.async_check_delay()
         self.async_update()
 
     async def async_unload(self) -> None:
         """Stop everything and persist runtime state."""
+        self.connect_manager.close()
         for unsub in (*self._unsubs, *self._day_unsubs):
             unsub()
         self._unsubs.clear()
@@ -245,6 +260,14 @@ class ShutterHub:
         for ctrl in self.shutters.values():
             ctrl.async_stop()
         await self._store.async_save(self._data_to_store())
+
+    def captain_connections(self):
+        """Read-only pairing and availability information, including paused links."""
+        return studio.connections(self)
+
+    def captain_outlook(self, entity):
+        """Read only the windows explicitly paired with this thermostat."""
+        return studio.room_outlook(self, entity)
 
     def captain_vacation(self, thermostat_ids):
         """Optional read-only Captain Connect capability. No partner imports."""
@@ -255,6 +278,7 @@ class ShutterHub:
 
     def _data_to_store(self) -> dict[str, Any]:
         return {
+            "connect_v3": self.connect_manager.store(),
             "studio": self.studio, "previous": self.previous, "daily": self.daily,
             "learning": self.learning, "alerts": self.alerts,
             "journal": self.journal, "counters": self.counters,
@@ -272,6 +296,8 @@ class ShutterHub:
     def async_update(self) -> None:
         """Notify entities and the panel."""
         async_dispatcher_send(self.hass, self.signal)
+        if hasattr(self, "connect_manager"):
+            self.connect_manager.changed()
 
     # ------------------------------------------------------------- calendar
 
@@ -410,6 +436,7 @@ class ShutterHub:
             if ctrl.device_type in ("garage", "roof_window"):
                 continue
             plan = ctrl.plan_day(today, events)
+            ctrl._regular_close = None
             for direction, moment in (("up", plan.open), ("down", plan.close)):
                 if moment is None:
                     continue
@@ -419,6 +446,8 @@ class ShutterHub:
                 delay = index * self._stagger_for(mode)
                 fire_at = moment + timedelta(seconds=delay)
                 fire_at += timedelta(minutes=self._random_minutes(ctrl, direction, today))
+                if direction == "down":
+                    ctrl._regular_close = fire_at
                 if fire_at <= dt_util.now():
                     continue
                 self._day_unsubs.append(
@@ -455,7 +484,8 @@ class ShutterHub:
             self._later(index * self.options["stagger"], ctrl.async_late_close)
 
     async def _on_intermediate_close(self, _now: datetime) -> None:
-        for index, ctrl in enumerate(c for c in self.shutters.values() if c.in_intermediate):
+        targets = (c for c in self.shutters.values() if c.in_intermediate or c.delay_intermediate)
+        for index, ctrl in enumerate(targets):
             self._later(index * self.options["stagger"], ctrl.async_full_close)
 
     def _later(self, seconds: float, job: Callable[[], Any]) -> None:
@@ -487,6 +517,7 @@ class ShutterHub:
                 await ctrl.async_check_roof()
                 continue
             await ctrl.async_check_privacy()
+            await ctrl.async_check_delay()
             await ctrl.async_evaluate_sun()
             await ctrl.async_check_stages()
             await ctrl.async_check_insect()
@@ -817,6 +848,9 @@ class ShutterHub:
     async def async_set_flag(self, flag: str, value: bool) -> None:
         """Hub switches."""
         self.flags[flag] = value
+        if flag == "master" and not value:
+            for ctrl in self.shutters.values():
+                ctrl._cancel_evening()
         self.async_save()
         if flag in ("vacation", "school_holiday"):
             self._schedule_day()
@@ -931,12 +965,32 @@ class ShutterHub:
 
     # ------------------------------------------------------- weather forecast
 
+    async def async_hourly(self):
+        entity = self.options.get("forecast_entity") or self.options.get("weather_entity")
+        self._hourly = []
+        if not entity or not studio.settings(self)["connect_weather"]:
+            return
+        try:
+            response = await self.hass.services.async_call(
+                "weather", "get_forecasts", {"entity_id": entity, "type": "hourly"},
+                blocking=True, return_response=True,
+            )
+            state = self.hass.states.get(entity)
+            now = dt_util.now().timestamp()
+            if state and studio.settings(self)["connect_weather"]:
+                self._hourly = outlook.hours(response[entity]["forecast"], state.attributes.get("temperature_unit"), now)
+                self._hourly_at = now
+        except Exception as err:
+            _LOGGER.debug("Optional hourly outlook unavailable: %s", err)
+
     async def _refresh_forecast(self, _now: datetime | None = None) -> None:
         """Today's maximum temperature and condition from the weather entity."""
         # Not every weather integration offers forecasts – a separate entity can be chosen.
         entity_id = self.options.get("forecast_entity") or self.options.get("weather_entity")
         if not entity_id:
             return
+        if studio.settings(self)["connect_weather"]:
+            await self.async_hourly()
         try:
             resp = await self.hass.services.async_call(
                 "weather",

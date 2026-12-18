@@ -13,8 +13,9 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.loader import async_get_custom_components
 
-from . import logic, operations, studio
+from . import close_delay, logic, operations, studio
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -67,6 +68,8 @@ def coerce(field: Field, value: Any) -> Any:
             return None
         raise vol.Invalid(f"{field.key} is required")
     if field.kind == "bool":
+        if field.key in ("delay_enabled", "delay_reopen") and type(value) is not bool:
+            raise vol.Invalid("invalid_delay")
         return bool(value)
     if field.kind in ("int", "float"):
         number = float(value)
@@ -185,6 +188,8 @@ def ws_save_shutter(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     base = {**SHUTTER_DEFAULTS, **(existing.data if existing else {})}
     try:
         data = {**base, **_coerce_all(SHUTTER_FIELDS, msg["data"])}
+        if not close_delay.valid(data):
+            raise ValueError("invalid_delay")
     except (vol.Invalid, ValueError, TypeError) as err:
         connection.send_error(msg["id"], "invalid", str(err))
         return
@@ -245,7 +250,7 @@ def _friendly(hass: HomeAssistant, entity_id: str) -> str:
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/operations",
     vol.Required("entry_id"): str,
-    vol.Required("action"): vol.In(["read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position"]),
+    vol.Required("action"): vol.In(["connect_position", "connect_simulate", "connect_status", "connect_share", "read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position"]),
     vol.Optional("data", default={}): dict,
 })
 @websocket_api.require_admin
@@ -283,6 +288,8 @@ def _restore(hass, hub, b):
     options = checked(b["options"], entry.options, GLOBAL_FIELDS)
     devices = {k: checked(b["covers"][k], sub.data, SHUTTER_FIELDS) for k, sub in entry.subentries.items()}
     for k, value in devices.items():
+        if not close_delay.valid({**SHUTTER_DEFAULTS, **value}):
+            raise ValueError("invalid_delay")
         if not value.get("cover_entity") or value.get("device_type") != entry.subentries[k].data.get("device_type"):
             raise ValueError("Invalid device")
     hub.previous = studio.backup(hub)
@@ -298,6 +305,19 @@ def _restore(hass, hub, b):
 
 
 async def _studio(hass, hub, action, data):
+    if action == "connect_position":
+        return await hub.connect_manager.control(data)
+    if action == "connect_simulate":
+        return hub.connect_manager.simulate(data)
+    if action == "connect_status":
+        try:
+            installed = await async_get_custom_components(hass)
+        except Exception:
+            installed = {}
+        return hub.connect_manager.diagnostics(installed)
+    if action == "connect_share":
+        hub.connect_manager.configure(data)
+        return {"ok": True}
     if action == "position":
         return await studio.position(hub, data["sid"], data["level"])
     if action == "dashboard":
@@ -324,7 +344,12 @@ async def _studio(hass, hub, action, data):
         if cfg["cinema"] and cfg["cinema"] not in hub.scenes:
             raise ValueError("Unknown scene")
         studio.remember(hub)
+        refresh_weather = cfg["connect_weather"] != studio.settings(hub)["connect_weather"]
         hub.studio["settings"] = cfg
+        if refresh_weather:
+            hub._hourly = []
+            if cfg["connect_weather"]:
+                hass.async_create_task(hub.async_hourly())
         if not cfg["learn"]:
             hub.learning.clear()
         if sid:
@@ -332,6 +357,10 @@ async def _studio(hass, hub, action, data):
     else:
         if action == "save" and data.get("name", "").strip() == studio.settings(hub)["cinema"] and data.get("name", "").strip():
             raise ValueError("Unlink the media scene before replacing it")
+        if action == "pair" and data.get("suggested"):
+            if (data["sid"] in hub.pairs or not studio.settings(hub)["connect_match"]
+                    or not studio.partner_rooms(hub).get(data["entity"])):
+                raise ValueError("Pairing changed. Refresh first.")
         if action in ("save", "delete", "pair"):
             studio.remember(hub)
         if action == "delete" and studio.settings(hub)["cinema"] == data["name"]:

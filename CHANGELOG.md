@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.4.0
+
+- [Presence and Close Delay](docs/CLOSE-DELAY.md) for shutters, based on [issue #1](https://github.com/Fab29-690/ha-shutter-captain/issues/1). Choose entity, presence, AND or OR, any or all sources, existing seasons, a grace period and a local deadline.
+- Optional arrival reopening requires a confirmed automatic close and a fresh transition after sunset. Both feature switches default to off.
+- Persist pending evenings and countdowns across restarts. Recheck safety at dispatch, coordinate late and staged closes and retain the existing target during a hold.
+- Added German and English configuration, live status and analysis. Corrected the late-close help text about lockout protection.
+
+### Included changes from 4.2 and 4.3
+
+- Added Home Assistant room detection and assignment, per-shutter analysis and a compact window and door summary.
+
+- Captain Connect 3.0 adds a read-only adapter, opt-in shutter and indoor temperature sharing, room overrides, status events and partner diagnostics. Existing heating links remain independent.
+- Added optional shutter.context and light.daylight readings, calibrated slat estimates and separate measured, estimated, requested and dispatched positions.
+- Added per-shutter permissions for thermal, geometry and lighting advice, a shared floor plan view, a simulator and a decision log in German and English.
+- Added protected admin position requests, dispatch-time checks, conflict detection and restart-safe minimum hold times. New control permissions default to off.
+- Choose one of eight compass directions for each shutter or enter a precise angle. The editor and setup guide keep existing angles.
+- Fixed a room selector collision during setup, invalid legacy partner readings and missing sun data shown as NaN.
+- [Protocol, migration and local test results](docs/CAPTAIN-CONNECT.md)
+
 ## 4.1.0
 
 - Einrichtungsassistent für Rollläden und Jalousien mit Überprüfung der gespeicherten Werte.

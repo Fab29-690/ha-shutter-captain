@@ -7,7 +7,7 @@ const frame=document.createElement("iframe");frame.src="?test";frame.height=820;
 }else{
 await import(location.pathname === "/" ? "/s/shutter-captain-panel.js" : "../custom_components/shutter_captain/frontend/shutter-captain-panel.js")
 const p=document.createElement("shutter-captain-panel"),s=p.shadowRoot;
-const data={rows:[{sid:"one",name:"Wohnzimmer Terrasse",cover:"cover.test",up:[],down:[],window:"open",policy:{watts:100},missing:[],days:Array(4).fill({seconds:100,runs:2,gain:2,night:0}),stats:{},sun:{}}],settings:{price:31,tariff:25},scenes:{},events:[],plan:[],now:Date.now(),history:[]};
+const data={rows:[{sid:"one",name:"Wohnzimmer Terrasse",cover:"cover.test",up:[],down:[],window:"open",policy:{watts:100},missing:[],days:Array(4).fill({seconds:100,runs:2,gain:2,night:0}),stats:{},sun:{}}],rooms:{"climate.test":"living"},settings:{price:31,tariff:25,connect_match:true,connect_weather:true},scenes:{},events:[],plan:[],now:Date.now(),history:[]};
 const states={};function state(id,attr,v="off"){states[id]={entity_id:id,state:v,attributes:attr,last_updated:new Date().toISOString()}}
 state("sensor.hub",{shutter_captain:"hub",alarms:[]});
 state("binary_sensor.door",{device_class:"door",friendly_name:"Terrassentür Wohnzimmer"},"on");state("binary_sensor.test",{device_class:"window",friendly_name:"Fenster Küche"});
@@ -15,8 +15,25 @@ state("cover.other",{device_class:"blind",friendly_name:"Jalousie Nord"},"open")
 state("cover.test",{device_class:"shutter",friendly_name:"Wohnzimmer",current_position:65},"open");
 state("sensor.one",{name:"Wohnzimmer Terrasse",shutter_captain:"shutter",subentry_id:"one",cover_entity:"cover.test",window:"open",position:65});
 const cfg={entry_id:"example41",global_schema:{},shutter_schema:{},options:{panel_theme:"auto"},is_admin:true,shutters:[{title:"Wohnzimmer Terrasse",subentry_id:"one",data:{window_entity:"binary_sensor.door",cover_entity:"cover.test"}}]};
-const h={user:{id:"test"},language:"de",states,entities:{},services:{},themes:{darkMode:false},config:{},callWS:async o=>o.type.endsWith("get_config")?cfg:data};
+state("climate.test",{},"heat");
+let lastGrant,lastSim;
+const preview={inputs:{heating:{temperature:22,target:20},geometry:{x:50,y:40,window_id:"w1",polygon:[[0,0],[0,80],[90,90]]}},requests:[["shade",40],["light_open",100]],blocks:["conflict"]};
+const protocol={manifest:{plugin_version:"4.3.0",capabilities:[]},bindings:[{sid:"one",source:{entity_id:"cover.test",entity_registry_id:"motor-cover",area_id:"living"},area_id:"office",known:true,conflict:true,override:"office",active:false}],
+ partners:[{plugin_id:"heating_captain",plugin_version:"1.4.0",status:"limited",capabilities:["room.temperature"],rooms:[{area_id:"living",entities:["climate.test"]}]}]};
+protocol.bindings.push({...protocol.bindings[0],sid:"two",active:true,policy:{geometry:true,window_id:"w1"},preview});
+const h={user:{id:"test"},language:"de",states,entities:{"cover.test":{device_id:"motor"}},devices:{motor:{area_id:"living"}},areas:{living:{area_id:"living",name:"Wohnzimmer"},office:{area_id:"office",name:"Office"}},services:{},themes:{darkMode:false},config:{},callWS:async o=>o.action==="connect_simulate"?(lastSim=o.data,preview):o.action==="connect_share"?(lastGrant=o.data):o.action==="connect_status"?protocol:o.type.endsWith("get_config")?cfg:data};
 document.body.append(p);p.hass=h;await Promise.resolve();await Promise.resolve();
+Object.assign(cfg.shutters[0].data,{up_mode:"off",down_mode:"sun",open_level:100,close_level:0,sun_mode:"azimuth",azimuth:120,azimuth_range:50,sun_level:70,sun_month_from:1,sun_month_to:12});
+cfg.options.sun_end_elevation=20;
+data.plan.push({sid:"one",direction:"down",name:"Wohnzimmer Terrasse",time:"2026-12-13T16:30:00+01:00",blocks:[],mode:"sun"});
+const delayExample={regular:"2026-12-13T16:30:00+01:00",latest:"2026-12-14T00:15:00+01:00",status:"both",presence:true,entity:true};
+data.rows[0].close_delay=states["sensor.one"].attributes.close_delay=delayExample;
+Object.assign(cfg.shutters[0].data,{delay_enabled:true,delay_mode:"and",delay_people:["person.a"],delay_entity:"light.tree",delay_latest:"00:15",delay_level:70,delay_reopen:true});
+cfg.shutter_schema.close_delay=[
+  {key:"delay_enabled",kind:"bool"},{key:"delay_mode",kind:"select",options:["entity","presence","and","or"]},
+  {key:"delay_entity",kind:"entity",domains:[]},{key:"delay_people",kind:"entities",domains:["person"]},
+  {key:"delay_latest",kind:"time"},{key:"delay_reopen",kind:"bool"},{key:"delay_level",kind:"int",unit:"%",min:0,max:100,step:1}
+];
 let count=0;
 for(const lang of ["de","en"])for(const dark of [false,true])for(const width of [320,768,1280]){
 h.language=lang;h.themes.darkMode=dark;p._langPref=lang;p._build();p._applyTheme();
@@ -27,16 +44,78 @@ try{
 p._setView(v);
 const sub=[...s.querySelectorAll("#subnav button")];
 for(const id of sub.length?sub.map(el=>el.dataset.destination):[v]){
-p._setView(id);await Promise.resolve();await Promise.resolve();count++;
+p._setView(id);for(let n=0;n<6;n++)await Promise.resolve();count++;
 let err=s.querySelector(".opmsg")?.textContent;
 if(err)fail.push([id,err]);
 if(!s.querySelector("main").textContent.trim())fail.push([id,"empty"]);
 if(document.documentElement.scrollWidth>width+2)fail.push([id,width,document.documentElement.scrollWidth,[...s.querySelectorAll("main *")].filter(x=>x.getBoundingClientRect().right>width+2).slice(0,4).map(x=>x.className)]);
-if(id==="overview"&&(!s.querySelector(".contact-list")?.textContent.includes(lang==="de"?"Offen":"Open")||s.querySelector("#extra")?.textContent.includes("Nord")))fail.push("overview")
+if(id==="rooms"&&(!s.querySelector("[data-do=addroom]")||!s.querySelector('[data-do="assign:0"]')))fail.push("missing room controls");
+if(id==="analysis"){
+ const card=s.querySelector(".drive");
+ if(!card||!card.textContent.includes("120° ± 50°")||!card.querySelector("[data-op=edit0]"))fail.push("missing plan");
+ else card.querySelector("details").open=true;
+ if(!card?.textContent.includes("00:15 (+1)"))fail.push("missing close delay in analysis");
+}
+if(id==="settings"&&(!s.querySelector("[data-setup-guide] button")||s.querySelector("[data-setup-guide]").hidden))fail.push("guide missing");
+if(id==="overview"&&s.querySelector("main").textContent.includes("NaN°"))fail.push("missing sun data");
+if(id==="overview"&&!s.querySelector("[data-setup-guide]").hidden)fail.push("guide on overview");
+if(id==="connect"){
+ const simulate=s.querySelector('[data-do="ccsim:1"]');
+ if(!simulate)fail.push("missing simulator");
+ else{
+   lastSim=null;simulate.click();await Promise.resolve();await Promise.resolve();
+   if(lastSim?.sid!=="two"||!s.querySelector(".cc-sim output")?.textContent.includes(lang==="de"?"Widerspruch":"Conflict"))fail.push("simulator");
+ }
+ const grant=s.querySelector('[data-do="grant:0"]');
+ if(!grant||!s.textContent.includes(lang==="de"?"Abweichende Raumzuordnung":"Room mismatch"))fail.push("missing sharing controls");
+ else{
+   grant.click();
+   const dialog=s.querySelector("dialog.ha-room[open]");
+   if(!dialog||dialog.querySelector("input").checked||dialog.querySelector("select").value!=="office")fail.push("grant defaults");
+   if(dialog&&width===320){
+     lastGrant=null;
+     dialog.querySelector("input").click();
+     if(dialog.querySelector("[name=automatic]").checked||dialog.querySelector("[name=control]").checked)fail.push("unsafe defaults");
+     dialog.querySelector("[name=zone]").value="west";
+     dialog.querySelector("[name=details]").click();
+     dialog.querySelector("form").requestSubmit();
+     for(let i=0;i<10;i++)await Promise.resolve();
+     if(!lastGrant?.policy.details||lastGrant.policy.zone!=="west"||!lastGrant?.share||lastGrant.sid!=="one"||lastGrant.override!=="office"||lastGrant.temperature!==null)fail.push("grant save");
+   }else dialog?.querySelector("button").click();
+   dialog?.remove();
+ }
+}
+if(id==="connect"&&!s.querySelector('[data-do="match:0"]'))fail.push("missing match");
+if(id==="overview"&&(!s.querySelector("#stats .contact-list .open")||s.querySelector("#extra")?.textContent.includes("Nord")))fail.push("overview")
 if(id==="shutters"&&!s.querySelector("#extra")?.textContent.includes("Nord"))fail.push("list")
 }
 }catch(e){fail.push([v,e.stack.slice(0,160)])}
-}}
+}
+await p._openEditor("edit",["one"]);
+const delaySection=s.querySelector('[data-section="close_delay"]');
+delaySection.open=true;
+if(!delaySection.textContent.includes("00:15 (+1)")||!delaySection.textContent.includes(lang==="de"?"Beide aktiv":"Both active"))fail.push(["delay status",lang,width]);
+const mode=delaySection.querySelector("[data-key=delay_mode]");
+mode.value="entity";mode.dispatchEvent(new Event("change"));
+if(!delaySection.querySelector("[data-field=delay_people]").hidden||!delaySection.querySelector("[data-field=delay_level]").hidden)fail.push("delay visibility");
+if(document.documentElement.scrollWidth>width+2)fail.push(["delay editor overflow",width]);
+p._editing=null;
+}
+p._setView("analysis");await Promise.resolve();await Promise.resolve();
+s.querySelector("[data-op=edit0]")?.click();await Promise.resolve();
+if(!s.querySelector(".editor-head h2")?.textContent.includes("Wohnzimmer Terrasse"))fail.push("analysis editor");
+s.querySelector("#back")?.click();await Promise.resolve();await Promise.resolve();
+if(!s.querySelector(".drive details[open]"))fail.push("return to analysis");
+const sample=document.createElement("div"),angle={key:"azimuth",kind:"int",unit:"°",min:0,max:359,step:1};
+sample.innerHTML=p._fieldHtml(angle,123);
+const draft={azimuth:123},changed=new Set();
+p._wireFields(sample,draft,changed,{sun:[angle]});
+const facing=sample.querySelector("[data-facing]");
+if(facing.value!==""||draft.azimuth!==123)fail.push("custom angle lost");
+for(const degrees of [90,270,0]){
+ facing.value=String(degrees);facing.dispatchEvent(new Event("change"));
+ if(draft.azimuth!==degrees||!changed.has("azimuth"))fail.push("preset");
+}
 const key="sc4.example41.test";
 const previous=localStorage.getItem(key);
 try {
@@ -48,6 +127,33 @@ try {
 } finally {
   if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous);
 }
+p._setView("overview");
+const roomSelect=s.querySelector("#areasel");
+for(const [area,num] of [["room:living",1],["room:office",0],["room:",0],["all",1]]){
+ roomSelect.value=area;roomSelect.dispatchEvent(new Event("change"));
+ if(p._filtered().length!==num||p._area!==area)fail.push(["room filter",area]);
+}
+const {centralPlan}=await import(location.pathname==="/"?"/s/connect.js":"../custom_components/shutter_captain/frontend/connect.js");
+const svg=centralPlan(protocol,x=>x,(de,en)=>de);
+if(!svg.includes("<polygon")||!svg.includes('cx="50"')||!svg.includes("w1"))fail.push("3D Captain floor plan");
+const {coverRoom,assignRoom,editRoom}=await import(location.pathname==="/"?"/s/rooms.js":"../custom_components/shutter_captain/frontend/rooms.js");
+const entity=h.entities["cover.test"],calls=[];
+const mock={_config:cfg,lang:"de",shadowRoot:s,_toast(){},_hass:{...h,callWS:async o=>{
+ calls.push(o);
+ if(o.type==="config/entity_registry/update")entity.area_id=o.area_id;
+ return {...entity,entity_id:o.entity_id};
+}}};
+await assignRoom(mock,"cover.test","","office");
+if(coverRoom(h,"cover.test")!=="office")fail.push("entity override");
+try{await assignRoom(mock,"cover.test","","living");fail.push("stale write")}catch{}
+await assignRoom(mock,"cover.test","office","");
+if(coverRoom(h,"cover.test")!=="living"||entity.area_id!==null)fail.push("device inheritance");
+editRoom(mock,null,()=>{});
+const form=s.querySelector(".ha-room form");
+form.querySelector("input").value="Office";form.requestSubmit();
+if(!form.querySelector("[role=alert]").textContent)fail.push("duplicate area");
+form.querySelector("input").value=" Test ";form.requestSubmit();await Promise.resolve();
+if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test")fail.push("create room");
 cfg.is_admin=false;p._setView("overview");if(s.querySelector(".tab[data-view=analysis]").hidden!==true)fail.push("admin visibility");
 parent.postMessage(JSON.stringify({checked:count,startPages:8,failures:fail.length,details:fail.slice(0,4)}),location.origin)
 }

@@ -9,12 +9,14 @@ import re
 
 from homeassistant.util import dt as dt_util
 
-from . import operations
+from . import operations, outlook
 from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
 
 _LOGGER = logging.getLogger(__name__)
 DEFAULT = dict(
     learn=False,
+    connect_weather=False,
+    connect_match=False,
     threshold=4,
     holiday=False,
     reminder=False,
@@ -255,8 +257,12 @@ def linked(c):
             except Exception:
                 _LOGGER.warning("Optional energy partner unavailable", exc_info=True)
                 continue
-            if data:
-                return data
+            if isinstance(data, dict) and type(data.get("cool")) is bool:
+                result = {"cool": data["cool"]}
+                for key in ("outdoor", "temp", "target", "load"):
+                    value = data.get(key)
+                    result[key] = value if type(value) in (float, int) and -100 <= value <= (1e9 if key == "load" else 150) else None
+                return result
     return None
 
 
@@ -347,7 +353,7 @@ async def apply_rules(c):
     """One dispatch per target, with another guard at the service queue."""
     now = dt_util.now()
     hub = c.hub
-    if not hasattr(hub, "studio") or c.device_type != "shutter":
+    if not hasattr(hub, "studio") or c.device_type != "shutter" or c.delay_owns_drive:
         return False
     cfg = settings(hub)
     d = device(c)
@@ -454,6 +460,83 @@ async def tick(hub):
                     _LOGGER.exception("Notification service failed")
 
 
+def partner_rooms(hub):
+    rooms = {}
+    for partner in heating(hub):
+        try:
+            if hasattr(partner, "captain_rooms"):
+                rooms.update({eid: aid for eid, aid in partner.captain_rooms().items()
+                              if isinstance(eid, str) and eid.startswith("climate.") and isinstance(aid, str)})
+        except Exception:
+            _LOGGER.debug("Optional room directory unavailable", exc_info=True)
+    return rooms
+
+
+def connections(hub):
+    cfg = settings(hub)
+    weather = hub.options.get("forecast_entity") or hub.options.get("weather_entity")
+    now = dt_util.now().timestamp()
+    stamp = getattr(hub, "_hourly_at", 0) or 0
+    age = int((now - stamp) / 60) if stamp else None
+
+    def available(entity):
+        state = hub.hass.states.get(entity) if entity else None
+        return bool(state and state.state not in ("unknown", "unavailable"))
+
+    if not cfg["connect_weather"]:
+        forecast = "off"
+    elif not available(weather):
+        forecast = "missing"
+    elif stamp and not 0 <= now - stamp <= 3600:
+        forecast = "stale"
+    elif not stamp or not any(now < at <= now + 10800 for at, *_ in getattr(hub, "_hourly", [])):
+        forecast = "empty"
+    else:
+        forecast = "ok"
+    links = []
+    for sid, entity in hub.pairs.items():
+        c = hub.shutters.get(sid)
+        if c and c.device_type == "shutter":
+            links.append({"thermostat": entity, "cover": c.cover_entity, "name": c.name,
+                          "online": available(c.cover_entity) and available(entity)})
+    return {"active": hub.active, "test": cfg["test"], "forecast": forecast,
+            "age": age, "links": links}
+
+
+def room_outlook(hub, eid):
+    cfg = settings(hub)
+    if not hub.active or cfg["test"]:
+        return None
+    now = dt_util.now()
+    result = {"shade": 0, "gain": 0, "night": 0, "windows": 0, "sunny": False, "sun_in": None}
+    for sid, entity in hub.pairs.items():
+        c = hub.shutters.get(sid)
+        if eid != entity or not c or c.device_type != "shutter":
+            continue
+        result["windows"] += 1
+        day = hub.daily.get(sid, {}).get(now.date().isoformat(), {})
+        for key in ("shade", "gain", "night"):
+            result[key] += day.get(key, 0)
+        # Keep paired windows in the totals, but only use opted-in solar exposure.
+        if not c.auto_sun or c.cfg["sun_mode"] == "off":
+            continue
+        cover = hub.hass.states.get(c.cover_entity)
+        if (not cover or cover.state != "open" or cover.attributes.get("current_position") is None
+                or guards(c, c._open_level()) or c.cfg.get("no_position") or c.position is None
+                or c.position < max(75, c._open_level() - c._tolerance())):
+            continue
+        if c._sun_in_front() and hub._weather_state() == "sunny":
+            result["sunny"] = True
+        if cfg["connect_weather"]:
+            forecast = outlook.window(c, now)
+            if forecast:
+                result.update(low=forecast["low"], high=forecast["high"])
+                eta = forecast["sun_in"]
+                if eta is not None and (result["sun_in"] is None or eta < result["sun_in"]):
+                    result["sun_in"] = eta
+    return result if result["windows"] else None
+
+
 def dashboard(hub):
     result = operations.snapshot(hub)
     for row in result["rows"]:
@@ -464,12 +547,14 @@ def dashboard(hub):
             suggestion=suggestion(c),
             issue=issue(c),
             energy=linked(c),
+            outlook=outlook.window(c, dt_util.now()) if settings(hub)["connect_weather"] else {},
             missing=[
                 v
                 for k, v in c.cfg.items()
                 if k.endswith("_entity") and isinstance(v, str) and v and not hub.hass.states.get(v)
             ],
         )
+    rooms = partner_rooms(hub) if settings(hub)["connect_match"] else {}
     result.update(
         settings=settings(hub),
         saved=bool(hub.previous),
@@ -477,6 +562,9 @@ def dashboard(hub):
         away=hub.vacation,
         forecast=hub.forecast,
         partner=bool(heating(hub)),
+        sharing=bool(rooms) or any(row.get("energy") or row.get("climate") for row in result["rows"]),
+        connections=connections(hub),
+        rooms=rooms,
     )
     return result
 

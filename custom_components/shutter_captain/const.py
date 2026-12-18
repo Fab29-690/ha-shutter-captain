@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from .close_delay import PRESENCE_DOMAINS
+
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.1.0"
+VERSION = "4.4.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -484,6 +486,18 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("cond2_op", "select", "on", options=COND_OPS),
         Field("cond2_value", "text", "", optional=True),
         _pct("cond_level", 50),
+    ],
+    "close_delay": [
+        Field("delay_enabled", "bool", False),
+        Field("delay_mode", "select", "entity", options=("entity", "presence", "and", "or")),
+        Field("delay_entity", "entity", None, optional=True),
+        Field("delay_people", "entities", (), domains=PRESENCE_DOMAINS, optional=True),
+        Field("delay_match", "select", "any", options=("any", "all")),
+        Field("delay_latest", "time", "22:30:00"),
+        Field("delay_minutes", "int", 0, min=0, max=240, step=1, unit="min"),
+        Field("delay_period", "select", "always", options=("always", "xmas", "summer")),
+        Field("delay_reopen", "bool", False),
+        _pct("delay_level", 100),
     ],
     "stages": [
         Field("close1_entity", "entity", None, optional=True),

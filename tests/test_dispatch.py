@@ -28,8 +28,10 @@ def load_hub():
     with patch.dict(sys.modules, modules):
         backend = importlib.import_module(package.__name__ + ".hub")
         sys.modules["voluptuous"] = MagicMock()
+        sys.modules["homeassistant.loader"] = SimpleNamespace(async_get_custom_components=AsyncMock(return_value={}))
         sys.modules["homeassistant.components"] = MagicMock()
         sys.modules["homeassistant.config_entries"] = MagicMock()
+        backend.connect = importlib.import_module(package.__name__ + ".connect")
         backend.ws = importlib.import_module(package.__name__ + ".websocket")
         return backend
 
@@ -84,6 +86,24 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         self.c._insect_back = None
         self.c._opt = lambda k: 3
         return h
+
+    def test_connection_diagnostics_remain_visible_when_paused(self):
+        h = self.setup_studio()
+        h.pairs["a"] = "climate.living"
+        h.studio["settings"] = {"test": True, "connect_weather": True}
+        result = h.captain_connections()
+        self.assertTrue(result["test"])
+        self.assertEqual(result["forecast"], "missing")
+        self.assertEqual(result["links"][0]["cover"], "cover.a")
+        self.assertFalse(result["links"][0]["online"])
+        h.options["weather_entity"] = "weather.home"
+        h.hass.states.get.side_effect = {"weather.home": SimpleNamespace(state="sunny")}.get
+        now = datetime.now().timestamp()
+        h._hourly_at = now - 3601
+        h._hourly = [(now + 900, 20, True)]
+        self.assertEqual(h.captain_connections()["forecast"], "stale")
+        h._hourly_at = now
+        self.assertEqual(h.captain_connections()["forecast"], "ok")
 
     def test_independent_dashboard(self):
         h = self.setup_studio()
@@ -227,6 +247,143 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         await hub.studio.tick(h)
         self.send.assert_awaited_once()
         self.assertEqual(self.send.await_args.args[0], "persistent_notification")
+
+    def independent_shading(self):
+        h = self.setup_studio()
+        self.c.cfg.update(up_mode="off", sun_mode="azimuth", azimuth=180, sun_level=70,
+                          open_level=100, sun_end_delay=0, keep_sun=False)
+        self.cover.attributes["current_position"] = 100
+        self.c.desired_state, self.c.desired_level = "down", 0
+        return h
+
+    async def test_shading_without_morning_event(self):
+        h = self.independent_shading()
+        await self.c.async_evaluate_sun()
+        self.assertEqual(self.send.await_args.args[2]["position"], 70)
+        self.cover.attributes["current_position"] = 70
+        h.sun_position = lambda *_: (300, 40)
+        await self.c.async_evaluate_sun()
+        self.assertEqual(self.send.await_args.args[2]["position"], 100)
+        self.assertEqual(self.send.await_count, 2)
+
+    async def test_connect_without_morning_event(self):
+        h = self.independent_shading()
+        self.c.cfg["sun_mode"] = "out_temp_azimuth"
+        await self.c.async_evaluate_sun()
+        self.send.assert_not_awaited()
+        self.assertEqual(self.c.desired_state, "down")
+        h.pairs["a"] = "climate.kitchen"
+        service = SimpleNamespace(captain_climate=lambda _: {"temp": 22, "target": 20.5, "cool": False})
+        h.hass.config_entries.async_loaded_entries.return_value = [SimpleNamespace(runtime_data=service)]
+        await self.c.async_evaluate_sun()
+        self.assertEqual(self.c.reason, "connect_shade")
+        self.assertEqual(self.send.await_args.args[2]["position"], 70)
+
+    async def test_independent_shading_requires_confirmed_open_position(self):
+        self.independent_shading()
+        for state, pos in [("closed", 0), ("open", 45), ("open", None), ("closing", 100), ("unavailable", 100)]:
+            with self.subTest(state=state, position=pos):
+                self.cover.state = state
+                self.cover.attributes["current_position"] = pos
+                await self.c.async_evaluate_sun()
+                self.send.assert_not_awaited()
+        self.cover.state = "open"
+        for field, value in (("auto_sun", False), ("paused", True), ("manual", True), ("pending", True)):
+            with self.subTest(field=field), patch.object(self.c, field, value):
+                await self.c.async_evaluate_sun()
+                self.send.assert_not_awaited()
+        self.door.state = "on"
+        await self.c.async_evaluate_sun()
+        self.send.assert_not_awaited()
+
+    async def test_independent_shading_obeys_evening_close(self):
+        self.independent_shading()
+        self.c.plan_today = SimpleNamespace(close=datetime(2026, 6, 1, 18))
+        with patch.object(hub.operations.dt_util, "now", return_value=datetime(2026, 6, 1, 18)):
+            await self.c.async_evaluate_sun()
+        self.send.assert_not_awaited()
+
+    async def test_independent_shading_restarts_delay(self):
+        self.independent_shading()
+        self.c.cfg["sun_start_delay"] = 5
+        await self.c.async_evaluate_sun()
+        self.assertIsNotNone(self.c._sun_start_since)
+        self.cover.attributes["current_position"] = 40
+        await self.c.async_evaluate_sun()
+        self.assertIsNone(self.c._sun_start_since)
+        self.assertEqual(self.c.desired_state, "down")
+        self.send.assert_not_awaited()
+
+    def test_hourly_forecast_guards(self):
+        module = hub.studio.outlook
+        now = datetime.fromisoformat("2026-06-01T10:00:00+02:00")
+        rows = [{"datetime": "2026-06-01T09:00:00Z", "temperature": 86, "condition": "sunny"},
+                {"datetime": "2026-06-01T10:00:00Z", "temperature": "nan"},
+                {"datetime": "bad"}, None]
+        h = self.independent_shading()
+        self.c.cfg.update(azimuth_range=40)
+        h._hourly_at = now.timestamp()
+        h._hourly = module.hours(rows, "°F", h._hourly_at)
+        self.assertEqual(module.window(self.c, now), {"low": 30, "high": 30, "sun_in": 60})
+        h.sun_position = lambda *_: (90, 45)
+        self.assertIsNone(module.window(self.c, now)["sun_in"])
+        h._hourly_at -= 3601
+        self.assertFalse(module.window(self.c, now))
+        self.assertFalse(module.hours(rows, None, now.timestamp()))
+
+    def test_paired_covered_terrace_does_not_predict_solar_gain(self):
+        h = self.independent_shading()
+        h.pairs["a"] = "climate.living"
+        h._weather_state = lambda: "sunny"
+        h.studio["settings"] = {"connect_weather": True}
+        forecast = {"low": 10, "high": 15, "sun_in": 30}
+        with patch.object(hub.studio.outlook, "window", return_value=forecast):
+            self.assertEqual(h.captain_outlook("climate.living")["sun_in"], 30)
+            for auto, mode in [(False, "azimuth"), (True, "off")]:
+                self.c.auto_sun = auto
+                self.c.cfg["sun_mode"] = mode
+                result = h.captain_outlook("climate.living")
+                self.assertEqual(result["windows"], 1)
+                self.assertFalse(result["sunny"])
+                self.assertIsNone(result["sun_in"])
+
+    def test_solar_signal_requires_open_window_cover_and_active_partner(self):
+        h = self.independent_shading()
+        h.pairs["a"] = "climate.kitchen"
+        h._weather_state = lambda: "sunny"
+        self.assertIsNone(h.captain_outlook("climate.other"))
+        self.assertTrue(h.captain_outlook("climate.kitchen")["sunny"])
+        self.cover.attributes.clear()
+        self.assertFalse(h.captain_outlook("climate.kitchen")["sunny"])
+        h.studio["settings"] = {"test": True}
+        self.assertIsNone(h.captain_outlook("climate.kitchen"))
+
+    def test_weather_never_replaces_protection(self):
+        adjust = hub.studio.outlook.adjust
+        data = {"temp": 21, "target": 21, "cool": False}
+        hot = {"low": 23, "high": 30}
+        self.assertEqual(adjust(data, hot, False, "", False, True, True), (True, "shade"))
+        for heat, front, extra in [(True, True, True), (False, False, True), (False, True, False)]:
+            self.assertEqual(adjust(data, hot, False, "", heat, front, extra), (False, ""))
+        data["temp"] = 20.8
+        self.assertEqual(adjust(data, {"low": 4, "high": 8}, True, "", False, True, True), (False, "gain"))
+
+    async def test_optional_room_matching(self):
+        h = self.independent_shading()
+        partner = SimpleNamespace(captain_energy=lambda _: None, captain_rooms=lambda: {"climate.kitchen": "kitchen"})
+        h.hass.config_entries.async_loaded_entries.return_value = [SimpleNamespace(runtime_data=partner)]
+        h.hass.states.get.side_effect = {"climate.kitchen": SimpleNamespace(state="heat"), "cover.a": self.cover}.get
+        request = {"sid": "a", "entity": "climate.kitchen", "suggested": True}
+        self.assertFalse(hub.studio.dashboard(h)["rooms"])
+        with self.assertRaises(ValueError):
+            await hub.ws._studio(h.hass, h, "pair", request)
+        h.studio["settings"] = {"connect_match": True}
+        self.assertEqual(hub.studio.dashboard(h)["rooms"], {"climate.kitchen": "kitchen"})
+        self.assertFalse(h.pairs)
+        await hub.ws._studio(h.hass, h, "pair", request)
+        self.assertEqual(h.pairs["a"], "climate.kitchen")
+        with self.assertRaises(ValueError):
+            await hub.ws._studio(h.hass, h, "pair", request)
 
     def test_connect(self):
         decide = hub.operations.coordinated

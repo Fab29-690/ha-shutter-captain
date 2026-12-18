@@ -1,0 +1,66 @@
+{
+  "manifest": {
+    "plugin_id": "light_captain",
+    "config_entry_id": "entry1",
+    "connect_version": "3.0",
+    "plugin_version": "1.0.0-test",
+    "status": "connected",
+    "capabilities": [
+      "lighting.state",
+      "shutter.recommendation"
+    ]
+  },
+  "snapshot": {
+    "plugin_id": "light_captain",
+    "config_entry_id": "entry1",
+    "schema_version": "3.0",
+    "generated_at": "2026-12-01T10:00:00+00:00",
+    "rooms": [
+      {
+        "area_id": "kitchen",
+        "floor_id": "ground",
+        "capabilities": {
+          "lighting.state": [
+            {
+              "source": {
+                "area_id": "kitchen",
+                "entity_id": null,
+                "device_id": null
+              },
+              "scene": {
+                "value": "cinema",
+                "unit": null,
+                "kind": "calculated",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "lux": {
+                "value": 275,
+                "unit": "lx",
+                "kind": "measured",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ],
+          "shutter.recommendation": [
+            {
+              "source": {
+                "area_id": "kitchen",
+                "entity_id": null,
+                "device_id": null
+              },
+              "action": {
+                "value": "close",
+                "unit": null,
+                "kind": "requested",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,14 +1,20 @@
-# Shutter Captain 4.1
+# Shutter Captain 4.4.0
 
 ## Einrichtungsassistent
 
-Administratoren öffnen den Assistenten in der Übersicht. Wähle einen Rollladen oder eine Jalousie und prüfe Positionen, Fahrzeiten, Kontakte und Sonnenschutz. Weitere Geräte kannst du nach dem Speichern einrichten. Für Änderungen an bestehenden Geräten wählst du den entsprechenden Eintrag erneut.
+Administratoren öffnen den Assistenten unter **Einstellungen → Allgemein → Einrichtungsassistent**. Wähle einen Rollladen oder eine Jalousie und prüfe Positionen, Fahrzeiten, Kontakte und Sonnenschutz. Weitere Geräte kannst du nach dem Speichern einrichten. Für Änderungen an bestehenden Geräten wählst du den entsprechenden Eintrag erneut.
 
 Erst die Bestätigung am Ende schreibt die Einstellungen. Feste Gruppenzeiten sind optional und gelten für **alle Geräte desselben Zeitprofils**. Gerät und Gruppe werden nacheinander gespeichert. Bei einem Fehler kann das Gerät bereits gespeichert sein. Prüfe dann vor einem weiteren Versuch beide Einstellungen. Nutze anschließend Analyse → Testlauf und kontrolliere die Kontaktzustände.
 
+## Sonnenschutz ohne morgendliche Öffnung
+
+Lass **Öffnen nach** auf **Aus** und wähle unter **Sonnenschutz** einen Auslöser. Sobald der Antrieb die eingestellte offene Position meldet, kann die Beschattung auch ohne morgendliche Fahrt starten. Das funktioniert eigenständig und mit Captain Connect. Ein geschlossener oder nur teilweise geöffneter Rollladen bleibt in seiner Position.
+
+Für diesen Betrieb braucht der Antrieb eine Positionsrückmeldung. Eingerichtete Fensterkontakte müssen geschlossen sein. Handbetrieb, Sperren und die abendliche Schließzeit haben Vorrang. Nach Ende der Beschattung gelten die eingestellte Rückkehrverzögerung und die Option **Im Sonnenschutz halten bis abends**.
+
 ## Einstieg
 
-Die Übersicht zeigt die verknüpften Fenster und Türen. Wähle unter **Weitere Kontakte auswählen** zusätzliche Sensoren für diesen Browser aus. Ein inaktiver Kippsensor allein belegt kein geschlossenes Fenster. Geräte ohne Automatik findest du unter **Rollläden**.
+Die kompakte Karte beim Rollladenzähler zählt offene und gekippte Kontakte zusammen. Unbekannte Zustände stehen separat in der Liste. Geschlossene Kontakte erscheinen nur in der Gesamtzahl. Wähle unter **Kontakte wählen** zusätzliche Sensoren für diesen Browser aus. Ein inaktiver Kippsensor allein belegt kein geschlossenes Fenster. Geräte ohne Automatik findest du unter **Rollläden**.
 
 Als Administrator kannst du unter **Übersicht → Favoriten** die Module anpassen. Unter **Einstellungen → Sicherung & Startseite** wählst du die Startseite für diesen Browser. Die Startseite aus Version 4.0 bleibt erhalten. Das Goldschema bietet Hell, Dunkel und die Voreinstellung der Integration. Wandtablet nutzt Vollbild, sofern der Browser es zulässt.
 
@@ -30,14 +36,31 @@ Die Auswertung beginnt mit Installation und umfasst heute sowie rollierende 7, 3
 
 ## Captain Connect
 
-Shutter Captain und Heating Captain starten unabhängig. Für den optionalen Austausch auf derselben Instanz unter Heating Captain → Raumanalyse Captain Connect freigeben. In Shutter Captain unter **Captain Connect → Verknüpfungen** die vorgeschlagene Zuordnung prüfen und speichern. Für solare Regelung Sonnenmodus und Sonnenautomatik einschalten. Heating Captain behält die Verantwortung für seine Sollwerte. Fehlt die Freigabe, läuft die normale lokale Automatik.
+Shutter Captain und Heating Captain starten unabhängig. Für den optionalen Austausch auf derselben Instanz unter Heating Captain → Captain Connect die Verbindung freigeben. In Shutter Captain unter **Captain Connect → Verknüpfungen** die vorgeschlagene Zuordnung prüfen und speichern. Für solare Regelung Sonnenmodus und Sonnenautomatik einschalten. Heating Captain behält die Verantwortung für seine Sollwerte. Fehlt die Freigabe, läuft die normale lokale Automatik.
 
 Heating Captain 1.3.1 ergänzt Heizlast, Außentemperatur und gemeinsamen Urlaub. Für Nachtdämmung je Rollladen die Nachtoption einschalten und in Heating Captain einen Außensensor hinterlegen. Für gemeinsamen Urlaub die Urlaubsautomatik und den Urlaubsschalter in Shutter Captain sowie Gemeinsamer Urlaub in Heating Captain aktivieren. Dann betrifft Abwesenheit alle dafür vorgesehenen Heizräume. Der Wärmebetrag ist ein vereinfachtes Modell, keine gemessene Einsparung.
 
 ## Analyse
 
-Die Diagnose zeigt den gewählten Rollladen und seine Kontakte. **24 Stunden** zeigt geplante Fahrten. **Testlauf** prüft alle Rollläden, der **Simulator** berechnet den Sonnenschutz für ein einzelnes Gerät. Beide arbeiten ohne Fahrbefehle. Statistik, Protokoll, Wartung und Laufzeiten findest du ebenfalls unter Analyse.
+Unter **Analyse → Je Rollladen** zeigt jede Karte die geplanten Öffnungs- und Schließzeiten der nächsten 24 Stunden, die aktuelle Position, den Kontakt und den letzten Grund. **Bedingungen & Einstellungen** zeigt Grenzwerte, Sperren und Zusatzregeln. Das Zahnrad öffnet den passenden Geräteeditor. Die Zeiten enthalten Staffelung und Zufallsversatz. Sensorfahrten hängen vom tatsächlichen Messwert ab. **24 Stunden** zeigt geplante Fahrten. **Testlauf** prüft alle Rollläden, der **Simulator** berechnet den Sonnenschutz für ein einzelnes Gerät. Beide arbeiten ohne Fahrbefehle. Statistik, Protokoll, Wartung und Laufzeiten findest du ebenfalls unter Analyse.
 
 ## Sicherung
 
 Automatische Sicherung speichert den letzten Stand vor Änderungen. JSON-Exporte enthalten Konfiguration, Szenen, Kopplungen und das Browserlayout. Bilder, Lernverlauf und Motorstatistik sind nicht enthalten. Wiederherstellung setzt dieselbe Installation und unveränderte Gerätekennungen voraus. Vor dem Löschen von Geräten zusätzlich eine Home-Assistant-Sicherung erstellen. Keine fremden Sicherungsdateien einspielen.
+
+## Optionale Erweiterungen für Captain Connect
+
+Alle fünf Schalter sind anfangs aus. Beide Integrationen funktionieren weiterhin einzeln. Eine gespeicherte Zuordnung bleibt beim Abschalten einer Zusatzfunktion erhalten.
+
+1. Aktiviere in **Heating Captain → Captain Connect** die lokale Freigabe. Unter **Shutter Captain → Captain Connect → Verknüpfungen** kannst du **Raumzuordnung vorschlagen** einschalten und speichern. Bei einem eindeutigen Treffer im selben Home-Assistant-Bereich prüfst du beide Geräte und bestätigst die Kopplung. Bei mehreren Treffern wählst du selbst. Entfernen kannst du eine Zuordnung über die leere Thermostatauswahl.
+2. **Stundenprognose gemeinsam nutzen** benötigt eine Wetter-Entität mit stündlicher Vorhersage. Die nächsten drei Stunden beeinflussen bei aktiver Sonnenautomatik die Entscheidung vor dem Fenster. Ab 28 °C Prognose kann der Rollladen bereits bei erreichter Solltemperatur beschatten. Bis 5 °C kann er bei Wärmebedarf Sonne zulassen. Der Hitzeschutz hat Vorrang. Daten älter als eine Stunde werden ignoriert.
+3. **Vorausschauendes Heizen** unter Captain Connect setzt die gemeinsame Prognose voraus. Bei einem geöffneten Rollladen und erwarteter Sonne vor dem Fenster innerhalb von 90 Minuten darf der Sollwert um maximal 0,5 °C sinken. Das gilt bei höchstens 0,3 °C unter Soll und prognostizierten Tiefstwerten über 5 °C. Raumgrenzen, Abwesenheit, Vorheizen, Lüftung und manuelle Vorgaben haben Vorrang. Der Zeitplan bleibt unverändert.
+4. **Sonnenwärme je Raum lernen** nutzt die gemeldete Wetterlage und die Temperatur bei inaktiver Heizung. Dafür sind eine Wetter-Entität und eine Meldung des Heizstatus oder der Ventilstellung erforderlich. Ab drei durchgängigen Intervallen von je 30 Minuten begrenzt der Median der letzten 24 Messungen die Absenkung. Der Lernwert pro gekoppeltem Thermostat ist eine Schätzung. Beim Abschalten pausiert das Lernen und die bisherigen Werte bleiben lokal erhalten.
+5. **Gemeinsames Energiedashboard** zeigt unter Captain Connect die geschätzten Heizkosten des gesamten Hauses neben addierten Fenster-Minuten für Beschattung, Sonnengewinn und Nachtdämmung. Für Kosten sind Verbrauchsdaten und Preis erforderlich. Die Zeiten sind keine gemessene Energieeinsparung.
+
+
+## 4.4.0 · Schließverzögerung / Close Delay
+
+[Konfiguration und Ablauf](CLOSE-DELAY.md) · [Configuration and timing](CLOSE-DELAY.md#english)
+
+Der Gerätestatus und die Analyse enthalten bei eingeschalteter Funktion das Attribut `close_delay`. Die neue Option gehört zum jeweiligen Rollladen. Sie benötigt weder Captain Connect noch eine separate Automation.

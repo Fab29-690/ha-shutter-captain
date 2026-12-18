@@ -12,7 +12,9 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
-**New in 4.1** · The setup guide walks you through positions, schedules, sensors and shading. See windows and doors in Overview, find unautomated devices under Shutters and use dedicated Rooms, Automation and Analysis pages. Captain Connect remains optional. [Setup guide (German)](docs/CAPTAIN-4.md)
+**New in 4.4.0** · With [Close Delay](docs/CLOSE-DELAY.md#english), a shutter can stay open while the Christmas lights are on and someone is home. Set a closing deadline and optionally reopen on arrival. Both options are off by default and work without Captain Connect.
+
+The setup guide walks you through positions, schedules, sensors and shading. [Setup guide (German)](docs/CAPTAIN-4.md)
 
 [![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 
@@ -99,6 +101,12 @@ Everything can also be done in *Settings → Devices & services → Shutter Capt
 > **Positions** follow Home Assistant: `100 %` = fully open, `0 %` = closed.
 
 ![Editor](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/editor.png)
+
+### Presence and Close Delay
+
+Open **Shutters → Edit → Close Delay**. For example, keep a shutter at its current height while the garden lights are on and someone is home. Select **Entity AND presence**, choose the light and people, set **Latest closing time** to 22:30 and allow a five-minute delay. If everyone leaves at 22:28 the deadline still applies at 22:30. Choose **Christmas only** to reuse your Christmas dates.
+
+Close Delay and reopening are both off by default. Optional reopening needs a new arrival after sunset, confirmed automatic closure and a valid hold condition before the deadline. The editor and Analysis show the live state and times. Safety locks take priority. See [settings, timing and restart behaviour](docs/CLOSE-DELAY.md).
 
 ## Dashboard card
 

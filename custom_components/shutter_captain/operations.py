@@ -132,8 +132,11 @@ def climate(c):
             except Exception:
                 logging.getLogger(__name__).exception("Captain Connect unavailable")
                 return None
-            if data:
-                return data
+            if (isinstance(data, dict) and type(data.get("cool")) is bool
+                    and type(data.get("eco", False)) is bool
+                    and all(type(data.get(k)) in (int, float) and -100 <= data[k] <= 150
+                            for k in ("temp", "target"))):
+                return {k: data[k] for k in ("temp", "target", "cool", "eco") if k in data}
     return None
 
 
@@ -164,6 +167,9 @@ def snapshot(hub):
                 "name": c.name,
                 "cover": c.cover_entity,
                 "position": c.position,
+                **({"close_delay": c.delay_info()} if c.delay_enabled else {}),
+                "physical_area": hub.connect_manager.identity(c.cover_entity)["area_id"] if hasattr(hub,"connect_manager") else None,
+                "group": c.area(),
                 "reason": c.reason,
                 "window": c.window_state(),
                 "up": blockers(c, "up"),

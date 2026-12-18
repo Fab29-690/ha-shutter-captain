@@ -1,0 +1,132 @@
+{
+  "manifest": {
+    "plugin_id": "heating_captain",
+    "config_entry_id": "entry1",
+    "connect_version": "3.0",
+    "plugin_version": "1.0.0-test",
+    "status": "connected",
+    "capabilities": [
+      "room.temperature",
+      "heating.demand",
+      "building.mode",
+      "shutter.recommendation"
+    ]
+  },
+  "snapshot": {
+    "plugin_id": "heating_captain",
+    "config_entry_id": "entry1",
+    "schema_version": "3.0",
+    "generated_at": "2026-12-01T10:00:00+00:00",
+    "rooms": [
+      {
+        "area_id": "kitchen",
+        "floor_id": "ground",
+        "capabilities": {
+          "room.temperature": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "device_id": "heater",
+                "entity_registry_id": "thermostat",
+                "area_id": "kitchen"
+              },
+              "temperature": {
+                "value": 24,
+                "unit": "°C",
+                "kind": "measured",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "target": {
+                "value": 21,
+                "unit": "°C",
+                "kind": "requested",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ],
+          "heating.demand": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "device_id": "heater",
+                "entity_registry_id": "thermostat",
+                "area_id": "kitchen"
+              },
+              "mode": {
+                "value": "auto",
+                "unit": null,
+                "kind": "calculated",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "cooling": {
+                "value": 40,
+                "unit": "%",
+                "kind": "calculated",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "eco": {
+                "value": true,
+                "unit": null,
+                "kind": "calculated",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "outdoor": {
+                "value": 28,
+                "unit": "°C",
+                "kind": "measured",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ],
+          "building.mode": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "device_id": "heater",
+                "entity_registry_id": "thermostat",
+                "area_id": "kitchen"
+              },
+              "vacation": {
+                "value": false,
+                "unit": null,
+                "kind": "calculated",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ],
+          "shutter.recommendation": [
+            {
+              "source": {
+                "entity_id": "climate.example",
+                "device_id": "heater",
+                "entity_registry_id": "thermostat",
+                "area_id": "kitchen"
+              },
+              "action": {
+                "value": "shade",
+                "unit": null,
+                "kind": "requested",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              },
+              "level": {
+                "value": 42,
+                "unit": "%",
+                "kind": "requested",
+                "observed_at": "2026-12-01T10:00:00+00:00",
+                "quality": "ok"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

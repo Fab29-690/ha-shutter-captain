@@ -161,7 +161,7 @@
           "random_only_vacation": "Simulation only on vacation"
         },
         "data_description": {
-          "late_close_time": "For shutters with 'Late close' – ignores lockout protection!",
+          "late_close_time": "Lockout protection and close delay still apply.",
           "random_offset": "Shifts the times randomly each day by up to this many minutes. 0 = off."
         }
       },
@@ -413,7 +413,8 @@
           "data_description": {
             "sun_mode": "All selected triggers must be active. A light sensor is ANDed on top.",
             "sun_tilt": "For venetian blinds. −1 = do not change.",
-            "azimuth": "0° = north, 90° = east, 180° = south, 270° = west.",
+            "azimuth": "Face straight out of the window. Choose a compass direction or enter the exact angle.",
+            "azimuth_range": "East with ±45° covers solar directions from 45° to 135°.",
             "light_hyst": "Example: 30,000 lx and 40% → active until below 18,000 lx.",
             "sun_start_delay": "Sun must shine this long without a break – avoids up and down with passing clouds.",
             "sun_month_from": "1–12, may wrap the new year, e.g. 4 to 9. Keeps winter sun inside.",
@@ -437,6 +438,30 @@
           "data_description": {
             "cond_mode": "Sun protection only when met · evening close only to the level below · don't close · don't open.",
             "cond1_value": "For greater/less/equal, e.g. 24 or home."
+          }
+        },
+        "close_delay": {
+          "title": "Close Delay",
+          "data": {
+            "delay_enabled": "Enable close delay",
+            "delay_mode": "Hold open when",
+            "delay_entity": "Hold entity",
+            "delay_people": "Presence sources",
+            "delay_match": "Presence requires",
+            "delay_latest": "Latest closing time",
+            "delay_minutes": "Delay after hold ends",
+            "delay_period": "Active period",
+            "delay_reopen": "Reopen on arrival",
+            "delay_level": "Opening on arrival"
+          },
+          "data_description": {
+            "delay_enabled": "Hold the current position from the regular closing trigger. Safety and manual control take priority.",
+            "delay_entity": "For example, the Christmas lights. Unknown states do not count as active.",
+            "delay_people": "Select people, trackers, groups, zones or occupancy sensors.",
+            "delay_latest": "Times before noon refer to the following morning. A safety lock can prevent movement.",
+            "delay_minutes": "0 closes immediately. Renewed activity resets the countdown.",
+            "delay_period": "Uses the seasons defined in settings.",
+            "delay_reopen": "Only after this automation closed the shutter, after sunset and before the deadline. The hold condition must be met."
           }
         },
         "stages": {
@@ -574,6 +599,7 @@
         }
       },
       "error": {
+        "invalid_delay": "Select the entities required for this mode.",
         "already_configured": "This cover is already configured.",
         "invalid_day_month": "Please use DD.MM., e.g. 01.05."
       },
@@ -773,6 +799,27 @@
         "lt": "less than",
         "eq": "equal to",
         "ne": "not equal to"
+      }
+    },
+    "delay_mode": {
+      "options": {
+        "entity": "Entity active",
+        "presence": "Presence",
+        "and": "Entity AND presence",
+        "or": "Entity OR presence"
+      }
+    },
+    "delay_match": {
+      "options": {
+        "any": "Any source",
+        "all": "All sources"
+      }
+    },
+    "delay_period": {
+      "options": {
+        "always": "All year",
+        "xmas": "Christmas only",
+        "summer": "Summer only"
       }
     },
     "close2_logic": {

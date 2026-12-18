@@ -1,6 +1,8 @@
+import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.3.0";
+import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
 // The dashboard works entirely with Shutter Captain. Partner readings are optional.
 const views = ["Favoriten","Räume","Automatik","Testlauf","Statistik","Wartung","Connect","Sicherung"];
-const blocks = ["Favoriten","Szenen","Klima","Hinweise","Protokoll"];
+const blocks = ["Favoriten","Szenen","Captain Connect","Hinweise","Protokoll"];
 const clock = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,"0")).join(":");
 const storage = panel => "sc4."+panel._config.entry_id+"."+panel._hass.user.id;
 function preferences(panel) {
@@ -14,7 +16,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const de=panel.lang==="de", t=(a,b)=>de?a:b;
   if(!panel._config?.is_admin){root.textContent=t("Nur für Administratoren","Administrators only");return}
   const labels=de?views:["Favorites","Rooms","Automation","Dry run","Statistics","Maintenance","Connect","Backup"];
-  const modules=de?blocks:["Favorites","Scenes","Climate","Alerts","History"];
+  const modules=de?blocks:["Favorites","Scenes","Captain Connect","Alerts","History"];
   const issues={missing:t("Entität fehlt","Entity missing"),offline:"Offline",failed:t("Ziel mehrfach verfehlt","Repeated missed targets"),slow:t("Vollfahrten über 18 % langsamer","Full trips over 18% slower")};
   const reasons={master:"Master",manual:t("Handbetrieb","Manual"),alarm:"Alarm",lock:t("Sperre","Lock"),frost:"Frost",offline:"Offline",area:t("Bereich","Area"),disabled:t("Deaktiviert","Disabled"),door:t("Kontakt","Contact"),summer:"Summer",condition:t("Bedingung","Condition"),privacy:t("Sichtschutz","Privacy"),heat:t("Hitzeschutz","Heat protection"),wake:t("Aufwachen","Wake up"),cinema:"TV",learned:t("Gelernt","Learned"),night:t("Dämmung","Insulation"),sun:t("Sonnenschutz","Shading"),away_open:t("Urlaub auf","Vacation open"),away_close:t("Urlaub zu","Vacation close"),scheduled_open:t("Öffnen","Open"),scheduled_close:t("Schließen","Close")};
   const api=(action,data={})=>panel._hass.callWS({type:"shutter_captain/operations",entry_id:panel._config.entry_id,action,data});
@@ -31,7 +33,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const bar=html=>`<div class="opbar">${html}</div>`;
   const check=(key,label,v)=>`<label><input type="checkbox" name="${key}" ${v?"checked":""}> ${label}</label>`;
   const num=(key,label,v,min,max)=>row(`<label for="sc-${key}">${label}</label>`,`<input id="sc-${key}" type="number" required name="${key}" min="${min}" max="${max}" value="${v}">`);
-  const select=(key,opts,value)=>`<select aria-label="${key}" name="${key}">${opts.map(([k,v])=>`<option value="${esc(k)}" ${k===value?"selected":""}>${esc(v)}</option>`).join("")}</select>`;
+  const select=(key,opts,value)=>`<select aria-label="${key==="ha-room"?t("Raum in Home Assistant","Home Assistant room"):key}" name="${key}">${opts.map(([k,v])=>`<option value="${esc(k)}" ${k===value?"selected":""}>${esc(v)}</option>`).join("")}</select>`;
   const file=(key,accept,label)=>`<label>${label}<input type="file" data-file="${key}" accept="${accept}"></label>`;
   const entityOpts=(filter,cur)=>[["","—"],...Object.keys(panel._hass.states).filter(k=>filter.test(k)).map(k=>[k,k]),...(cur&&!panel._hass.states[cur]?[[cur,cur+" · offline"]]:[])];
   const ordered=()=>[...data.rows].sort((a,b)=>rank(a)-rank(b));
@@ -39,25 +41,34 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const current=()=>data.rows.find(x=>x.sid===sid)||data.rows[0];
   const picker=()=>select("room",ordered().map(x=>[x.sid,x.name]),sid);
   const grid=html=>`<div class="scgrid ${pref.columns===1?'one':''}">${html}</div>`;
+  let roomFilter="*";
   function room(x,n){
     const pic=localStorage.getItem(id+".pic."+x.sid);
     const image=pref.mode===0&&pic?.startsWith("data:image/jpeg;base64,")?`<img alt="" src="${esc(pic)}">`:"";
-    return group(esc(x.name),image+row(`<strong data-live="${esc(x.sid)}">${x.position??"—"} %</strong>`,esc(issues[x.issue]||(de?({open:"Offen",closed:"Geschlossen",unknown:"Unbekannt",tilted:"Gekippt"}[x.window]||"—"):x.window)))+
+    return group(esc(x.name),dimText(esc(roomName(panel,x.cover)))+image+row(`<strong data-live="${esc(x.sid)}">${x.position??"—"} %</strong>`,esc(issues[x.issue]||(de?({open:"Offen",closed:"Geschlossen",unknown:"Unbekannt",tilted:"Gekippt"}[x.window]||"—"):x.window)))+
       `<div class="track"><div style="width:${x.position??0}%"></div></div>`+
       bar(button("move:"+n+":0",t("Zu","Close"))+button("move:"+n+":50","50 %")+button("move:"+n+":100",t("Auf","Open")))+
-      bar(button("device:"+n,t("Diagnose","Diagnostics"))+button("policy:"+n,t("Regeln","Rules"))+
+      bar(button("assign:"+n,t("Raum zuordnen","Assign room"))+button("device:"+n,t("Diagnose","Diagnostics"))+button("policy:"+n,t("Regeln","Rules"))+
       (editing?button("front:"+n,t("Nach vorn","Move first")):""))+
       (editing?file("photo:"+n,"image/png,image/jpeg,image/webp",t("Raumbild","Room picture"))+button("clear:"+n,t("Bild entfernen","Remove image")):""));
   }
   function climate(x){
     const a=x.energy;
-    return row(esc(x.name),a?`${a.temp}° → ${a.target}° · ${Math.round(a.load)} min`:x.pair?t("Keine Freigabe oder offline","Unavailable or not shared"):"—");
+    return row(esc(x.name)+(x.pair?" → "+esc(x.pair):""),a?`${a.temp??"—"}° → ${a.target??"—"}° · ${a.load==null?"—":Math.round(a.load)} min`:x.pair?t("Keine Freigabe oder offline","Unavailable or not shared"):"—");
+  }
+  function connectionStatus(){
+    const c=data.connections;
+    const state=!data.partner?t("Heating Captain nicht geladen","Heating Captain not loaded"):
+      !data.sharing?t("Keine bestätigte Freigabe","No confirmed sharing"):c?.test?t("Testmodus","Test mode"):
+      c?.active===false?t("Automatik aus","Automation off"):
+      c?.links?.length?t("Verbunden","Connected"):t("Keine Zuordnung","No pairing");
+    return row(state,String(c?.links?.length||0)+t(" Zuordnungen"," pairings"));
   }
   function dashboard(){
     const items=[
       ()=>picker()+(current()?room(current(),ordered().indexOf(current())):""),
       ()=>Object.keys(data.scenes).map((name,i)=>row(esc(name),button("scene:"+i,t("Ausführen","Run")))).join("")+button("scenes",t("Szenen bearbeiten","Edit scenes")),
-      ()=>data.partner?ordered().filter(x=>x.pair).map(climate).join("")+button("connect","Captain Connect"):t("Heating Captain optional","Heating Captain optional"),
+      ()=>connectionStatus()+button("connect",t("Details","Details")),
       ()=>ordered().filter(x=>x.issue||x.missing.length).map(x=>row(esc(x.name),esc(issues[x.issue]||x.missing.join(", ")))).join("")||t("Keine Auffälligkeiten","No issues"),
       ()=>data.events.slice(0,6).map(e=>row(esc(e.name),new Date(e.at).toLocaleTimeString()+" · "+e.target+" % · "+esc(e.kind))).join("")||"—"];
     return bar(button("edit",editing?t("Fertig","Done"):t("Anpassen","Customize"),editing)+button("cols",pref.columns===1?"▥ 2":"▯ 1")+button("wall",t("Wandtablet","Wall display")))+
@@ -107,17 +118,43 @@ export async function studio(panel,root,esc,page,requestedSid) {
       `<small>${t("Laufzeitprüfung ab acht vollständigen Fahrten. Die letzten drei werden mit den vorherigen verglichen.","After eight full trips the latest three are compared with earlier runs.")}</small>`)+
       group(t("Meldungen","Notifications"),check("reminder",t("Monatliche Erinnerung und Hinweise in Home Assistant","Monthly reminder and Home Assistant alerts"),g.reminder)+row("Push",select("notify",[["","—"],...services],g.notify))+button("save",t("Speichern","Save"),true));
   }
+  function matchesFor(c){
+    if(!data.settings.connect_match || !c || c.pair)return [];
+    const h=panel._hass, area=coverRoom(h,c.cover);
+    return Object.entries(data.rooms||{}).filter(([id,a])=>area && area===a && h.states[id]
+      && !["unknown","unavailable"].includes(h.states[id].state)).map(([id])=>id);
+  }
   function connect(){
-    const x=current(),h=panel._hass;
-    const area=k=>h.entities?.[k]?.area_id||h.devices?.[h.entities?.[k]?.device_id]?.area_id;
-    const choices=entityOpts(/^climate\./,x?.pair);
-    const matches=choices.filter(([k])=>k&&area(k)&&area(k)===area(x?.cover));
+    const x=current(), choices=entityOpts(/^climate\./,x?.pair);
+    const proposed=ordered().map((c,i)=>{
+      const ids=matchesFor(c);
+      if(!ids.length)return "";
+      return row(esc(c.name),ids.length===1 ? button("match:"+i,esc(ids[0])+" · "+t("Koppeln","Pair")) :
+        t("Mehrere Thermostate – bitte einzeln auswählen","Multiple thermostats – please select manually"));
+    }).join("");
+    const g=data.settings, f=x?.outlook;
+    const weather=f?.low!=null ? f.low+"–"+f.high+" °C · "+
+      (f.sun_in!=null?t("Sonne in ","Sun in ")+f.sun_in+" min":t("Keine direkte Sonne erwartet","No direct sun expected")) :
+      t("Keine aktuelle Stundenprognose. Wetter-Entität prüfen oder aktualisieren.","No hourly data. Check weather entity or refresh.");
     const a=ordered().reduce((n,c)=>n+c.days[0].gain,0),b=ordered().reduce((n,c)=>n+c.days[0].night,0);
     const heat=(a*.2+b*.02)/60;
-    return group("Captain Connect 2.0 · "+(data.partner?t("Partner verfügbar","Partner available"):t("Eigenständiger Betrieb","Standalone mode")),
-      `<p>${t("Optional in Heating Captain unter Raumanalyse freigeben. Urlaub muss auf beiden Seiten aktiviert sein. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain room analysis. Vacation sharing needs both switches. Heating Captain controls the heating.")}</p>`+
-      (x?picker()+row("Thermostat",select("pair",choices,x.pair))+bar(button("pair",t("Zuordnung speichern","Save pairing"),true)+
-      matches.map(([k],i)=>button("suggest:"+i,esc(k))).join(""))+dimText(t("Vorschläge im gleichen Bereich","Suggestions in the same area")):"")+
+    const c=data.connections;
+    const forecast={off:t("Aus","Off"),missing:t("Wetter-Entität fehlt oder offline","Weather entity missing or offline"),
+      stale:t("Veraltet","Stale"),empty:t("Keine Stundenwerte","No hourly readings"),ok:t("Aktuell","Current")};
+    const diagnostics=connectionStatus()+row(t("Stundenprognose","Hourly forecast"),
+      (forecast[c?.forecast]||"—")+(c?.age!=null && ["ok","stale"].includes(c.forecast)?" · "+c.age+" min":""))+
+      (c?.links||[]).filter(l=>!l.online).map(l=>row(esc(l.cover+" → "+l.thermostat),t("Gerät fehlt oder offline","Device missing or offline"))).join("")+
+      ordered().filter(x=>x.pair&&x.missing?.length).map(x=>row(esc(x.name),esc(x.missing.join(", ")))).join("");
+    return connectView(panel,data.connect3,esc,{row,group,button,t})+
+      group("Captain Connect 2 · "+(data.partner?t("Partner verfügbar","Partner available"):t("Eigenständiger Betrieb","Standalone mode")),
+      diagnostics+`<p>${t("Optional in Heating Captain unter Captain Connect freigeben. Urlaub muss auf beiden Seiten aktiviert sein. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain → Captain Connect. Vacation sharing needs both switches. Heating Captain controls the heating.")}</p>`+
+      check("connect_weather",t("Stundenprognose gemeinsam nutzen","Use shared hourly forecast"),g.connect_weather)+
+      dimText(t("Gekoppelte Fenster bei Sonne ab 28 °C Prognose früher beschatten, bis 5 °C Wärme nutzen. Heizabsenkung separat in Heating Captain.","Paired windows can shade sooner at forecast highs of 28 °C and capture heat at lows of 5 °C. Enable heating setback separately."))+
+      check("connect_match",t("Raumzuordnung vorschlagen","Suggest room pairings"),g.connect_match)+
+      bar(button("save",t("Optionen speichern","Save options"),true))+
+      (g.connect_match?group(t("Gleicher Raum","Same room"),proposed||dimText(t("Keine neuen Treffer. Freigabe und Räume prüfen.","No new matches. Check sharing and rooms."))):"")+
+      (x?picker()+(g.connect_weather?row(t("Nächste 3 Stunden","Next 3 hours"),esc(weather)):"")+
+      row("Thermostat",select("pair",choices,x.pair))+bar(button("pair",t("Zuordnung speichern","Save pairing"),true)):"")+
       row(t("Urlaubsschalter","Vacation switch"),button("vacation",data.vacation?t("Ausschalten","Disable"):t("Einschalten","Enable")))+
       dimText(t("Urlaub effektiv","Effective vacation")+" · "+(data.away?"✓":"—")))+
       group(t("Raumtemperatur → Soll · Heizlast heute","Room → target · load today"),ordered().map(climate).join(""))+
@@ -133,6 +170,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
       file("import",".json","JSON import")+dimText(t("Für dieselbe Installation und Gerätezuordnung. Enthält Regeln, Szenen, Kopplungen und Einstellungen. Lokale Bilder und Verlauf bleiben getrennt.","Same installation and devices only. Includes rules, scenes, pairs and settings. Device images and history are separate.")))+
       group(t("Dieses Gerät","This device"),check("start",t("Eigene Startseite verwenden","Use custom start page"),pref.start)+select("startTab",labels.map((n,i)=>[i,n]),pref.tab)+button("home",t("Startseite speichern","Save start page")));
   }
+  let central=false;
   function floorPlan(){
     const n=pref.floor,src=localStorage.getItem(id+".floor."+n);
     const tabs=pref.floors.map((name,i)=>button("floor:"+i,esc(name),i===n)).join("");
@@ -142,7 +180,8 @@ export async function studio(panel,root,esc,page,requestedSid) {
       if(!p||p.floor!==n)return "";
       return `<button type="button" class="scpin btn" data-do="pin:${i}" style="left:${Number(p.x)}%;top:${Number(p.y)}%;touch-action:${editing?"none":"auto"}" aria-label="${esc(x.name)}">${i+1} · ${x.position??"—"}%</button>`;
     }).join("");
-    return group(t("Grundriss","Floor plan"),bar(tabs+(editing?button("newfloor","+ "+t("Etage","Floor")):""))+
+    if(central)return group("3D Captain",bar(button("central",t("Lokaler Grundriss","Local floor plan")))+centralPlan(data.connect3,esc,t));
+    return group(t("Grundriss","Floor plan"),bar(button("central","3D Captain")+tabs+(editing?button("newfloor","+ "+t("Etage","Floor")):""))+
       (editing?file("floor","image/png,image/jpeg,image/webp",t("Grundriss auf diesem Gerät","Floor plan on this device"))+picker()+
         bar(button("place",t("Hier platzieren","Place here"))+button("unplace",t("Entfernen","Remove")))+
         dimText(t("Markierung ziehen oder mit Pfeiltasten verschieben.","Drag a marker or use the arrow keys.")):"")+
@@ -177,12 +216,28 @@ export async function studio(panel,root,esc,page,requestedSid) {
   function render(){
     q(".opbar").innerHTML=button("refresh",t("Aktualisieren","Refresh"));
     const x=current();sid=x?.sid;
+    function roomGrid(){
+      const all=ordered();
+      const rooms=roomList(panel);
+      const opts=[["*",t("Alle Räume","All rooms")],...rooms.map(a=>[a.area_id,a.name]),["",t("Ohne Raum","Unassigned")]];
+      if(!opts.some(([key])=>key===roomFilter))roomFilter="*";
+      const shown=all.map((r,n)=>({r,n})).filter(({r})=>roomFilter==="*"||coverRoom(panel._hass,r.cover)===roomFilter);
+      return bar(`<label>${t("Raum in Home Assistant","Home Assistant room")} ${select("ha-room",opts,roomFilter)}</label>`+
+        button("addroom","+ "+t("Raum hinzufügen","Add room")))+
+        dimText(t("Räume stammen aus Home Assistant. Die Zeitprofile bleiben unabhängig.","Rooms come from Home Assistant. Schedules are separate."))+
+        (shown.length?`<div class="scgrid mode${pref.mode}">${shown.map(({r,n})=>room(r,n)).join("")}</div>`:
+        dimText(t("Keine zugeordneten Rollläden. Wähle „Alle Räume“, um Geräte zuzuordnen.","No assigned shutters. Select All rooms to assign devices.")));
+    }
     const rooms=()=>bar((de?["Komfort","Kompakt","Liste","Grundriss"]:["Comfort","Compact","List","Floor plan"]).map((n,i)=>button("mode:"+i,n,pref.mode===i)).join("")+button("edit",editing?t("Fertig","Done"):t("Sortieren & Bilder","Order & pictures"))+button("wall",t("Wandtablet","Wall display")))+
-      (pref.mode===3?floorPlan():`<div class="scgrid mode${pref.mode}">${ordered().map(room).join("")}</div>`);
+      (pref.mode===3?floorPlan():roomGrid());
     body.innerHTML=`<form>${[dashboard,rooms,()=>policy(x),dry,stats,maintenance,connect,backup][page]()}</form>`;
     dirty=false;
   }
-  const refresh=async()=>{data=await api("dashboard");render()};
+  const refresh=async()=>{
+    data=await api("dashboard");
+    if(page===6||central)data.connect3=await api("connect_status").catch(()=>null);
+    render();
+  };
   const field=k=>q('[name="'+k+'"]');
   function get(k){
     const e=field(k);
@@ -207,9 +262,10 @@ export async function studio(panel,root,esc,page,requestedSid) {
     msg.textContent=t("Wiederhergestellt · Panel neu laden","Restored · reload panel");
   }
   host.onsubmit=e=>e.preventDefault();
-  host.oninput=e=>{if(e.target.name!=="room")dirty=true};
+  host.oninput=e=>{if(!e.target.closest(".cc-sim")&&!["room","ha-room"].includes(e.target.name))dirty=true};
   host.onchange=async e=>{
     const f=e.target;
+    if(f.name==="ha-room"){roomFilter=f.value;render();return}
     if(f.name==="room"&&dirty&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?"))){f.value=sid;return}
     if(f.name==="room"){sid=f.value;pref.sid=sid;persist();render();return}
     if(!f.dataset.file||!f.files[0])return;
@@ -242,6 +298,27 @@ export async function studio(panel,root,esc,page,requestedSid) {
     if(dirty&&key==="refresh"&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?")))return;
     msg.textContent="";busy=true;
     try{
+      if(key==="central"){
+        if(!central)data.connect3=await api("connect_status");
+        central=!central;render();return;
+      }
+      if(key==="ccsim"){
+        const box=b.closest(".cc-sim"),[time,inside,outside,lux]=box.querySelectorAll("input");
+        if(![time,inside,outside,lux].every(el=>el.reportValidity()))return;
+        const result=await api("connect_simulate",{sid:data.connect3.bindings[i].sid,time:time.value,
+          inside:inside.valueAsNumber,outside:outside.valueAsNumber,lux:lux.valueAsNumber});
+        box.querySelector("output").textContent=decision(result,t);
+        return;
+      }
+      if(key==="grant"){
+        if(dirty&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?")))return;
+        grantDialog(panel,data.connect3.bindings[i],api,refresh,t);
+        return;
+      }
+      if(key==="addroom"||key==="assign"){
+        editRoom(panel,key==="assign"?r.cover:null,()=>{roomFilter="*";render()});
+        return;
+      }
       if(key==="connect"){panel._setView("connect");return}
       if(key==="mode")pref.mode=i;
       if(key==="floor")pref.floor=i;
@@ -284,9 +361,12 @@ export async function studio(panel,root,esc,page,requestedSid) {
         const params=read(inputs);inputs={...params,time:clock(params.time)};
         report=await api("preview",params);
       }
-      if(key==="suggest"){
-        const area=k=>panel._hass.entities?.[k]?.area_id||panel._hass.devices?.[panel._hass.entities?.[k]?.device_id]?.area_id;
-        field("pair").value=entityOpts(/^climate\./,x.pair).filter(([k])=>k&&area(k)&&area(k)===area(x.cover))[i][0];return;
+      if(key==="match"){
+        const ids=matchesFor(r);
+        if(dirty){msg.textContent=t("Bitte zuerst Änderungen speichern.","Save changes first.");return}
+        if(ids.length!==1||!confirm(r.name+" ↔ "+ids[0]+"\n"+t("Jetzt verbinden? Aktive Regeln können Geräte steuern.","Pair now? Active rules can control devices.")))return;
+        await api("pair",{sid:r.sid,entity:ids[0],suggested:true});
+        await refresh();msg.textContent=t("Gekoppelt","Paired");return;
       }
       if(key==="pair")await api("pair",{sid,entity:get("pair")});
       if(key==="vacation"&&confirm(t("Urlaubsmodus für diese Installation ändern?","Change vacation mode for this installation?")))await api("vacation",{value:!data.vacation});
@@ -302,7 +382,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
         const p=read(x?.policy||{}),cfg=read(data.settings);
         if(key==="accept")Object.assign(p,{at:x.suggestion.at,level:x.suggestion.level,enabled:true});
         if(key!=="save")p.ignore=x.suggestion.at+"/"+x.suggestion.level;
-        if(page===2&&key!=="dismiss"&&!confirm(t("Speichern? Aktive Regeln können reale Rollläden bewegen.","Save? Active rules can move real shutters.")))return;
+        if((page===2||(page===6&&cfg.connect_weather&&!data.settings.connect_weather))&&key!=="dismiss"&&!confirm(t("Speichern? Aktive Regeln können reale Rollläden bewegen.","Save? Active rules can move real shutters.")))return;
         await api("configure",{settings:cfg,sid,policy:p});
       }
       persist();
@@ -312,7 +392,8 @@ export async function studio(panel,root,esc,page,requestedSid) {
     }catch(error){msg.textContent=error.message||String(error)}
     finally{busy=false}
   };
-  panel._studioUpdate=()=>{
+  panel._studioUpdate=registryChanged=>{
+    if(registryChanged&&page===1&&host.isConnected&&data&&!busy&&!dirty&&!drag){render();return}
     if(!host.isConnected||!data||busy||dirty||editing||page>1)return;
     for(const el of host.querySelectorAll("[data-live]")){
       const x=data.rows.find(r=>r.sid===el.dataset.live);

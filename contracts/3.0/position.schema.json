@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Captain Connect 3.0 – shutter_captain/operations connect_position data",
+  "type": "object",
+  "properties": {
+    "sid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entity_id": {
+      "type": "string",
+      "pattern": "^cover\\.[a-z0-9_]+$"
+    },
+    "area_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "required": [
+    "sid",
+    "entity_id",
+    "area_id",
+    "level"
+  ],
+  "additionalProperties": false
+}
