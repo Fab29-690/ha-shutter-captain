@@ -20,6 +20,29 @@ Ein Abend reicht von Mittag bis zum nächsten Mittag. Uhrzeiten vor 12 Uhr bezie
 
 Die Live-Anzeige in den Geräteeinstellungen und der Analyse zeigt die gespeicherte Regel. Zeiten bei Helligkeit oder Entitätsauslösung stehen erst beim Auslösen fest. **(+1)** bedeutet Folgetag. Bei einer Sperre prüfe zusätzlich den Fensterkontakt, Automatikschalter und die aktiven Schutzfunktionen. Schalte die Verzögerung aus und speichere, um wieder den normalen Schließablauf zu verwenden.
 
+### Hausstatus als Anwesenheitsquelle ab 4.4.1
+
+Für das [Beispiel aus Issue #1](https://github.com/Fab29-690/ha-shutter-captain/issues/1#issuecomment-7851209361) brauchst du keinen zusätzlichen Template-Binärsensor. Die vorhandene Automation setzt weiterhin den Hausstatus. Shutter Captain liest ihn nur.
+
+1. Wähle **Anwesenheit** oder für die Weihnachtsbeleuchtung **Entität UND Anwesenheit**. Im zweiten Fall wähle bei **Entität zum Offenhalten** die Beleuchtung.
+2. Füge bei **Anwesenheit erkennen über** die Entität `input_select.hausstatus` hinzu. Auch mehrere `input_select` und `select` sind möglich. Ihre Optionen kommen aus dem Attribut `options`.
+3. Ordne im Panel jeder Option eine Bedeutung zu. Im Home-Assistant-Konfigurationsdialog folgt nach der Schließverzögerung ein Schritt pro Liste. Derselbe Wert darf dort nur in einer Gruppe stehen.
+
+| Beispieloption | Zuordnung |
+| --- | --- |
+| Zuhause | Anwesend |
+| Gäste | Anwesend |
+| Urlaub | Abwesend |
+| Abwesend | Abwesend |
+
+4. Prüfe den aktuellen Zustand und die erkannte Anwesenheit. Die Vorschau folgt der Eingabe. Die Automatik übernimmt die Regel nach **Speichern**. Wähle bei weiteren Quellen **Mindestens eine Quelle** oder **Alle Quellen**.
+
+Die Namen sind frei wählbar. Jede Liste hat pro Rollladen eine eigene Zuordnung. **Ignorieren**, neue Optionen und nicht verfügbare Quellen liefern keinen Nachweis für Anwesenheit oder Abwesenheit. Entfernte Optionen bleiben gespeichert und sind im Editor gekennzeichnet. Bei gleicher Schreibweise gilt die Zuordnung wieder, sobald die Option zurückkehrt.
+
+Ist die Gesamtbedingung wegen einer Auswahlliste unklar, wartet eine anstehende Schließung auf Klarheit oder die Frist. Eine eindeutige Entscheidung hat Vorrang, etwa ausgeschaltetes Licht bei UND. Die Schutzfunktionen bleiben auch zur Frist aktiv. **Zuhause → Gäste** und **Urlaub → Abwesend** lösen keine weitere Aktion aus. Nur ein bestätigter Wechsel von abwesend zu anwesend kann eine Heimkehr auslösen. Dies gilt auch für das Gesamtergebnis mehrerer Quellen.
+
+Die Home-Assistant-Diagnose enthält unter `shutters → presence` die Werte, Zuordnungen, fehlenden Optionen und den letzten Wechsel seit dem Start. Prüfe die Datei vor dem Teilen auf persönliche Bezeichnungen.
+
 ## English
 
 In **Shutters → Edit → Close Delay**, configure the regular close first. Enable the hold and choose sources. The same fields are available in the Home Assistant shutter subentry. These settings require no partner integration or YAML. The editor and Analysis show the saved live status. **(+1)** denotes the next day.
@@ -29,13 +52,20 @@ In **Shutters → Edit → Close Delay**, configure the regular close first. Ena
 | `delay_enabled` | false | Enable for this shutter. Awnings, garages and roof windows are excluded. |
 | `delay_mode` | entity | entity, presence, and, or. AND needs both signals, OR needs either. |
 | `delay_entity` | empty | Choose an entity for entity, AND or OR. Active values are on, home, true, 1, open, opened and playing. |
-| `delay_people` | empty | Choose one or more person, device_tracker, binary_sensor, input_boolean, group or zone entities for presence, AND or OR. A zone is occupied when its count exceeds zero. |
+| `delay_people` | empty | Combine people, trackers, binary sensors, input booleans, groups, zones and multiple input_select or select entities. A positive zone count means occupied. |
+| `delay_mapping` | empty | Per shutter, each entity ID maps exact raw option names to one of home, away or ignore. |
 | `delay_match` | any | any requires at least one active source. all requires every source. Missing, unknown and unavailable sources provide no affirmative signal. |
 | `delay_latest` | 22:30 | Local limit on the hold. A regular trigger arriving after that limit proceeds immediately if safe. |
 | `delay_minutes` | 0 | 0–240 elapsed minutes after a hold ends. Renewed activity resets the countdown. Initially inactive conditions cause no extra wait. |
 | `delay_period` | always | always, xmas or summer. Uses the evening date and existing seasonal settings. The summer no-close rule takes priority. |
 | `delay_reopen` | false | Require an actual away-to-home transition that makes the overall presence condition true, a valid hold and solar elevation below 0° before the deadline. Entity-only mode cannot reopen. |
 | `delay_level` | 100 | Opening percentage from 0 closed to 100 open. Must exceed the current height beyond tolerance and stay within the configured maximum. |
+
+### Household status example (issue #1)
+
+Choose **Entity AND presence**, select the Christmas lights as the entity and add `input_select.hausstatus` under **Presence sources**. Assign **Zuhause** and **Gäste** to Home, **Urlaub** and **Abwesend** to Away. These are examples. No template binary sensor is required. The panel reads each dropdown's options and previews your selection live. Save to apply. The Home Assistant configuration flow offers one assignment step per dropdown.
+
+New, ignored or unavailable options mean unknown. Removed mappings remain saved for the same option name. If a dropdown leaves the result undecided, closing waits for a decision or the deadline. A definite result such as lights off in AND mode takes precedence. An unknown-to-home transition cannot trigger reopening. Home-to-home and away-to-away transitions do not count as arrivals or departures. Downloaded diagnostics include the mappings and last transition since startup. Check for private labels before sharing.
 
 ### Timing and recovery
 

@@ -119,6 +119,8 @@ Hinweises zu Community-Projekten. Ein GitHub-Konto ist nicht nötig.
 
 ### Anwesenheit und Schließverzögerung
 
+**Neu in 4.4.1** · Wähle unter **Anwesenheit erkennen über** eine oder mehrere Auswahllisten vom Typ `input_select` oder `select`. Für `input_select.hausstatus` kannst du beispielsweise **Zuhause** und **Gäste** als anwesend sowie **Urlaub** und **Abwesend** als abwesend markieren. Neue und ignorierte Optionen bleiben unbekannt. Du brauchst keinen zusätzlichen Template-Binärsensor. [Anleitung zu Issue #1](docs/CLOSE-DELAY.md#deutsch)
+
 Öffne **Rollläden → Bearbeiten → Schließverzögerung**. Wenn du zum Beispiel die Gartenbeleuchtung sehen möchtest, wähle **Entität UND Anwesenheit**, die Beleuchtung und die gewünschten Personen. Mit fünf Minuten Nachlauf und einer Frist um 22:30 Uhr fährt der Rollladen auch dann um 22:30 Uhr, wenn die letzte Person erst um 22:28 Uhr geht. Über **Nur Weihnachtszeit** gelten deine vorhandenen Weihnachtsdaten.
 
 Die Verzögerung und das Wiederöffnen sind standardmäßig aus. Für das Wiederöffnen müssen eine bestätigte automatische Schließung, eine neue Heimkehr nach Sonnenuntergang und die Haltebedingung vor Fristablauf zusammenkommen. Geräteeinstellungen und Analyse zeigen Zeiten und aktuellen Status. Schutzfunktionen behalten Vorrang. [Konfiguration, Fristen und Neustart](docs/CLOSE-DELAY.md#deutsch).

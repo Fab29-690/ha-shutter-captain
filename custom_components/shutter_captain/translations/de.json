@@ -447,6 +447,7 @@
             "delay_mode": "Offen halten bei",
             "delay_entity": "Entität zum Offenhalten",
             "delay_people": "Anwesenheit erkennen über",
+            "delay_mapping": "Zustandszuordnung",
             "delay_match": "Anwesenheit gilt für",
             "delay_latest": "Spätestens schließen",
             "delay_minutes": "Nachlauf nach Ende der Bedingung",
@@ -457,7 +458,8 @@
           "data_description": {
             "delay_enabled": "Hält die aktuelle Position ab dem regulären Schließimpuls. Sicherheit und Handbetrieb haben Vorrang.",
             "delay_entity": "Zum Beispiel die Weihnachtsbeleuchtung. Ein unbekannter Zustand zählt nicht als aktiv.",
-            "delay_people": "Personen, Tracker, Gruppen, Zonen oder Belegungssensoren auswählen.",
+            "delay_people": "Personen, Tracker, Gruppen, Zonen, Belegungssensoren oder mehrere Auswahllisten (input_select, select) wählen.",
+            "delay_mapping": "Jede Option einzeln zuordnen. Ignorierte und neue Optionen zählen als unbekannt und lösen keine Heimkehr aus.",
             "delay_latest": "Zeiten vor 12 Uhr gelten für den Folgemorgen. Eine Sperre kann die Fahrt verhindern.",
             "delay_minutes": "0 schließt sofort. Bei erneuter Aktivität beginnt die Wartezeit von vorn.",
             "delay_period": "Verwendet die Zeiträume aus den Einstellungen.",
@@ -596,10 +598,20 @@
             "sun_keep_height": "Nur die Lamellen fahren auf den Winkel im Sonnenschutz.",
             "tilt_after_height": "Viele KNX-Aktoren setzen den Winkel nach einer Höhenfahrt zurück. Spätestens nach 3 Minuten wird der Winkel trotzdem gesendet."
           }
+        },
+        "presence_mapping": {
+          "title": "Zustandszuordnung",
+          "description": "{entity} · {count} verfügbare Optionen. Jeden Wert nur einmal wählen. Nicht gewählte und ignorierte Werte bleiben unbekannt. Bei fehlenden Optionen bleiben gespeicherte Zuordnungen erhalten.",
+          "data": {
+            "home": "Anwesend",
+            "away": "Abwesend",
+            "ignore": "Ignorieren"
+          }
         }
       },
       "error": {
-        "invalid_delay": "Bitte die für den gewählten Modus benötigten Entitäten auswählen.",
+        "invalid_delay": "Bitte Entitäten und Zustandszuordnungen prüfen.",
+        "presence_conflict": "Bitte jede verfügbare Option nur einmal zuordnen.",
         "already_configured": "Dieser Rollladen ist bereits eingerichtet.",
         "invalid_day_month": "Bitte im Format TT.MM. eingeben, z. B. 01.05."
       },

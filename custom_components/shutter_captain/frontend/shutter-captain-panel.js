@@ -4,6 +4,8 @@ import { studio, startPage } from "./studio.js?v=4.3.0";
 import { cockpit } from "./operations.js?v=4.4.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
+const isDropdown = eid => /^(input_select|select)\./.test(eid);
+
 /* Shutter Captain – sidebar panel for Home Assistant.
  * Plain web component (no build step). Uses Home Assistant theme variables,
  * so light and dark themes work automatically.
@@ -171,6 +173,7 @@ const REASONS = {
   de: {
     delay_entity:"Schließverzögerung · Entität aktiv",delay_presence:"Schließverzögerung · anwesend",
     delay_both:"Schließverzögerung · Entität und Anwesenheit",delay_grace:"Nachlauf vor dem Schließen",
+    delay_unknown:"Schließverzögerung · Anwesenheit unklar",
     delay_blocked:"Schließen gesperrt",delay_close:"Automatisch geschlossen",delay_deadline:"Schließfrist erreicht",
     delay_reopen:"Bei Heimkehr geöffnet",delay_expired:"Schließfrist verpasst",
     cc3_gain:"Sonnenwärme nutzen", cc3_shade:"Thermische Beschattung", cc3_night:"Nachtdämmung",
@@ -249,6 +252,7 @@ const REASONS = {
   en: {
     delay_entity:"Close delay · active entity",delay_presence:"Close delay · someone home",
     delay_both:"Close delay · active entity and presence",delay_grace:"Waiting before closing",
+    delay_unknown:"Close delay · presence unknown",
     delay_blocked:"Closing blocked",delay_close:"Closed automatically",delay_deadline:"Closing deadline reached",
     delay_reopen:"Opened on arrival",delay_expired:"Closing window expired",
     cc3_gain:"Solar gain", cc3_shade:"Thermal shading", cc3_night:"Night insulation",
@@ -552,6 +556,11 @@ main { width: 100%; max-width: 1640px; margin: 0 auto; padding: 22px 28px 96px; 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
   background: var(--sp-chip); color: var(--primary-text-color); border: 1px solid transparent; font-family: inherit; --mdc-icon-size: 14px; }
 button.chip { cursor: pointer; }
+.presence-map { background:var(--sp-chip); padding:12px; border-radius:12px; margin-top:10px; overflow-wrap:anywhere; line-height:1.55; }
+.presence-map b,.presence-map small { color:var(--sp-accent); }
+.presence-row { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; justify-content:space-between; margin-top:10px; }
+.presence-row .ms { display:flex; flex-wrap:wrap; gap:4px; }
+.presence-row button.chip { min-height:34px; padding:5px 8px; }
 button.chip.on { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.45); color: var(--sp-accent); font-weight: 600; }
 .alarm-banner { display: flex; gap: 12px; align-items: center; padding: 14px 18px; margin-bottom: 18px; border-radius: var(--sp-radius);
   background: rgba(220,38,38,.16); border: 1px solid rgba(248,113,113,.45); color: #fca5a5; font-weight: 600; }
@@ -1077,6 +1086,7 @@ class ShutterCaptainPanel extends HTMLElement {
     this._updateHeader();
     this._studioUpdate?.(registryChanged);
     if(this._editing?.mode==="edit")this._updateDelay();
+    this._editing?.refreshPresence?.();
     if (registryChanged && this._view === "overview") {
       this._sig = null;
       this._renderActions();
@@ -2329,6 +2339,10 @@ class ShutterCaptainPanel extends HTMLElement {
     const id = `f_${f.key}`;
     let control = "";
     const v = value ?? "";
+    if (f.kind === "presence") {
+      return `<div class="field" data-field="delay_mapping"><strong>${esc(label)}</strong>
+        <div class="help">${esc(help || "")}</div><div data-presence></div></div>`;
+    }
     if (f.kind === "bool") {
       return `<div class="field" data-field="${f.key}"><div class="boolrow"><label for="${id}">${esc(label)}</label>
         <label class="switch"><input type="checkbox" id="${id}" data-key="${f.key}" ${value ? "checked" : ""}><span></span></label></div>
@@ -2378,6 +2392,62 @@ class ShutterCaptainPanel extends HTMLElement {
     return `<div class="field" data-field="${f.key}"><label for="${id}">${esc(label)}</label>${control}${help ? `<div class="help">${esc(help)}</div>` : ""}</div>`;
   }
 
+  _renderPresence(box, snapshot, data, changed) {
+    const t = (de,en) => this.lang === "de" ? de : en;
+    const labels = {home:t("Anwesend","Home"), away:t("Abwesend","Away"), ignore:t("Ignorieren","Ignore")};
+    const unknown = t("Unbekannt","Unknown");
+    const focus = [...box.querySelectorAll("button")].indexOf(this.shadowRoot.activeElement);
+    box.replaceChildren();
+    for (const [eid, state, raw] of snapshot) {
+      const options = Array.isArray(raw) ? raw.filter(v => v && !["unknown","unavailable"].includes(v)) : [];
+      const rows = data.delay_mapping?.[eid] || {};
+      const current = options.includes(state) && Object.hasOwn(rows,state) ? rows[state] : null;
+      const detected = ["home","away"].includes(current) ? labels[current] : unknown;
+      const section = document.createElement("section");
+      section.className = "presence-map";
+      section.innerHTML = `<strong>${esc(eid)}</strong>
+        <div aria-live="polite">${t("Aktueller Zustand","Current state")} · ${esc(state || unknown)}
+        <br>${t("Erkannte Anwesenheit","Detected presence")} · <b>${detected}</b></div>`;
+      if (!options.length) section.insertAdjacentHTML("beforeend",
+        `<small>${t("Keine Optionen verfügbar. Gespeicherte Werte bleiben erhalten.","No options available. Saved values are retained.")}</small>`);
+      for (const value of new Set([...options, ...Object.keys(rows)])) {
+        const active = options.includes(value);
+        const assigned = Object.hasOwn(rows,value) ? rows[value] : null;
+        const warning = !active ? (options.length ? t("Entfernt","Removed") : t("Nicht verfügbar","Unavailable"))
+          : !assigned ? t("Nicht zugeordnet","Unassigned")
+          : !Object.hasOwn(labels,assigned) ? t("Ungültig","Invalid") : "";
+        const row = document.createElement("div");
+        row.className = "presence-row";
+        row.innerHTML = `<span>${esc(value)} ${warning ? `<small>${warning}</small>` : ""}</span>`;
+        const controls = document.createElement("div");
+        controls.className = "ms";
+        controls.setAttribute("role","group");
+        controls.setAttribute("aria-label",value);
+        for (const [role,label] of Object.entries(labels)) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.disabled = !active;
+          button.className = assigned === role ? "chip on" : "chip";
+          button.setAttribute("aria-pressed",String(assigned === role));
+          button.title = value + " → " + (role === "ignore" ? unknown : label);
+          button.onclick = () => {
+            data.delay_mapping = {...data.delay_mapping, [eid]:{...rows, [value]:role}};
+            changed.add("delay_mapping");
+            box.closest("[data-field]").classList.add("changed");
+            this._editing.refreshPresence();
+            this._showSavebar(true);
+          };
+          controls.append(button);
+        }
+        row.append(controls);
+        section.append(row);
+      }
+      box.append(section);
+    }
+    if (focus >= 0) box.querySelectorAll("button")[focus]?.focus({preventScroll:true});
+  }
+
   _wireFields(root, data, changed, schema) {
     const fields = Object.fromEntries(Object.values(schema).flat().map((f) => [f.key, f]));
     root.querySelectorAll("[data-facing]").forEach(select=>{
@@ -2399,8 +2469,25 @@ class ShutterCaptainPanel extends HTMLElement {
       root.querySelector(`[data-field="${key}"]`)?.classList.add("changed");
       this._showSavebar(true);
     }));
+    const presence = root.querySelector("[data-presence]");
+    if (presence && this._editing) {
+      let signature;
+      this._editing.refreshPresence = () => {
+        const ids = (data.delay_people || []).filter(isDropdown);
+        const snapshot = ids.map(eid => {
+          const entity = this._hass.states[eid];
+          return [eid, entity?.state, entity?.attributes?.options];
+        });
+        const next = JSON.stringify([snapshot, data.delay_mapping]);
+        if (signature === next) return;
+        signature = next;
+        this._renderPresence(presence, snapshot, data, changed);
+      };
+      this._editing.refreshPresence();
+    }
     const setEnts = (key, list) => {
       data[key] = list;
+      if (key === "delay_people") this._editing?.refreshPresence?.();
       changed.add(key);
       const field = root.querySelector(`[data-field="${key}"]`);
       if (field) {
@@ -2665,6 +2752,7 @@ const DEPENDS = {
   delay_mode:d=>d.delay_enabled,
   delay_entity:d=>d.delay_enabled&&d.delay_mode!=="presence",
   delay_people:d=>d.delay_enabled&&d.delay_mode!=="entity",
+  delay_mapping:d=>d.delay_enabled&&d.delay_mode!=="entity"&&d.delay_people?.some(isDropdown),
   delay_match:d=>d.delay_enabled&&d.delay_mode!=="entity",
   delay_latest:d=>d.delay_enabled,
   delay_minutes:d=>d.delay_enabled,

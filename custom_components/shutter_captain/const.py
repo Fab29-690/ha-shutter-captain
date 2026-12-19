@@ -9,7 +9,7 @@ from .close_delay import PRESENCE_DOMAINS
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.4.0"
+VERSION = "4.4.1"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -142,7 +142,7 @@ class Field:
     """
 
     key: str
-    kind: str  # bool | int | float | time | select | multiselect | entity | entities | text | daymonth
+    kind: str  # bool | int | float | time | select | multiselect | entity | entities | presence | text | daymonth
     default: Any = None
     options: tuple[str, ...] = ()
     min: float | None = None
@@ -492,6 +492,7 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("delay_mode", "select", "entity", options=("entity", "presence", "and", "or")),
         Field("delay_entity", "entity", None, optional=True),
         Field("delay_people", "entities", (), domains=PRESENCE_DOMAINS, optional=True),
+        Field("delay_mapping", "presence", None, optional=True),
         Field("delay_match", "select", "any", options=("any", "all")),
         Field("delay_latest", "time", "22:30:00"),
         Field("delay_minutes", "int", 0, min=0, max=240, step=1, unit="min"),

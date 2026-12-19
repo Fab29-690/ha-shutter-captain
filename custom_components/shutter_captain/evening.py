@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import UTC, datetime
+import logging
 
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.util import dt as dt_util
@@ -12,8 +13,12 @@ from . import close_delay as policy, coordination, operations, studio
 from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 class EveningMixin:
     def _init_delay(self):
+        self._presence_events = {}
         self._cycle = None
         self._delay_timer = None
         self._delay_due = None
@@ -58,7 +63,8 @@ class EveningMixin:
         return {
             k: list(v) if isinstance(v, tuple) else v
             for k, v in self.cfg.items()
-            if k.startswith("delay_") or k in ("cover_entity", "down_mode", "close1_entity")
+            if (k.startswith("delay_") or k in ("cover_entity", "down_mode", "close1_entity"))
+            and not (k in ("delay_mapping", "delay_absent") and not v)  # Keep 4.4.0 evening snapshots compatible.
         }
 
     def _delay_store(self):
@@ -86,8 +92,15 @@ class EveningMixin:
             ids.add(self.cfg["delay_entity"])
         return sorted(ids)
 
+    def _delay_value(self, eid, source):
+        value = getattr(source, "state", None)
+        if eid.startswith(policy.SELECT_PREFIXES) and eid in (self.cfg["delay_people"] or ()):
+            if value not in policy.options(source):
+                return None
+        return value
+
     def _signals(self, previous=None):
-        states = {e: getattr(self.hass.states.get(e), "state", None) for e in self._delay_ids()}
+        states = {e: self._delay_value(e, self.hass.states.get(e)) for e in self._delay_ids()}
         if previous:
             states.update(previous)
         return policy.signals(self.cfg, states)
@@ -103,23 +116,64 @@ class EveningMixin:
         if self._delay_stopped:
             return
         eid = event.data["entity_id"]
-        old = getattr(event.data.get("old_state"), "state", None)
-        new = getattr(event.data.get("new_state"), "state", None)
+        old = self._delay_value(eid, event.data.get("old_state"))
+        new = self._delay_value(eid, event.data.get("new_state"))
         if old == new:
             return
+        mapping = self.cfg.get("delay_mapping")
+        before = policy.present(eid, old, mapping)
+        after = policy.present(eid, new, mapping)
+        member = eid in (self.cfg["delay_people"] or ())
         arrival = (
-            eid in (self.cfg["delay_people"] or ())
-            and policy.present(eid, old) is False
-            and policy.present(eid, new) is True
-            and self._signals({eid: old}).presence is False
+            member and before is False and after is True
+            and self._signals({eid: old}).presence is False and self._signals().presence is True
+            and self._delay_value(eid, self.hass.states.get(eid)) == new
         )
+        detail = None
+        if member and eid.startswith(policy.SELECT_PREFIXES):
+            transition = "arrival" if before is False and after is True else (
+                "departure" if before is True and after is False else "none"
+            )
+            detail = dict(previous=before, transition=transition)
+            self._presence_events[eid] = detail
+            if transition == "arrival":
+                detail["suppressed"] = self._arrival_block(arrival)
+            if before is not after:
+                _LOGGER.debug("Close delay %s source %s: %s -> %s (%s)", self.cover_entity, eid,
+                              before, after, detail.get("suppressed") or transition)
+            if before is after and eid != self.cfg.get("delay_entity"):
+                self.hub.async_update()
+                return
         if self._delay_busy:
             self._delay_changed_while_busy = True
             if self.delay_pending and self._signals().hold:
                 self._cycle.release = None
                 self._changed()
         await self.async_check_delay(arrival=arrival)
+        if arrival and detail and not detail.get("suppressed") and self._delay_status != "reopened":
+            detail["suppressed"] = "movement_guard"
         self.hub.async_update()
+
+    def _arrival_block(self, arrival):
+        """Explain the input event without granting movement authority."""
+        cycle = self._cycle
+        if not arrival:
+            return "no_aggregate_arrival"
+        if not self.cfg["delay_reopen"]:
+            return "reopen_disabled"
+        if not cycle or cycle.phase != "closed" or not cycle.confirmed:
+            return "no_confirmed_close"
+        if dt_util.now().timestamp() >= cycle.latest:
+            return "deadline"
+        if self._delay_busy:
+            return "busy"
+        if not self._signals().hold:
+            return "hold_inactive"
+        if self.hub.sun_position()[1] >= 0:
+            return "daylight"
+        if self._manual_active() or self.paused or not self.auto_up or not self.auto_down or not self.hub.active:
+            return "automation_blocked"
+        return None
 
     def _stop_delay_timer(self):
         self._delay_due = None
@@ -377,6 +431,25 @@ class EveningMixin:
                 # A fresh signal may have cancelled the queued command or reset the grace timer.
                 if self.delay_pending and not self._delay_stopped:
                     self._arm_delay(dt_util.now().timestamp() + 0.1)
+
+    def presence_diagnostics(self):
+        result = {}
+        mapping = self.cfg.get("delay_mapping") or {}
+        for eid in policy.select_ids(self.cfg):
+            source = self.hass.states.get(eid)
+            values = policy.options(source)
+            rows = mapping.get(eid, {})
+            result[eid] = {
+                "state": getattr(source, "state", None),
+                "mapping": rows,
+                "presence": policy.present(eid, self._delay_value(eid, source), mapping),
+                "removed": sorted(set(rows) - set(values)) if values else [],
+                "unmapped": [v for v in values if v not in rows],
+                "automation_status": self._delay_status,
+                "reason": self.reason,
+                **self._presence_events.get(eid, {}),
+            }
+        return result
 
     def delay_info(self):
         now = dt_util.now()

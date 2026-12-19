@@ -153,7 +153,8 @@ const SHUTTER = {
   delay_enabled: ["Schließverzögerung aktivieren", "Enable close delay", "Hält die aktuelle Position ab dem regulären Schließimpuls. Sicherheit und Handbetrieb haben Vorrang.", "Hold the current position from the regular closing trigger. Safety and manual control take priority."],
   delay_mode: ["Offen halten bei", "Hold open when"],
   delay_entity: ["Entität zum Offenhalten", "Hold entity", "Zum Beispiel die Weihnachtsbeleuchtung. Ein unbekannter Zustand zählt nicht als aktiv.", "For example, the Christmas lights. Unknown states do not count as active."],
-  delay_people: ["Anwesenheit erkennen über", "Presence sources", "Personen, Tracker, Gruppen, Zonen oder Belegungssensoren auswählen.", "Select people, trackers, groups, zones or occupancy sensors."],
+  delay_people: ["Anwesenheit erkennen über", "Presence sources", "Personen, Tracker, Gruppen, Zonen, Belegungssensoren oder mehrere Auswahllisten (input_select, select) wählen.", "Select people, trackers, groups, zones, occupancy sensors or multiple dropdowns (input_select, select)."],
+  delay_mapping: ["Zustandszuordnung", "State mapping", "Jede Option einzeln zuordnen. Ignorierte und neue Optionen zählen als unbekannt und lösen keine Heimkehr aus.", "Assign each option individually. Ignored and new options are unknown and cannot trigger an arrival."],
   delay_match: ["Anwesenheit gilt für", "Presence requires"],
   delay_latest: ["Spätestens schließen", "Latest closing time", "Zeiten vor 12 Uhr gelten für den Folgemorgen. Eine Sperre kann die Fahrt verhindern.", "Times before noon refer to the following morning. A safety lock can prevent movement."],
   delay_minutes: ["Nachlauf nach Ende der Bedingung", "Delay after hold ends", "0 schließt sofort. Bei erneuter Aktivität beginnt die Wartezeit von vorn.", "0 closes immediately. Renewed activity resets the countdown."],
@@ -355,7 +356,7 @@ function build(i) {
     window: ["window_profile", "window_entity", "tilt_entity", "window_action", "window_open_level", "window_tilt_level", "lockout", "vent_on_close", "drive_after_close", "window_open_delay", "window_close_delay", "vent_level"],
     sun: ["sun_mode", "sun_level", "sun_tilt", "azimuth", "azimuth_range", "out_temp_entity", "out_temp_setpoint", "out_temp_hyst", "in_temp_entity", "in_temp_setpoint", "in_temp_hyst", "light_entity", "light_setpoint", "light_hyst", "keep_sun", "sun_start_delay", "sun_end_delay", "sun_month_from", "sun_month_to", "forecast_temp", "weather_conditions", "heat_protection", "heat_temp"],
     conditions: ["cond_mode", "cond_logic", "cond1_entity", "cond1_op", "cond1_value", "cond2_entity", "cond2_op", "cond2_value", "cond_level"],
-    close_delay: ["delay_enabled","delay_mode","delay_entity","delay_people","delay_match","delay_latest","delay_minutes","delay_period","delay_reopen","delay_level"],
+    close_delay: ["delay_enabled","delay_mode","delay_entity","delay_people","delay_mapping","delay_match","delay_latest","delay_minutes","delay_period","delay_reopen","delay_level"],
     stages: ["close1_entity", "close1_from", "close2_enabled", "close2_level", "close2_tilt", "close2_lux", "close2_lux_entity", "close2_lux_minutes", "close2_entity", "close2_from", "close2_logic", "open2_enabled", "open1_level", "open2_lux", "open2_lux_entity", "open2_lux_minutes", "open2_entity", "open2_from", "open2_logic"],
     positions: ["privacy_level", "my_level", "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity"],
     extra: ["lamp_entity", "lamp_brightness", "late_close", "summer_no_close", "xmas", "xmas_level", "intermediate", "intermediate_level", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost"],
@@ -365,6 +366,11 @@ function build(i) {
   const subSteps = {};
   for (const [s, keys] of Object.entries(shutterSections)) subSteps[s] = { title: SECTION_TITLES[s][i], ...fieldBlock(SHUTTER, keys) };
 
+  subSteps.presence_mapping = {
+    title: ["Zustandszuordnung","State mapping"][i],
+    description: ["{entity} · {count} verfügbare Optionen. Jeden Wert nur einmal wählen. Nicht gewählte und ignorierte Werte bleiben unbekannt. Bei fehlenden Optionen bleiben gespeicherte Zuordnungen erhalten.","{entity} · {count} available options. Assign each value once. Unselected and ignored values remain unknown. Missing options keep their saved mappings."][i],
+    data: {home:["Anwesend","Home"][i],away:["Abwesend","Away"][i],ignore:["Ignorieren","Ignore"][i]},
+  };
   const sel = (table) => ({ options: Object.fromEntries(Object.entries(table).map(([k, v]) => [k, v[i]])) });
   const entity = {};
   for (const [platform, items] of Object.entries(ENTITIES)) {
@@ -388,7 +394,7 @@ function build(i) {
         initiate_flow: { user: ["Rollladen hinzufügen", "Add shutter"][i] },
         entry_type: ["Rollladen", "Shutter"][i],
         step: subSteps,
-        error: { invalid_delay: ["Bitte die für den gewählten Modus benötigten Entitäten auswählen.", "Select the entities required for this mode."][i], already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
+        error: { invalid_delay: ["Bitte Entitäten und Zustandszuordnungen prüfen.", "Check the selected entities and state mappings."][i], presence_conflict: ["Bitte jede verfügbare Option nur einmal zuordnen.", "Assign each available option only once."][i], already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
         abort: { reconfigure_successful: ["Rollladen gespeichert.", "Shutter saved."][i] },
       },
     },

@@ -1,4 +1,4 @@
-# Shutter Captain 4.4.0
+# Shutter Captain 4.4.1
 
 ## Einrichtungsassistent
 
@@ -64,3 +64,7 @@ Alle fünf Schalter sind anfangs aus. Beide Integrationen funktionieren weiterhi
 [Konfiguration und Ablauf](CLOSE-DELAY.md) · [Configuration and timing](CLOSE-DELAY.md#english)
 
 Der Gerätestatus und die Analyse enthalten bei eingeschalteter Funktion das Attribut `close_delay`. Die neue Option gehört zum jeweiligen Rollladen. Sie benötigt weder Captain Connect noch eine separate Automation.
+
+## 4.4.1 · Hausstatus
+
+Unter **Rollläden → Bearbeiten → Schließverzögerung** einen Modus mit Anwesenheit wählen. Bei **Anwesenheit erkennen über** können mehrere Auswahllisten mit Personen und Sensoren kombiniert werden. Der Editor zeigt für jede Liste den aktuellen Zustand und die Auswertung der noch nicht gespeicherten Zuordnung. Erst **Speichern** übernimmt die Regel. [Beispiel mit input_select.hausstatus](CLOSE-DELAY.md#deutsch)

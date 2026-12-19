@@ -447,6 +447,7 @@
             "delay_mode": "Hold open when",
             "delay_entity": "Hold entity",
             "delay_people": "Presence sources",
+            "delay_mapping": "State mapping",
             "delay_match": "Presence requires",
             "delay_latest": "Latest closing time",
             "delay_minutes": "Delay after hold ends",
@@ -457,7 +458,8 @@
           "data_description": {
             "delay_enabled": "Hold the current position from the regular closing trigger. Safety and manual control take priority.",
             "delay_entity": "For example, the Christmas lights. Unknown states do not count as active.",
-            "delay_people": "Select people, trackers, groups, zones or occupancy sensors.",
+            "delay_people": "Select people, trackers, groups, zones, occupancy sensors or multiple dropdowns (input_select, select).",
+            "delay_mapping": "Assign each option individually. Ignored and new options are unknown and cannot trigger an arrival.",
             "delay_latest": "Times before noon refer to the following morning. A safety lock can prevent movement.",
             "delay_minutes": "0 closes immediately. Renewed activity resets the countdown.",
             "delay_period": "Uses the seasons defined in settings.",
@@ -596,10 +598,20 @@
             "sun_keep_height": "Only the slats move to the sun protection tilt.",
             "tilt_after_height": "Many KNX actuators reset the angle after a height move. The angle is sent after 3 minutes at the latest."
           }
+        },
+        "presence_mapping": {
+          "title": "State mapping",
+          "description": "{entity} · {count} available options. Assign each value once. Unselected and ignored values remain unknown. Missing options keep their saved mappings.",
+          "data": {
+            "home": "Home",
+            "away": "Away",
+            "ignore": "Ignore"
+          }
         }
       },
       "error": {
-        "invalid_delay": "Select the entities required for this mode.",
+        "invalid_delay": "Check the selected entities and state mappings.",
+        "presence_conflict": "Assign each available option only once.",
         "already_configured": "This cover is already configured.",
         "invalid_day_month": "Please use DD.MM., e.g. 01.05."
       },

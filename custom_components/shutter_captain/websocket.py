@@ -60,6 +60,10 @@ def _load_labels(language: str) -> dict[str, Any]:
 
 def coerce(field: Field, value: Any) -> Any:
     """Validate and convert one value coming from the panel."""
+    if field.kind == "presence":
+        if not close_delay.valid_mapping(value):
+            raise vol.Invalid("invalid_delay")
+        return value
     if field.kind == "entities":
         values = value if isinstance(value, list) else [v.strip() for v in str(value or "").split(",")]
         return [v for v in values if isinstance(v, str) and "." in v]
@@ -121,7 +125,7 @@ async def ws_get_config(
         {
             "subentry_id": sub.subentry_id,
             "title": sub.title,
-            "data": {**SHUTTER_DEFAULTS, **sub.data},
+            "data": close_delay.upgrade({**SHUTTER_DEFAULTS, **sub.data}, hass.states.get),
         }
         for sub in entry.subentries.values()
         if sub.subentry_type == SUBENTRY_SHUTTER

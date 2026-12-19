@@ -249,7 +249,7 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
     async def _step(
         self, step: str, nxt: str | None, user_input: dict[str, Any] | None
     ) -> SubentryFlowResult:
-        fields = SHUTTER_SECTIONS[step]
+        fields = [f for f in SHUTTER_SECTIONS[step] if f.kind != "presence"]
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = clean(fields, user_input)
@@ -259,6 +259,10 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
                 errors = self._check_cover(data["cover_entity"])
             if not errors:
                 self._data.update(data)
+                if step == "close_delay" and data["delay_enabled"] and data["delay_mode"] != "entity":
+                    self._data = close_delay.upgrade(self._data, self.hass.states.get)
+                    self._pending_sources = close_delay.select_ids(self._data)
+                    return await self.async_step_presence_mapping()
                 if nxt is None:
                     return self._finish()
                 return await getattr(self, f"async_step_{nxt}")()
@@ -297,6 +301,37 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
     async def async_step_close_delay(self, user_input=None) -> SubentryFlowResult:
         """Optional evening hold and arrival settings."""
         return await self._step("close_delay", "stages", user_input)
+
+    async def async_step_presence_mapping(self, user_input=None) -> SubentryFlowResult:
+        """One form per dropdown, preserving mappings for temporarily missing values."""
+        if not self._pending_sources:
+            return await self.async_step_stages()
+        eid = self._pending_sources[0]
+        options = close_delay.options(self.hass.states.get(eid))
+        mapping = self._data.get("delay_mapping") or {}
+        rows = mapping.get(eid, {})
+        errors = {}
+        choices = ("home", "away", "ignore")
+        if user_input is not None:
+            try:
+                updated = close_delay.assign_options(rows, options, user_input)
+            except ValueError:
+                errors["base"] = "presence_conflict"
+            else:
+                self._data["delay_mapping"] = {**mapping, eid: updated}
+                self._pending_sources.pop(0)
+                return await self.async_step_presence_mapping()
+        schema = {}
+        if options:
+            for role in choices:
+                current = [v for v in options if rows.get(v) == role]
+                schema[vol.Optional(role, description={"suggested_value": current})] = selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=options, multiple=True)
+                )
+        return self.async_show_form(
+            step_id="presence_mapping", data_schema=vol.Schema(schema), errors=errors,
+            description_placeholders={"entity": eid, "count": str(len(options))},
+        )
 
     async def async_step_stages(self, user_input=None) -> SubentryFlowResult:
         """Closing stages."""

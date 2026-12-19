@@ -24,7 +24,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import logic, operations, outlook, studio
+from . import close_delay, logic, operations, outlook, studio
 from .connect import CaptainConnect, ConnectManager
 from .const import (
     ALARMS,
@@ -101,10 +101,15 @@ class ShutterHub:
         )
         saved_shutters: dict[str, Any] = stored.get("shutters", {})
 
-        for subentry_id, subentry in self.entry.subentries.items():
+        for subentry_id, subentry in list(self.entry.subentries.items()):
             if subentry.subentry_type != SUBENTRY_SHUTTER:
                 continue
-            cfg = {**SHUTTER_DEFAULTS, **subentry.data}
+            # Freeze only the preview's known options, before the entry reload listener is attached.
+            previous = subentry.data
+            upgraded = close_delay.upgrade(previous, self.hass.states.get)
+            if upgraded is not previous:
+                self.hass.config_entries.async_update_subentry(self.entry, subentry, data=upgraded)
+            cfg = {**SHUTTER_DEFAULTS, **upgraded}
             ctrl = ShutterController(self, subentry_id, subentry.title, cfg)
             ctrl.restore(saved_shutters.get(subentry_id, {}))
             self.shutters[subentry_id] = ctrl

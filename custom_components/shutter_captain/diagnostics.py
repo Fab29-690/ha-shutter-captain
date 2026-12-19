@@ -45,7 +45,12 @@ async def async_get_config_entry_diagnostics(
         "flags": hub.flags,
         "summary": hub.summary(),
         "shutters": {
-            sid: {"config": ctrl.cfg, "runtime": ctrl.as_store(), "info": ctrl.info()}
+            sid: {
+                "config": ctrl.cfg,
+                "runtime": ctrl.as_store(),
+                "info": ctrl.info(),
+                "presence": ctrl.presence_diagnostics(),
+            }
             for sid, ctrl in hub.shutters.items()
         },
     }

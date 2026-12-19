@@ -8,11 +8,63 @@ from math import isfinite
 import re
 
 CATCH_UP_SECONDS = 90 * 60
-PRESENCE_DOMAINS = ("person", "device_tracker", "binary_sensor", "input_boolean", "group", "zone")
+SELECT_PREFIXES = ("input_select.", "select.")
+PRESENCE_DOMAINS = ("person", "device_tracker", "binary_sensor", "input_boolean", "group", "zone",
+                    "input_select", "select")
+RESERVED = ("unknown", "unavailable")
+
+
+def select_ids(cfg):
+    return [e for e in cfg.get("delay_people") or () if isinstance(e, str) and e.startswith(SELECT_PREFIXES)]
+
+
+def options(source):
+    raw = getattr(source, "attributes", {}).get("options")
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [v for v in raw if isinstance(v, str) and v and v not in RESERVED]
+
+
+def upgrade(cfg, get_state):
+    """Snapshot the single-helper 4.4.1 preview, never infer the meaning of future values."""
+    raw = cfg.get("delay_absent")
+    ids = select_ids(cfg)
+    if (cfg.get("delay_mapping") is None and isinstance(raw, str) and raw
+            and len(ids) == 1 and ids[0].startswith("input_select.")):
+        away = {v.strip() for v in raw.split(",") if v.strip()}
+        choices = options(get_state(ids[0]))
+        if away and away.issubset(choices):
+            mapping = {v: "away" if v in away else "home" for v in choices}
+            return {**cfg, "delay_mapping": {ids[0]: mapping}}
+    return cfg
+
+
+def assign_options(rows, available, groups):
+    """Merge a native configuration form without erasing unavailable options."""
+    updated = {key: value for key, value in rows.items() if key not in available}
+    for role in ("home", "away", "ignore"):
+        for value in groups.get(role) or ():
+            if value not in available or value in updated:
+                raise ValueError("presence_conflict")
+            updated[value] = role
+    return updated
+
+
+def valid_mapping(mapping):
+    """Each option is a unique dictionary key with one classification."""
+    return mapping is None or isinstance(mapping, dict) and all(
+        isinstance(eid, str) and re.fullmatch(r"(?:input_select|select)\.[a-z0-9_]+", eid)
+        and isinstance(rows, dict) and all(
+            isinstance(k, str) and k and k not in RESERVED and v in ("home", "away", "ignore")
+            for k, v in rows.items()
+        ) for eid, rows in mapping.items()
+    )
 
 
 def valid(cfg):
     """Shared cross-field validation for subentries, panel edits and imports."""
+    if not valid_mapping(cfg.get("delay_mapping")):
+        return False
     if not cfg.get("delay_enabled") or cfg.get("device_type", "shutter") != "shutter":
         return True
     mode = cfg.get("delay_mode")
@@ -56,9 +108,12 @@ def deadline(now, clock):
     raise ValueError("Invalid local deadline")
 
 
-def present(entity, state):
+def present(entity, state, mapping=None):
     if not state or state in ("unknown", "unavailable"):
         return None
+    if entity.startswith(SELECT_PREFIXES):
+        row = (mapping or {}).get(entity, {})
+        return {"home": True, "away": False}.get(row.get(state))
     if entity.startswith("zone."):
         try:
             n = float(state)
@@ -80,6 +135,7 @@ class Signals:
     presence: bool | None
     hold: bool
     reason: str
+    uncertain: bool = False
 
 
 def signals(cfg, states):
@@ -90,7 +146,8 @@ def signals(cfg, states):
         if raw in (None, "unknown", "unavailable")
         else raw in ("on", "home", "true", "1", "open", "opened", "playing")
     )
-    people = [present(e, states.get(e)) for e in cfg.get("delay_people") or []]
+    ids = cfg.get("delay_people") or []
+    people = [present(e, states.get(e), cfg.get("delay_mapping")) for e in ids]
     every = cfg["delay_match"] == "all"
     if not people:
         home = None
@@ -109,7 +166,12 @@ def signals(cfg, states):
         if hold
         else ("unknown" if missing else "clear")
     )
-    return Signals(on, home, hold, reason)
+    # Do not interpret an indeterminate selector as departure. A definite AND veto still wins.
+    uncertain = (
+        mode != "entity" and home is None and not hold and not (mode == "and" and on is False)
+        and any(e.startswith(SELECT_PREFIXES) and value is None for e, value in zip(ids, people, strict=True))
+    )
+    return Signals(on, home, hold, reason, uncertain)
 
 
 @dataclass
@@ -167,7 +229,7 @@ def decide(c, inputs, now, minutes, *, arrival=False, dark=False):
         return "closed", None
     if ts >= c.latest:
         return "deadline", None
-    if inputs.hold:
+    if inputs.hold or inputs.uncertain:
         return "hold", None
     # Grace applies only when a previously active hold ends, never to an initially clear evening.
     due = min(c.latest, c.release if c.release is not None else ts + minutes * 60)

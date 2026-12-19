@@ -157,6 +157,181 @@ def test_hold_release_grace_and_late_close(env):
     asyncio.run(run(env))
 
 
+HOUSE = "input_select.hausstatus"
+OPTIONS = ["Zuhause", "Gäste", "Urlaub", "Abwesend"]
+
+
+MAPPING = {HOUSE: dict(zip(OPTIONS, ("home", "home", "away", "away"), strict=True))}
+SECOND = "select.controller"
+OTHER = {**MAPPING, SECOND: {"Zuhause": "away", "x, y": "home", "pause": "ignore"}}
+
+
+def test_native_assignment_conflict_and_removed_values():
+    with pytest.raises(ValueError, match="presence_conflict"):
+        policy.assign_options({}, OPTIONS, {"home": ["Gäste"], "away": ["Gäste"]})
+    with pytest.raises(ValueError, match="presence_conflict"):
+        policy.assign_options({}, OPTIONS, {"away": ["not in options"]})
+    groups = {"home": ["Gäste", "Zuhause"], "away": ["Urlaub"], "ignore": ["Abwesend"]}
+    result = policy.assign_options({"missing": "home"}, OPTIONS, groups)
+    assert result == {**MAPPING[HOUSE], "Abwesend": "ignore", "missing": "home"}
+
+
+def test_select_restart_does_not_count_as_arrival(env):
+    async def run(d):
+        c = d.c
+        c.cfg.update(delay_people=[SECOND], delay_mode="presence", delay_mapping=OTHER, delay_reopen=True)
+        choices = list(OTHER[SECOND])
+        old = d.states[SECOND] = house_source("Zuhause", choices)
+        await c.async_scheduled("down")
+        d.feedback(0)
+        fresh = hub.ShutterController(d.h, "a", "Door", c.cfg)
+        fresh._opt = c._opt
+        fresh.restore(c.as_store())
+        new = d.states[SECOND] = house_source("x, y", choices)
+        await fresh._delay_input(NS(data=dict(entity_id=SECOND, old_state=old, new_state=new)))
+        assert fresh.presence_diagnostics()[SECOND]["suppressed"] == "no_confirmed_close"
+        d.send.assert_awaited_once()
+
+    asyncio.run(run(env))
+
+
+def test_preview_upgrade():
+    cfg = dict(BASE, delay_mode="and", delay_people=[HOUSE], delay_absent="Urlaub, Abwesend")
+    source = NS(attributes={"options": OPTIONS})
+    migrated = policy.upgrade(cfg, {HOUSE: source}.get)
+    assert migrated["delay_mapping"] == MAPPING
+    assert policy.upgrade(migrated, lambda _: None) == migrated
+    assert policy.upgrade(cfg, lambda _: None) == cfg
+    assert policy.upgrade(BASE, lambda _: None) == BASE
+
+
+@pytest.mark.parametrize("bad", [
+    {HOUSE: {"A": ["home", "away"]}}, {HOUSE: {"B": "bad"}}, {HOUSE: {"unknown": "home"}},
+    {"person.a": {"A": "home"}}, {SECOND: []}, "invalid",
+])
+def test_invalid_mapping(bad):
+    assert not policy.valid(dict(BASE, delay_mapping=bad))
+    with patch.object(hub.ws.vol, "Invalid", ValueError), pytest.raises(ValueError, match="invalid_delay"):
+        hub.ws.coerce(hub.ws.SHUTTER_FIELDS["delay_mapping"], bad)
+
+
+@pytest.mark.parametrize("state,expected", [
+    ("Zuhause", True), ("Gäste", True), ("Urlaub", False), ("Abwesend", False),
+    ("new", None), ("unknown", None), ("unavailable", None), (None, None),
+])
+def test_custom_states(state, expected):
+    assert policy.present(HOUSE, state, MAPPING) is expected
+    assert policy.present(SECOND, "Zuhause", OTHER) is False
+    assert policy.present(SECOND, "pause", OTHER) is None
+    assert policy.present(SECOND, "x, y", OTHER) is True
+
+
+def test_mixed_presence():
+    cfg = dict(BASE, delay_mode="and", delay_people=[HOUSE, SECOND, "person.a", "binary_sensor.a"],
+               delay_mapping=OTHER)
+    assert policy.valid(cfg)
+    assert hub.ws.coerce(hub.ws.SHUTTER_FIELDS["delay_mapping"], OTHER) == OTHER
+    states = {HOUSE: "Gäste", SECOND: "Zuhause", "person.a": "not_home",
+              "binary_sensor.a": "on", "light.tree": "on"}
+    assert policy.signals(cfg, states).hold
+    cfg["delay_match"] = "all"
+    assert policy.signals(cfg, states).presence is False
+    states.update({SECOND: "x, y", "person.a": "home"})
+    assert policy.signals(cfg, states).hold
+    states["light.tree"] = "off"
+    assert not policy.signals(cfg, states).hold
+    assert policy.signals(dict(cfg, delay_mode="or"), states).hold
+    states[SECOND] = "pause"
+    assert policy.signals(cfg, states).presence is None
+    assert not policy.signals(cfg, states).uncertain
+    assert policy.signals(dict(cfg, delay_mode="presence"), states).uncertain
+
+
+def house_source(value, choices=OPTIONS):
+    return NS(state=value, attributes={"options": choices})
+
+
+async def house_change(d, value, choices=OPTIONS):
+    old = d.states.get(HOUSE)
+    new = d.states[HOUSE] = house_source(value, choices)
+    await d.c._delay_input(NS(data=dict(entity_id=HOUSE, old_state=old, new_state=new)))
+
+
+def test_house_status_dispatch(env):
+    async def run(d):
+        c = d.c
+        assert "delay_mapping" not in c._delay_key()
+        c.cfg.update(delay_people=[HOUSE], delay_mapping=MAPPING,
+                     delay_mode="and", delay_reopen=True, delay_level=75)
+        assert c._delay_ids() == [HOUSE, "light.tree"]
+        d.states[HOUSE] = house_source("Zuhause")
+        await c.async_scheduled("down")
+        await house_change(d, "Gäste")
+        await house_change(d, "new", [*OPTIONS, "new"])
+        assert c.presence_diagnostics()[HOUSE]["unmapped"] == ["new"]
+        assert c._signals().presence is None
+        d.send.assert_not_awaited()
+        await house_change(d, "Urlaub")
+        d.feedback(0)
+        for value in ("Abwesend", "unavailable", "Zuhause", "Urlaub", "Abwesend"):
+            await house_change(d, value)
+        d.send.assert_awaited_once()
+        await house_change(d, "Gäste")
+        assert c.presence_diagnostics()[HOUSE]["transition"] == "arrival"
+        assert c.presence_diagnostics()[HOUSE]["suppressed"] is None
+        await house_change(d, "Zuhause")
+        assert [x.args[2]["position"] for x in d.send.await_args_list] == [0, 75]
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("block", ["manual", "deadline", "auto_up", "unknown"])
+def test_house_status_no_reopening(env, block):
+    async def run(d):
+        c = d.c
+        c.cfg.update(delay_people=[HOUSE], delay_mapping=MAPPING, delay_mode="presence", delay_reopen=True)
+        d.states[HOUSE] = house_source("Urlaub")
+        await c.async_scheduled("down")
+        d.feedback(0)
+        if block == "manual":
+            c.manual = True
+        elif block == "deadline":
+            d.now = START.replace(hour=22, minute=30)
+        elif block == "auto_up":
+            c.auto_up = False
+        else:
+            await house_change(d, "unknown")
+        await house_change(d, "Zuhause")
+        d.send.assert_awaited_once()
+    asyncio.run(run(env))
+
+
+def test_house_status_restart_and_removed_option(env):
+    import json
+
+    async def run(d):
+        c = d.c
+        c.cfg.update(delay_people=[HOUSE], delay_mapping=MAPPING, delay_mode="presence")
+        d.states[HOUSE] = house_source("Zuhause")
+        await c.async_scheduled("down")
+        await house_change(d, "Zuhause", ["Gäste"])
+        report = c.presence_diagnostics()[HOUSE]
+        assert "Zuhause" in report["removed"] and report["presence"] is None
+        saved = json.loads(json.dumps(c.as_store()))
+        fresh = hub.ShutterController(d.h, "a", "Door", json.loads(json.dumps(c.cfg)))
+        fresh._opt = c._opt
+        fresh.restore(saved)
+        assert fresh.delay_pending and fresh.cfg["delay_mapping"] == MAPPING
+        assert fresh._presence_events == {}
+        await fresh.async_check_delay()
+        d.send.assert_not_awaited()
+        d.now = START.replace(hour=22, minute=30)
+        await fresh.async_check_delay()
+        d.send.assert_awaited_once()
+
+    asyncio.run(run(env))
+
+
 def test_arrival_and_departure(env):
     async def run(d):
         c = d.c

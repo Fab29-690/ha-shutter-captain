@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.1
+
+### Added
+
+- [Issue #1](https://github.com/Fab29-690/ha-shutter-captain/issues/1) · Use multiple Home Assistant `input_select` and `select` entities for Close Delay and arrival reopening without template binary sensors.
+- Discover options automatically and assign each value to Home, Away or Ignore per entity and shutter. Preview live states in the editor.
+
+### Improved
+
+- Detect conflicting assignments and highlight new or removed options. Unknown values cannot trigger an arrival or establish absence. The closing deadline and safety checks still apply.
+- Added per-source diagnostics and a [household status example](docs/CLOSE-DELAY.md#english).
+
 ## 4.4.0
 
 - [Presence and Close Delay](docs/CLOSE-DELAY.md) for shutters, based on [issue #1](https://github.com/Fab29-690/ha-shutter-captain/issues/1). Choose entity, presence, AND or OR, any or all sources, existing seasons, a grace period and a local deadline.

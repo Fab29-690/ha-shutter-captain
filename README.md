@@ -104,6 +104,8 @@ Everything can also be done in *Settings → Devices & services → Shutter Capt
 
 ### Presence and Close Delay
 
+**New in 4.4.1** · Add one or more `input_select` or `select` entities under **Presence sources**. For example, assign **Zuhause** and **Gäste** to Home and **Urlaub** and **Abwesend** to Away for `input_select.hausstatus`. New and ignored options remain unknown. No template binary sensor is required. [Issue #1 setup guide](docs/CLOSE-DELAY.md#english)
+
 Open **Shutters → Edit → Close Delay**. For example, keep a shutter at its current height while the garden lights are on and someone is home. Select **Entity AND presence**, choose the light and people, set **Latest closing time** to 22:30 and allow a five-minute delay. If everyone leaves at 22:28 the deadline still applies at 22:30. Choose **Christmas only** to reuse your Christmas dates.
 
 Close Delay and reopening are both off by default. Optional reopening needs a new arrival after sunset, confirmed automatic closure and a valid hold condition before the deadline. The editor and Analysis show the live state and times. Safety locks take priority. See [settings, timing and restart behaviour](docs/CLOSE-DELAY.md).

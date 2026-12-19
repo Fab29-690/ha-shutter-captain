@@ -31,7 +31,8 @@ data.rows[0].close_delay=states["sensor.one"].attributes.close_delay=delayExampl
 Object.assign(cfg.shutters[0].data,{delay_enabled:true,delay_mode:"and",delay_people:["person.a"],delay_entity:"light.tree",delay_latest:"00:15",delay_level:70,delay_reopen:true});
 cfg.shutter_schema.close_delay=[
   {key:"delay_enabled",kind:"bool"},{key:"delay_mode",kind:"select",options:["entity","presence","and","or"]},
-  {key:"delay_entity",kind:"entity",domains:[]},{key:"delay_people",kind:"entities",domains:["person"]},
+  {key:"delay_entity",kind:"entity",domains:[]},{key:"delay_people",kind:"entities",domains:["person","input_select","select"]},
+  {key:"delay_mapping",kind:"presence"},
   {key:"delay_latest",kind:"time"},{key:"delay_reopen",kind:"bool"},{key:"delay_level",kind:"int",unit:"%",min:0,max:100,step:1}
 ];
 let count=0;
@@ -96,6 +97,23 @@ const delaySection=s.querySelector('[data-section="close_delay"]');
 delaySection.open=true;
 if(!delaySection.textContent.includes("00:15 (+1)")||!delaySection.textContent.includes(lang==="de"?"Beide aktiv":"Both active"))fail.push(["delay status",lang,width]);
 const mode=delaySection.querySelector("[data-key=delay_mode]");
+state("input_select.hausstatus",{options:["Zuhause","Gäste","Abwesend","Urlaub"]},"Zuhause");
+const house=delaySection.querySelector("[data-ents-add=delay_people]");
+house.value="input_select.hausstatus";house.dispatchEvent(new Event("change"));
+const away=delaySection.querySelector("[data-field=delay_mapping]");
+const selectRole=(row,role)=>away.querySelectorAll(".presence-row")[row].querySelectorAll("button")[role].click();
+selectRole(0,0);selectRole(1,0);selectRole(2,1);selectRole(3,2);
+if(away.hidden||away.querySelectorAll(".chip.on").length!==4||away.querySelector("b").textContent!==(lang==="de"?"Anwesend":"Home"))fail.push("house status selection");
+state("input_select.hausstatus",{options:["Zuhause","Gäste","Urlaub","Neu"]},"Neu");
+p.hass={...p._hass,states};
+if(away.querySelectorAll(".presence-row").length!==5||away.querySelectorAll("button:disabled").length!==3||away.querySelector("b").textContent!==(lang==="de"?"Unbekannt":"Unknown"))fail.push("live options");
+state("select.office",{options:["A","B"]},"A");
+const second=delaySection.querySelector("[data-ents-add=delay_people]");
+second.value="select.office";second.dispatchEvent(new Event("change"));
+if(document.documentElement.scrollWidth>width+2)fail.push(["mapping overflow",width]);
+if(away.querySelectorAll(".presence-map").length!==2)fail.push("multiple dropdowns");
+for(const eid of ["select.office","input_select.hausstatus"])delaySection.querySelector(`[data-ents-del="${eid}"]`)?.click();
+if(!away.hidden)fail.push("house status cleanup");
 mode.value="entity";mode.dispatchEvent(new Event("change"));
 if(!delaySection.querySelector("[data-field=delay_people]").hidden||!delaySection.querySelector("[data-field=delay_level]").hidden)fail.push("delay visibility");
 if(document.documentElement.scrollWidth>width+2)fail.push(["delay editor overflow",width]);
