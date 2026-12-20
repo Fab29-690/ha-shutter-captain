@@ -349,7 +349,7 @@ def solar(c, wanted, heat, elevation, front, extra):
     return wanted
 
 
-async def apply_rules(c):
+async def apply_rules(c, *, day_guard=None):
     """One dispatch per target, with another guard at the service queue."""
     now = dt_util.now()
     hub = c.hub
@@ -391,7 +391,9 @@ async def apply_rules(c):
         return True
     if mode == "cinema" and old != mode:
         c._cinema_back = c.position
-    if await c._move(level, reason="studio_" + mode):
+    if day_guard and mode != "wake":
+        return False
+    if await c._move(level, reason="studio_" + mode, partner_guard=day_guard):
         if mode in ("away_open", "away_close", "night", "learned"):
             state = (
                 STATE_UP

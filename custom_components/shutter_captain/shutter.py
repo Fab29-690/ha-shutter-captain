@@ -18,6 +18,7 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from . import coordination, logic, operations, studio
+from .day_runtime import DayMixin
 from .evening import EveningMixin
 from .const import (
     ALARM_PRIORITY,
@@ -112,7 +113,7 @@ def state_number(state: State | None) -> float | None:
         return None
 
 
-class ShutterController(EveningMixin):
+class ShutterController(EveningMixin, DayMixin):
     """Everything one shutter does on its own."""
 
     def __init__(self, hub: ShutterHub, subentry_id: str, title: str, cfg: dict[str, Any]) -> None:
@@ -126,6 +127,7 @@ class ShutterController(EveningMixin):
         self.name: str = cfg.get("name") or title
 
         self._init_delay()
+        self._init_day()
 
         # automation switches
         self.auto_up = True
@@ -202,6 +204,7 @@ class ShutterController(EveningMixin):
         if not data:
             return
         self._restore_delay(data.get("evening"))
+        self._restore_day(data.get("day_control"))
         self.auto_up = data.get("auto_up", True)
         self.auto_down = data.get("auto_down", True)
         self.auto_sun = data.get("auto_sun", True)
@@ -231,6 +234,7 @@ class ShutterController(EveningMixin):
     def as_store(self) -> dict[str, Any]:
         """Data for the hub's Store."""
         return {
+            **({"day_control": self._day_store()} if self._day_rules else {}),
             **({"evening": self._delay_store()} if self.delay_enabled else {}),
             "auto_up": self.auto_up,
             "auto_down": self.auto_down,
@@ -287,6 +291,7 @@ class ShutterController(EveningMixin):
                 async_track_state_change_event(self.hass, window_entities, self._on_window_change)
             )
         self._listen_delay()
+        self._listen_day()
         self._last_window = self.window_state()
         if lock := self.cfg.get("lock_entity"):
             self._unsubs.append(async_track_state_change_event(self.hass, [lock], self._on_lock_change))
@@ -338,6 +343,7 @@ class ShutterController(EveningMixin):
     def async_stop(self) -> None:
         """Cancel listeners and timers."""
         self._delay_stopped = True
+        self._stop_day_timer()
         self._stop_delay_timer()
         for unsub in self._unsubs:
             unsub()
@@ -755,8 +761,10 @@ class ShutterController(EveningMixin):
         else:
             await self.async_auto_close()
 
-    async def async_auto_open(self) -> None:
+    async def async_auto_open(self, *, day_guard=None):
         """Automatic opening in the morning."""
+        if day_guard is None and "up" in self._day_rules:
+            return await self.async_day_check("up")
         if not self.auto_up:
             self._set_reason("auto_up_off")
             return
@@ -772,30 +780,44 @@ class ShutterController(EveningMixin):
             self._set_reason("condition_no_open")
             return
         self._cancel_evening()
-        self._event_releases_manual()
+        if day_guard is None:
+            self._event_releases_manual()
         if self.cfg.get("open2_enabled") and self._stage_results("open2", dt_util.now(), False):
             # Opening stage 1: first only partly open; stage 2 opens fully later (lux, time, entity).
             level = min(int(self.cfg.get("open1_level", 30)), self._open_level())
+            moved = await self._apply(level, STATE_OPEN_PARTLY, reason="open_stage1", day_guard=day_guard)
+            if day_guard and not moved:
+                return False
             self._open1_at = dt_util.now()
             self._bright_since = None
-            await self._apply(level, STATE_OPEN_PARTLY, reason="open_stage1")
             self._lamp(False)
             await self.async_check_stages()
-            return
+            return True
         if (self.device_type == "shutter" and studio.device(self)["wake"]
                 and not studio.settings(self.hub)["test"] and not studio.guards(self, self._open_level())
                 and self.position < self._open_level() / 4):
             self._wake_start = dt_util.now().timestamp()
-            self.desired_level, self.desired_state = self._open_level(), STATE_UP
-            if await studio.apply_rules(self):
+            if not day_guard:
+                self.desired_level, self.desired_state = self._open_level(), STATE_UP
+            if await studio.apply_rules(self, day_guard=day_guard):
+                if day_guard:
+                    self.desired_level, self.desired_state = self._open_level(), STATE_UP
                 self._lamp(False)
-                return
-        await self._apply(self._open_level(), STATE_UP, reason="scheduled_open")
+                return True
+            if day_guard:
+                self._wake_start = None
+        moved = await self._apply(self._open_level(), STATE_UP, reason="scheduled_open", day_guard=day_guard)
+        if day_guard and not moved:
+            return False
         self._lamp(False)
         await self.async_evaluate_sun()
 
-    async def async_auto_close(self) -> None:
+        return True
+
+    async def async_auto_close(self, *, day_guard=None):
         """Automatic closing in the evening."""
+        if day_guard is None and "down" in self._day_rules:
+            return await self.async_day_check("down")
         if not self.auto_down:
             self._set_reason("auto_down_off")
             return
@@ -807,8 +829,9 @@ class ShutterController(EveningMixin):
             self._set_reason("condition_no_close")
             return
         if await self._delay_trigger():
-            return
-        self._event_releases_manual()
+            return True
+        if not day_guard:
+            self._event_releases_manual()
         self._wake_start = None
         self._studio_mode = ""
         level, state = self._close_target()
@@ -816,24 +839,47 @@ class ShutterController(EveningMixin):
         if cond_mode == "half_close" and self.conditions_ok():
             # e.g. hot evening and someone at home: only partly closed for airing
             level, state, reason = int(self.cfg["cond_level"]), STATE_INTERMEDIATE, "condition_half_close"
-        await self._apply(level, state, vent=self.cfg["vent_on_close"], reason=reason)
+        moved = await self._apply(level, state, vent=self.cfg["vent_on_close"], reason=reason, day_guard=day_guard)
+        if day_guard and not moved:
+            return False
         self._stage1_at = dt_util.now()
         self._lamp(True)
         await self.async_check_stages()
 
-    async def async_late_close(self) -> None:
+        return True
+
+    async def async_late_close(self, *, day_guard=None):
         """Late close also respects the normal lockout and any active evening hold."""
         if not self.auto_down or not self.hub.active:
             return
+        if not day_guard and "down" in self._day_rules:
+            if not self._day_released("down"):
+                return await self.async_day_check("down", full=True)
+            if self._day_cycles["down"]["full"] or self._day_block("down"):
+                return
+
+            def day_guard():
+                return self._day_released("down") and not self._day_block("down")
         if await self._delay_trigger(full=True):
-            return
-        self._event_releases_manual()
-        await self._apply(
-            int(self.cfg["close_level"]), STATE_DOWN, reason="late_close"
+            return True
+        if not day_guard and "down" not in self._day_rules:
+            self._event_releases_manual()
+        return await self._apply(
+            int(self.cfg["close_level"]), STATE_DOWN, reason="late_close", day_guard=day_guard
         )
 
     async def async_full_close(self) -> None:
         """Intermediate position -> fully closed."""
+        if "down" in self._day_rules and not self._day_released("down"):
+            if self.day_intermediate:
+                await self.async_day_check(full=True)
+            elif self.desired_state == STATE_INTERMEDIATE:
+                await self.async_day_check("down", full=True)
+            return
+        if "down" in self._day_rules:
+            if self.delay_intermediate or self.desired_state == STATE_INTERMEDIATE:
+                await self.async_late_close()
+            return
         if self.delay_intermediate:
             await self._delay_trigger(full=True)
             return
@@ -928,6 +974,7 @@ class ShutterController(EveningMixin):
 
     async def async_command(self, action: str) -> None:
         """Group/panel command: open | close | sun_protect | auto."""
+        self._cancel_day()
         self._cancel_evening()
         if action == "auto":
             await self.async_resume()
@@ -987,6 +1034,7 @@ class ShutterController(EveningMixin):
 
     async def async_pause(self, minutes: int | None) -> None:
         """Hold the shutter where it is (minutes=None: until resumed)."""
+        self._cancel_day()
         self._cancel_evening()
         self.manual = True
         self.paused = True
@@ -999,6 +1047,8 @@ class ShutterController(EveningMixin):
 
     def set_auto(self, kind: str, value: bool) -> None:
         """Per-shutter automation switch."""
+        if kind in ("up", "down") and not value:
+            self._cancel_day(kind)
         if kind == "down" and not value:
             self._cancel_evening()
         setattr(self, f"auto_{kind}", value)
@@ -1031,6 +1081,7 @@ class ShutterController(EveningMixin):
         vent: bool = False,
         reason: str = "",
         delay_guard=None,
+        day_guard=None,
     ) -> bool | None:
         """Remember the automation target and drive there if nothing blocks it."""
         if tilt is None:
@@ -1042,6 +1093,24 @@ class ShutterController(EveningMixin):
         if current is not None and reason != "stage2" and self._keep_height(state):
             # Height unchanged: only the slats move; returns (window, lock) keep this height too.
             level = current
+        if day_guard is not None:
+            if not day_guard():
+                return False
+            direction = "up" if state in (STATE_UP, STATE_OPEN_PARTLY) else "down"
+            if current is None or abs(current - level) > self._tolerance():
+                if not await self._move(
+                    level, tilt, reason=reason, partner_guard=day_guard, day_direction=direction
+                ):
+                    return False
+            elif tilt is not None and self._has_tilt() and self.tilt != tilt:
+                # A slat-only rule must never enqueue an extra height command.
+                self._pending_tilt = tilt
+                if not await self._send_tilt(day_guard=day_guard):
+                    return False
+            self.desired_level, self.desired_state, self.desired_tilt = level, state, tilt
+            self.state, self.reason = state, reason
+            self._changed()
+            return True
         if delay_guard is not None:
             # Commit intent only after the queue has revalidated the very same decision.
             if not delay_guard() or self._keep_height(state):
@@ -1051,6 +1120,12 @@ class ShutterController(EveningMixin):
             self.desired_level, self.desired_state, self.desired_tilt = level, state, tilt
             self.state, self.reason = state, reason
             return True
+        if self.day_pending and reason in (
+            "lock_cleared", "privacy_off", "frost_lock_cleared", "frost_cleared",
+            "emergency_cleared", "alarm_cleared",
+        ):
+            await self.async_day_check()
+            return
         if self.delay_pending and reason in (
             "window_closed", "lock_cleared", "privacy_off", "resumed", "frost_lock_cleared",
             "frost_cleared", "emergency_cleared", "alarm_cleared",
@@ -1149,6 +1224,7 @@ class ShutterController(EveningMixin):
         reason: str | None = None,
         override_lockout: bool = False,
         partner_guard=None,
+        day_direction=None,
     ) -> bool:
         """Send the actual cover command. False = nothing sent (lock, lockout, cover missing)."""
         state = self.hass.states.get(self.cover_entity)
@@ -1156,6 +1232,7 @@ class ShutterController(EveningMixin):
             return False
         why = reason or self.reason
         if why in ("scene", "dashboard_manual", "my_button", "vent_button", "privacy_button"):
+            self._cancel_day()
             self._cancel_evening()
         elif self._cycle and self._cycle.target is not None and why != "delay_reopen":
             # Safety, contact and other movements supersede the original close.
@@ -1187,6 +1264,7 @@ class ShutterController(EveningMixin):
         self._expected = level
         self._command_until = dt_util.utcnow() + timedelta(seconds=self._opt("wait_time"))
         self._pending_tilt = tilt if tilt is not None and tilt >= 0 else None
+        self._tilt_day_direction = day_direction
         self._tilt_from_delay = (why or "").startswith("delay_")
         self._tilt_from_connect = (why or "").startswith("connect_")
         self._cancel_tilt_timer()
@@ -1270,6 +1348,13 @@ class ShutterController(EveningMixin):
                 return False
             if partner_guard is not None and (reached != level or domain != "cover" or not partner_guard()):
                 return False
+            if source in ("open_stage2", "stage2"):
+                direction = "up" if source == "open_stage2" else "down"
+                if direction in self._day_rules and (
+                    not self._day_released(direction) or self._blocked_for_stages(direction)
+                    or coordination.safety_blocks(self) or self.privacy_target() is not None
+                ):
+                    return False
             if source == "stage2" and self._cycle and (
                 self._cycle.phase != "closed" or self._blocked_for_stages()
                 or coordination.safety_blocks(self) or self.privacy_target() is not None
@@ -1277,6 +1362,9 @@ class ShutterController(EveningMixin):
                 return False
             if self.delay_pending and (source or "").startswith(("sun_", "connect_", "scheduled_close", "stage2")):
                 if source != "sun_heat_protect":
+                    return False
+            if self.day_pending and (source or "").startswith(("sun_", "cc3_", "connect_", "studio_")):
+                if source not in ("sun_heat_protect", "studio_wake"):
                     return False
             if source == "dashboard_manual" and (reached != level or not studio.manual_allowed(self, level)):
                 return False
@@ -1317,6 +1405,7 @@ class ShutterController(EveningMixin):
 
     def note_external_move(self, target: int) -> None:
         """A group cover moved this drive directly – a drive without feedback needs to know."""
+        self._cancel_day()
         self._cancel_evening()
         self._last_dispatched = (target, dt_util.utcnow().isoformat())
         if self.cfg.get("no_position"):
@@ -1410,7 +1499,7 @@ class ShutterController(EveningMixin):
         self._tilt_timer = None
         self.hass.async_create_task(self._send_tilt())
 
-    async def _send_tilt(self) -> None:
+    async def _send_tilt(self, *, day_guard=None):
         self._cancel_tilt_timer()
         tilt = self._pending_tilt
         if tilt is None:
@@ -1423,7 +1512,17 @@ class ShutterController(EveningMixin):
         if features & CoverEntityFeature.SET_TILT_POSITION:
             generation = self._verify_generation
 
+            direction = getattr(self, "_tilt_day_direction", None)
+
             def allowed():
+                if day_guard:
+                    return generation == self._verify_generation and day_guard()
+                if direction:
+                    return (
+                        generation == self._verify_generation and not self._delay_stopped
+                        and not self._blocked_for_stages(direction) and not coordination.safety_blocks(self)
+                        and self.privacy_target() is None
+                    )
                 if getattr(self, "_tilt_from_delay", False):
                     return (
                         generation == self._verify_generation and not self._delay_stopped
@@ -1438,9 +1537,12 @@ class ShutterController(EveningMixin):
                     and bool(operations.climate(self))
                 )
 
-            await self.hub.async_cover_call(
+            guarded = day_guard or direction or getattr(self, "_tilt_from_connect", False) or getattr(
+                self, "_tilt_from_delay", False
+            )
+            return await self.hub.async_cover_call(
                 "set_cover_tilt_position", {"entity_id": self.cover_entity, "tilt_position": tilt},
-                guard=allowed if getattr(self, "_tilt_from_connect", False) or getattr(self, "_tilt_from_delay", False) else None,
+                guard=allowed if guarded else None,
             )
 
     def _sun_tilt(self) -> int | None:
@@ -1538,6 +1640,7 @@ class ShutterController(EveningMixin):
         if old_pos is not None and int(old_pos) == pos:
             return
 
+        self._cancel_day()
         self._cancel_evening()
         if old is not None and old.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN) and not self.alarm:
             studio.manual(self, pos)
@@ -1639,6 +1742,11 @@ class ShutterController(EveningMixin):
     async def _window_closed(self) -> None:
         if self.emergency or self.alarm or self.fire_latched or self._manual_active() or not self.hub.active:
             self.hub.async_update()
+            return
+        if self.day_pending and not self.delay_pending:
+            self.pending = False
+            await self.async_day_check()
+            self._changed()
             return
         if self.delay_pending:
             self.pending = False
@@ -1809,7 +1917,7 @@ class ShutterController(EveningMixin):
             return
         if self._insect_back is not None:
             return
-        if self.delay_owns_drive and not (self.auto_sun and self.cfg["heat_protection"] and self._sun_wanted()[1]):
+        if (self.delay_owns_drive or self.day_pending) and not (self.auto_sun and self.cfg["heat_protection"] and self._sun_wanted()[1]):
             return
         try:
             if self.device_type == "shutter" and await studio.apply_rules(self):
@@ -2198,6 +2306,8 @@ class ShutterController(EveningMixin):
     async def _check_open_stage(self, now: datetime, bright: bool) -> bool:
         """Opening stage 2: from the partial morning position to fully open."""
         cfg = self.cfg
+        if "up" in self._day_rules and not self._day_released("up"):
+            return False
         if not cfg.get("open2_enabled") or self.desired_state != STATE_OPEN_PARTLY:
             return False
         since = self._open1_at or now
@@ -2239,6 +2349,8 @@ class ShutterController(EveningMixin):
             return
 
         # Stage 2: only after a full close today, automation on, no lock, window closed.
+        if "down" in self._day_rules and not self._day_released("down"):
+            return
         if not cfg.get("close2_enabled") or self._stage1_at is None:
             return
         if self._stage2_for == self._stage1_at or now - self._stage1_at > timedelta(hours=16):
@@ -2473,6 +2585,7 @@ class ShutterController(EveningMixin):
         manual_until = self.manual_until if self._manual_active() else None
         return {
             "shutter_captain": "shutter",
+            **({"day_control": self.day_info()} if self._day_rules else {}),
             **({"close_delay": self.delay_info()} if self.delay_enabled else {}),
             "entry_id": self.hub.entry.entry_id,
             "subentry_id": self.subentry_id,

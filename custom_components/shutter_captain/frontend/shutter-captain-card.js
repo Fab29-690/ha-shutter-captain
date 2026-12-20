@@ -778,6 +778,19 @@ class ShutterCaptainCard extends HTMLElement {
       if (isGroup) label += ` · ${tr(this._hass, "shutters_n").replace("{n}", st.attributes.entity_id.length)}`;
     }
 
+    const day = statusState?.attributes?.day_control;
+    const dir = ["up","down"].find(d => day?.[d]?.pending);
+    if (dir && avail) {
+      const de = this._hass.language?.startsWith("de");
+      const phase = day[dir].status;
+      const message = {
+        resident:dir==="up"?(de?"Wartet auf Aufstehen":"Waiting for wake-up"):(de?"Wartet auf Nachtruhe":"Waiting for sleep"),
+        delay:de?"Verzögert":"Delayed", unknown:de?"Bewohnerstatus unbekannt":"Resident state unknown",
+        outside:de?"Vor Zeitfenster":"Before window", safety:de?"Schutz aktiv":"Safety guard",
+        minimum:de?"Mindestdauer":"Checking stability"
+      }[phase] || (de?"Wartet auf Freigabe":"Waiting for permission");
+      label += (dir==="up"?" · ↑ ":" · ↓ ") + message;
+    }
     const win = el.querySelector(".win");
     const hubA = this._hub?.attributes || {};
     const sunEl = typeof hubA.sun_elevation === "number" ? hubA.sun_elevation : this._hass.states["sun.sun"]?.attributes?.elevation ?? null;

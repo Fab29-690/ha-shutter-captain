@@ -26,6 +26,26 @@ document.body.append(p);p.hass=h;await Promise.resolve();await Promise.resolve()
 Object.assign(cfg.shutters[0].data,{up_mode:"off",down_mode:"sun",open_level:100,close_level:0,sun_mode:"azimuth",azimuth:120,azimuth_range:50,sun_level:70,sun_month_from:1,sun_month_to:12});
 cfg.options.sun_end_elevation=20;
 data.plan.push({sid:"one",direction:"down",name:"Wohnzimmer Terrasse",time:"2026-12-13T16:30:00+01:00",blocks:[],mode:"sun"});
+const dayExample={source:"own",entities:{"input_select.house":{"Morning":"awake","Night":"asleep"}},up:{mode:"and"},down:{mode:"only",end:"01:00"}};
+function checkDayLayout(root,lang,width){
+ let previousBottom=-Infinity;
+ for(const box of root.querySelectorAll("[data-day-key]")){
+   const field=box.closest(".field").getBoundingClientRect();
+   const content=box.getBoundingClientRect();
+   if(!content.height||content.top<field.top-1||content.bottom>field.bottom+1||content.top<previousBottom-1)
+     fail.push(["resident controls overlap",box.dataset.dayKey,lang,width,field.height,content.height]);
+   previousBottom=content.bottom;
+ }
+}
+state("input_select.house",{options:["Morning","Night","Guests"]},"Morning");
+state("sensor.custom",{},"rest");
+cfg.global_schema.day_control=["global","living","sleep","children"].map(k=>({key:"day_"+k,kind:"day"}));
+cfg.options.day_global=dayExample;
+cfg.global_schema.appearance=[{key:"panel_theme",kind:"select",options:["auto","light","dark"]},
+ ...["weather_entity","forecast_entity"].map(key=>({key,kind:"entity",domains:["weather"]}))];
+Object.assign(cfg.options,{weather_entity:"weather.station",forecast_entity:"weather.home"});
+cfg.shutter_schema.daily=[{key:"day_shutter",kind:"day"}];
+states["sensor.one"].attributes.day_control=data.rows[0].day_control={source:"global",brightness:245,states:{"input_select.house":"awake"},up:{regular:true,permission:false,pending:true,status:"resident",start:1797200000,deadline:1797210000}};
 const delayExample={regular:"2026-12-13T16:30:00+01:00",latest:"2026-12-14T00:15:00+01:00",status:"both",presence:true,entity:true};
 data.rows[0].close_delay=states["sensor.one"].attributes.close_delay=delayExample;
 Object.assign(cfg.shutters[0].data,{delay_enabled:true,delay_mode:"and",delay_people:["person.a"],delay_entity:"light.tree",delay_latest:"00:15",delay_level:70,delay_reopen:true});
@@ -50,6 +70,32 @@ let err=s.querySelector(".opmsg")?.textContent;
 if(err)fail.push([id,err]);
 if(!s.querySelector("main").textContent.trim())fail.push([id,"empty"]);
 if(document.documentElement.scrollWidth>width+2)fail.push([id,width,document.documentElement.scrollWidth,[...s.querySelectorAll("main *")].filter(x=>x.getBoundingClientRect().right>width+2).slice(0,4).map(x=>x.className)]);
+if(id==="settings"){
+ const box=s.querySelector('[data-day-key="day_global"]');
+ if(!box)fail.push("missing global day control");
+ else {
+ box.closest("details").open=true;
+ checkDayLayout(box.closest("details"),lang,width);
+ const source=box.querySelector('[data-day-input="source"]');
+ source.value="off";source.dispatchEvent(new Event("change"));
+ checkDayLayout(box.closest("details"),lang,width);
+ const disabled=box.querySelector('[data-day-input="source"]');
+ disabled.value="own";disabled.dispatchEvent(new Event("change"));
+ if(!box.querySelector('[data-assign="0:0:awake"]')||!s.querySelector('[data-day-key="day_children"]'))fail.push("global day options");
+ if(document.documentElement.scrollWidth>width+2)fail.push(["day settings overflow",width]);
+ }
+ const tab=name=>s.querySelector('[data-sg="'+name+'"]').click();
+ tab("weather");
+ if(s.querySelector("#f_weather_entity")?.value!=="weather.station"||s.querySelector("#f_forecast_entity")?.value!=="weather.home"||s.querySelector("#f_panel_theme"))fail.push("weather tab");
+ if(document.documentElement.scrollWidth>width+2)fail.push(["weather overflow",lang,width]);
+ const forecast=s.querySelector("#f_forecast_entity");
+ forecast.value="";forecast.dispatchEvent(new Event("input",{bubbles:true}));
+ tab("appearance");
+ if(!s.querySelector("#f_panel_theme")||s.querySelector("#f_weather_entity,#f_forecast_entity"))fail.push("appearance tab");
+ tab("weather");
+ if(s.querySelector("#f_forecast_entity").value||cfg.options.forecast_entity!=="weather.home")fail.push("weather draft");
+ tab("shutters");
+}
 if(id==="rooms"&&(!s.querySelector("[data-do=addroom]")||!s.querySelector('[data-do="assign:0"]')))fail.push("missing room controls");
 if(id==="analysis"){
  const card=s.querySelector(".drive");
@@ -93,6 +139,28 @@ if(id==="shutters"&&!s.querySelector("#extra")?.textContent.includes("Nord"))fai
 }catch(e){fail.push([v,e.stack.slice(0,160)])}
 }
 await p._openEditor("edit",["one"]);
+const daily=s.querySelector('[data-section="daily"]');
+daily.open=true;
+const localDay=daily.querySelector("[data-day-key]");
+p._updateDelay();
+checkDayLayout(daily,lang,width);
+if(!localDay.textContent.includes("input_select.house")||!localDay.textContent.includes("245 lx"))fail.push("missing inherited resident status");
+const chooseDay=(box,path,value)=>{
+ const el=box.querySelector(`[data-day-input="${path}"]`);el.value=value;el.dispatchEvent(new Event("change"));
+};
+chooseDay(localDay,"source","own");
+const pickDay=(box,id)=>{const a=box.querySelector("[data-day-add]");a.value=id;a.dispatchEvent(new Event("change"))};
+pickDay(localDay,"input_select.house");
+localDay.querySelector('[data-assign="0:0:awake"]').click();
+chooseDay(localDay,"up.mode","and");
+chooseDay(localDay,"up.delay","5");
+pickDay(localDay,"sensor.custom");
+checkDayLayout(daily,lang,width);
+if(p._editing.data.day_shutter.up.delay!==5||!localDay.querySelector("[data-add-value]"))fail.push("resident editor");
+if(document.documentElement.scrollWidth>width+2)fail.push(["resident overflow",lang,width]);
+chooseDay(localDay,"source","off");
+if(localDay.querySelector("[data-day-add]"))fail.push("resident disabled");
+daily.open=false;
 const delaySection=s.querySelector('[data-section="close_delay"]');
 delaySection.open=true;
 if(!delaySection.textContent.includes("00:15 (+1)")||!delaySection.textContent.includes(lang==="de"?"Beide aktiv":"Both active"))fail.push(["delay status",lang,width]);

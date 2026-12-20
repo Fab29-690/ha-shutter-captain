@@ -19,7 +19,12 @@ const AREA = {
 };
 const AREA_NAMES = { living: ["Wohnbereich", "Living area"], sleep: ["Schlafbereich", "Sleeping area"], children: ["Kinderbereich", "Children's area"] };
 
+const dayHelp = ["Im Shutter-Captain-Panel unter Einstellungen → Bewohnerstatus bequem einrichten. Hier optional als Konfigurationsobjekt.", "Use the Shutter Captain panel under Settings → Resident state for guided editing. Optional configuration object here."];
 const GLOBAL = {
+  day_global:["Global","Global", ...dayHelp],
+  day_living:["Wohnen","Living", ...dayHelp],
+  day_sleep:["Schlafen","Sleeping", ...dayHelp],
+  day_children:["Kinder","Children", ...dayHelp],
   astro_offset_up: ["Astro-Versatz Öffnen", "Astro offset opening", "Minuten, die auf Sonnenaufgang/Golden Hour addiert werden.", "Minutes added to sunrise/golden hour."],
   astro_offset_down: ["Astro-Versatz Schließen", "Astro offset closing", "Minuten, die auf Sonnenuntergang/Golden Hour addiert werden.", "Minutes added to sunset/golden hour."],
   sun_end_elevation: ["Sonnenschutz endet unter Sonnenhöhe", "Sun protection ends below elevation", "Gleicht Schatten durch Nachbarhäuser oder Bäume aus.", "Compensates for shade from buildings or trees."],
@@ -112,6 +117,7 @@ for (const [a, [de, en]] of Object.entries(ALARM_NAMES)) {
 }
 
 const SHUTTER = {
+  day_shutter:["Tagessteuerung","Daily control","Im Shutter-Captain-Panel am Rollladen einrichten. Hier optional als Konfigurationsobjekt.","Use the shutter editor in the Shutter Captain panel. Optional configuration object here."],
   name: ["Name", "Name", "Leer = Name der Rollladen-Entität.", "Empty = name of the cover entity."],
   cover_entity: ["Rollladen", "Cover"],
   up_mode: ["Öffnen nach", "Open by"],
@@ -271,6 +277,8 @@ const SELECTORS = {
 };
 
 const SECTION_TITLES = {
+  day_control:["Bewohnerstatus & Tagessteuerung","Resident state & daily control"],
+  daily:["Tagessteuerung","Daily control"],
   area_living: ["Wohnbereich", "Living area"], area_sleep: ["Schlafbereich", "Sleeping area"], area_children: ["Kinderbereich", "Children's area"],
   astro: ["Astro & Versatz", "Astro & delays"], days: ["Arbeitstage, Feiertage, Urlaub", "Workdays, holidays, vacation"], seasons: ["Sommer & Weihnachten", "Summer & Christmas"],
   brightness: ["Helligkeitssensor", "Brightness sensor"], special: ["Sonderzeiten", "Special times"], alarms: ["Alarme", "Alarms"], behaviour: ["Verhalten & Handbetrieb", "Behaviour & manual mode"], appearance: ["Darstellung", "Appearance"], awnings: ["Markisen", "Awnings"], garages: ["Garagentore", "Garage doors"], roof_windows: ["Dachfenster", "Roof windows"],
@@ -330,13 +338,14 @@ function build(i) {
   };
 
   const optionSteps = {
-    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "close_delay", "stages", "extra", "positions", "privacy", "drive"].includes(k)).map(([k, v]) => [k, v[i]])) },
+    init: { title: ["Shutter Captain – Einstellungen", "Shutter Captain – settings"][i], menu_options: Object.fromEntries(Object.entries(SECTION_TITLES).filter(([k]) => !["main", "window", "sun", "conditions", "daily", "close_delay", "stages", "extra", "positions", "privacy", "drive"].includes(k)).map(([k, v]) => [k, v[i]])) },
   };
   for (const area of Object.keys(AREA_NAMES)) {
     const keys = Object.keys(AREA).map((k) => `${area}_${k}`);
     optionSteps[`area_${area}`] = { title: SECTION_TITLES[`area_${area}`][i], description: AREA_INTRO[i], ...fieldBlock(AREA, keys, `${area}_`) };
   }
   const globalSections = {
+    day_control:["day_global","day_living","day_sleep","day_children"],
     astro: ["astro_offset_up", "astro_offset_down", "sun_end_elevation", "stagger"],
     days: ["workday_entity", "workday_tomorrow_entity", "saturday_is_workday", "vacation_entity", "school_holiday_entity"],
     seasons: ["summer_start", "summer_end", "xmas_start", "xmas_end"],
@@ -352,6 +361,7 @@ function build(i) {
   for (const [s, keys] of Object.entries(globalSections)) optionSteps[s] = { title: SECTION_TITLES[s][i], ...fieldBlock(GLOBAL, keys) };
 
   const shutterSections = {
+    daily:["day_shutter"],
     main: ["name", "cover_entity", "device_type", "garage_switch_entity", "up_mode", "down_mode", "area", "open_level", "close_level", "open_tilt", "close_tilt", "elevation"],
     window: ["window_profile", "window_entity", "tilt_entity", "window_action", "window_open_level", "window_tilt_level", "lockout", "vent_on_close", "drive_after_close", "window_open_delay", "window_close_delay", "vent_level"],
     sun: ["sun_mode", "sun_level", "sun_tilt", "azimuth", "azimuth_range", "out_temp_entity", "out_temp_setpoint", "out_temp_hyst", "in_temp_entity", "in_temp_setpoint", "in_temp_hyst", "light_entity", "light_setpoint", "light_hyst", "keep_sun", "sun_start_delay", "sun_end_delay", "sun_month_from", "sun_month_to", "forecast_temp", "weather_conditions", "heat_protection", "heat_temp"],
@@ -380,6 +390,7 @@ function build(i) {
       if (v.state) entity[platform][k].state = Object.fromEntries(Object.entries(v.state).map(([s, l]) => [s, l[i]]));
     }
   }
+  const dayErr = ["Zeitfenster, Zuordnung und Fahrregeln prüfen.", "Check windows, mappings and movement rules."][i];
   const dmErr = ["Bitte im Format TT.MM. eingeben, z. B. 01.05.", "Please use DD.MM., e.g. 01.05."][i];
 
   return {
@@ -388,13 +399,13 @@ function build(i) {
       step: { user: { title: "Shutter Captain", description: ["Richtet die zentrale Rollladen-Automatik ein. Rollläden fügst du danach mit „Rollladen hinzufügen“ hinzu, Zeiten und Alarme stellst du unter „Konfigurieren“ ein – oder bequem im Seitenleisten-Panel „Shutter Captain“.", "Sets up the central shutter automation. Afterwards add shutters with 'Add shutter' and adjust times and alarms under 'Configure' – or in the 'Shutter Captain' sidebar panel."][i] } },
       abort: { single_instance_allowed: ["Shutter Captain ist bereits eingerichtet.", "Shutter Captain is already set up."][i] },
     },
-    options: { step: optionSteps, error: { invalid_day_month: dmErr } },
+    options: { step: optionSteps, error: { invalid_day: dayErr, invalid_day_month: dmErr } },
     config_subentries: {
       shutter: {
         initiate_flow: { user: ["Rollladen hinzufügen", "Add shutter"][i] },
         entry_type: ["Rollladen", "Shutter"][i],
         step: subSteps,
-        error: { invalid_delay: ["Bitte Entitäten und Zustandszuordnungen prüfen.", "Check the selected entities and state mappings."][i], presence_conflict: ["Bitte jede verfügbare Option nur einmal zuordnen.", "Assign each available option only once."][i], already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
+        error: { invalid_day: dayErr, invalid_delay: ["Bitte Entitäten und Zustandszuordnungen prüfen.", "Check the selected entities and state mappings."][i], presence_conflict: ["Bitte jede verfügbare Option nur einmal zuordnen.", "Assign each available option only once."][i], already_configured: ["Dieser Rollladen ist bereits eingerichtet.", "This cover is already configured."][i], invalid_day_month: dmErr },
         abort: { reconfigure_successful: ["Rollladen gespeichert.", "Shutter saved."][i] },
       },
     },

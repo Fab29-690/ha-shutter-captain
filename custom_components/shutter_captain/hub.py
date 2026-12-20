@@ -251,6 +251,7 @@ class ShutterHub:
             )
         # Recover only a persisted evening, after all alarm and emergency listeners are live.
         for ctrl in self.shutters.values():
+            await ctrl.async_day_check()
             if ctrl.delay_pending:
                 await ctrl.async_check_delay()
         self.async_update()
@@ -489,7 +490,7 @@ class ShutterHub:
             self._later(index * self.options["stagger"], ctrl.async_late_close)
 
     async def _on_intermediate_close(self, _now: datetime) -> None:
-        targets = (c for c in self.shutters.values() if c.in_intermediate or c.delay_intermediate)
+        targets = (c for c in self.shutters.values() if c.in_intermediate or c.delay_intermediate or c.day_intermediate)
         for index, ctrl in enumerate(targets):
             self._later(index * self.options["stagger"], ctrl.async_full_close)
 
@@ -522,6 +523,7 @@ class ShutterHub:
                 await ctrl.async_check_roof()
                 continue
             await ctrl.async_check_privacy()
+            await ctrl.async_day_check()
             await ctrl.async_check_delay()
             await ctrl.async_evaluate_sun()
             await ctrl.async_check_stages()
@@ -855,6 +857,7 @@ class ShutterHub:
         self.flags[flag] = value
         if flag == "master" and not value:
             for ctrl in self.shutters.values():
+                ctrl._cancel_day()
                 ctrl._cancel_evening()
         self.async_save()
         if flag in ("vacation", "school_holiday"):

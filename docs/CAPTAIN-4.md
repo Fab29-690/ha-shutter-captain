@@ -1,4 +1,4 @@
-# Shutter Captain 4.4.1
+# Shutter Captain 4.5.0
 
 ## Einrichtungsassistent
 
@@ -68,3 +68,9 @@ Der Gerätestatus und die Analyse enthalten bei eingeschalteter Funktion das Att
 ## 4.4.1 · Hausstatus
 
 Unter **Rollläden → Bearbeiten → Schließverzögerung** einen Modus mit Anwesenheit wählen. Bei **Anwesenheit erkennen über** können mehrere Auswahllisten mit Personen und Sensoren kombiniert werden. Der Editor zeigt für jede Liste den aktuellen Zustand und die Auswertung der noch nicht gespeicherten Zuordnung. Erst **Speichern** übernimmt die Regel. [Beispiel mit input_select.hausstatus](CLOSE-DELAY.md#deutsch)
+
+## 4.5.0 · Bewohnerstatus & Tagessteuerung / Resident state & daily control
+
+Unter **Einstellungen → Rollläden → Bewohnerstatus & Tagessteuerung** den Helfer auswählen, Wach und Schlafend zuordnen und Öffnen und Schließen getrennt aktivieren. Für bestehende Helligkeitsregeln **UND** wählen. Prüfe unter **Rollläden → Bearbeiten → Tagessteuerung** die wirksame Quelle. Die Schließverzögerung greift erst nach der Freigabe. [Anleitung auf Deutsch](DAY-CONTROL.md#deutsch)
+
+In **Settings → Shutters → Resident state & daily control**, add a helper, map Awake and Asleep, then enable each direction separately. Choose **AND** to keep your brightness triggers. Check the effective source under **Shutters → Edit → Daily control**. Close Delay starts after daily permission. [English guide](DAY-CONTROL.md#english)

@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.loader import async_get_custom_components
 
-from . import close_delay, logic, operations, studio
+from . import close_delay, day_control, logic, operations, studio
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -60,6 +60,10 @@ def _load_labels(language: str) -> dict[str, Any]:
 
 def coerce(field: Field, value: Any) -> Any:
     """Validate and convert one value coming from the panel."""
+    if field.kind == "day":
+        if not day_control.valid(field.key, value):
+            raise vol.Invalid("invalid_day")
+        return value
     if field.kind == "presence":
         if not close_delay.valid_mapping(value):
             raise vol.Invalid("invalid_delay")

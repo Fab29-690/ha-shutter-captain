@@ -18,7 +18,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import logic
-from . import close_delay
+from . import close_delay, day_control
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -32,6 +32,8 @@ from .const import (
 
 
 def _selector(field: Field) -> Any:
+    if field.kind == "day":
+        return selector.ObjectSelector()
     if field.kind == "bool":
         return selector.BooleanSelector()
     if field.kind in ("int", "float"):
@@ -101,6 +103,8 @@ def clean(fields: list[Field], user_input: dict[str, Any]) -> tuple[dict[str, An
         if value in (None, "") and field.optional:
             data[field.key] = None
             continue
+        if field.kind == "day" and not day_control.valid(field.key, value):
+            errors[field.key] = "invalid_day"
         if field.kind == "multiselect":
             value = [v for v in (value or []) if v in field.options]
         elif field.kind == "int" and value is not None:
@@ -164,6 +168,9 @@ class ShutterCaptainOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id=section, data_schema=build_schema(fields, current), errors=errors
         )
+
+    async def async_step_day_control(self, user_input=None) -> ConfigFlowResult:
+        return await self._section("day_control", user_input)
 
     async def async_step_area_living(self, user_input=None) -> ConfigFlowResult:
         """Living area times."""
@@ -295,8 +302,11 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
 
     async def async_step_conditions(self, user_input=None) -> SubentryFlowResult:
         """Own conditions."""
-        nxt = "close_delay" if self._data.get("device_type", "shutter") == "shutter" else "stages"
+        nxt = "daily" if self._data.get("device_type", "shutter") == "shutter" else "stages"
         return await self._step("conditions", nxt, user_input)
+
+    async def async_step_daily(self, user_input=None) -> SubentryFlowResult:
+        return await self._step("daily", "close_delay", user_input)
 
     async def async_step_close_delay(self, user_input=None) -> SubentryFlowResult:
         """Optional evening hold and arrival settings."""

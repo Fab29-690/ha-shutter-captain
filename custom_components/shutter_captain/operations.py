@@ -167,6 +167,7 @@ def snapshot(hub):
                 "name": c.name,
                 "cover": c.cover_entity,
                 "position": c.position,
+                **({"day_control": c.day_info()} if c._day_rules else {}),
                 **({"close_delay": c.delay_info()} if c.delay_enabled else {}),
                 "physical_area": hub.connect_manager.identity(c.cover_entity)["area_id"] if hasattr(hub,"connect_manager") else None,
                 "group": c.area(),

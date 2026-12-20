@@ -7,6 +7,8 @@ eigenen Panel in der Seitenleiste einstellbar.
 
 Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu gebaut.
 
+**4.5.0 · Bewohnerstatus & Tagessteuerung** · Sollen die Rollläden erst öffnen, wenn es hell ist und jemand aufgestanden ist? Unter **Einstellungen → Rollläden → Bewohnerstatus & Tagessteuerung** kannst du beide Bedingungen mit **UND** verbinden. Die erste Meldung bleibt vorgemerkt. Die Funktion ist standardmäßig aus. [Einrichtung, Vererbung und Beispiel aus Issue #2](docs/DAY-CONTROL.md#deutsch)
+
 **Neu in 4.4.0** · Mit der [Schließverzögerung](docs/CLOSE-DELAY.md#deutsch) bleibt der Rollladen zum Beispiel offen, solange die Weihnachtsbeleuchtung an und jemand zu Hause ist. Du bestimmst die späteste Schließzeit und kannst das Wiederöffnen bei Heimkehr aktivieren. Beide Funktionen sind standardmäßig aus und funktionieren ohne Captain Connect.
 
 Der Einrichtungsassistent führt durch Positionen, Fahrzeiten, Kontakte und Sonnenschutz. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
@@ -147,8 +149,9 @@ großen Bildschirm.
 
 ![Karte](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card.png)
 
-Unter *Einstellungen → Darstellung* wählst du das Design des Panels (dunkel, hell oder wie Home Assistant), die Akzentfarbe und eine Wetter-Entität – dann zeigen
-Fenster in Panel und Karte Tageszeit, Wolken, Regen oder Schnee. Darstellung *Kompakt* zeigt jeden
+Unter *Einstellungen → Wetter & Wettervorhersage* wählst du die Wetter-Entität für die aktuellen Werte und optional eine eigene Vorhersage-Entität. Bleibt das zweite Feld leer, wird die erste Quelle für beides verwendet.
+
+Unter *Einstellungen → Darstellung* wählst du das Design des Panels (dunkel, hell oder wie Home Assistant) und die Akzentfarbe. Darstellung *Kompakt* zeigt jeden
 Rollladen als kleinen Chip (antippen öffnet die Steuerung).
 
 ### Zwei Karten

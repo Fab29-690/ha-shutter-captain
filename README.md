@@ -12,6 +12,8 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
+**4.5.0 · Resident state & daily control** · To open only once daylight and wake-up coincide, use **Settings → Shutters → Resident state & daily control** and choose **AND**. A brightness trigger is remembered until permission arrives. Disabled by default. [Setup, inheritance and the Issue #2 example](docs/DAY-CONTROL.md#english)
+
 **New in 4.4.0** · With [Close Delay](docs/CLOSE-DELAY.md#english), a shutter can stay open while the Christmas lights are on and someone is home. Set a closing deadline and optionally reopen on arrival. Both options are off by default and work without Captain Connect.
 
 The setup guide walks you through positions, schedules, sensors and shading. [Setup guide (German)](docs/CAPTAIN-4.md)
@@ -122,8 +124,9 @@ adapts to its width – from phone to large screen.
 
 ![Card](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card.png)
 
-Under *Settings → Appearance* pick the panel design (dark, light or like Home Assistant), the accent colour and a weather entity – windows in panel and
-card then show the time of day, clouds, rain or snow. Layout *Compact* shows each shutter as a small
+Under *Settings → Weather & forecast*, choose the current weather entity and an optional forecast entity. Leave the second field blank to use the same source for both.
+
+Under *Settings → Appearance* pick the panel design (dark, light or like Home Assistant) and the accent colour. Layout *Compact* shows each shutter as a small
 chip (tap opens the controls).
 
 ```yaml

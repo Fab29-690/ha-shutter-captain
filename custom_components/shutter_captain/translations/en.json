@@ -16,6 +16,7 @@
       "init": {
         "title": "Shutter Captain – settings",
         "menu_options": {
+          "day_control": "Resident state & daily control",
           "area_living": "Living area",
           "area_sleep": "Sleeping area",
           "area_children": "Children's area",
@@ -93,6 +94,21 @@
           "children_down_week": "Latest close time when tomorrow is a workday (also on Sundays).",
           "children_down_weekend": "Used when tomorrow is free – so also on Fridays.",
           "children_stagger": "Seconds between two shutters of this area (less radio traffic)."
+        }
+      },
+      "day_control": {
+        "title": "Resident state & daily control",
+        "data": {
+          "day_global": "Global",
+          "day_living": "Living",
+          "day_sleep": "Sleeping",
+          "day_children": "Children"
+        },
+        "data_description": {
+          "day_global": "Use the Shutter Captain panel under Settings → Resident state for guided editing. Optional configuration object here.",
+          "day_living": "Use the Shutter Captain panel under Settings → Resident state for guided editing. Optional configuration object here.",
+          "day_sleep": "Use the Shutter Captain panel under Settings → Resident state for guided editing. Optional configuration object here.",
+          "day_children": "Use the Shutter Captain panel under Settings → Resident state for guided editing. Optional configuration object here."
         }
       },
       "astro": {
@@ -324,6 +340,7 @@
       }
     },
     "error": {
+      "invalid_day": "Check windows, mappings and movement rules.",
       "invalid_day_month": "Please use DD.MM., e.g. 01.05."
     }
   },
@@ -334,6 +351,15 @@
       },
       "entry_type": "Shutter",
       "step": {
+        "daily": {
+          "title": "Daily control",
+          "data": {
+            "day_shutter": "Daily control"
+          },
+          "data_description": {
+            "day_shutter": "Use the shutter editor in the Shutter Captain panel. Optional configuration object here."
+          }
+        },
         "main": {
           "title": "Shutter & schedule",
           "data": {
@@ -610,6 +636,7 @@
         }
       },
       "error": {
+        "invalid_day": "Check windows, mappings and movement rules.",
         "invalid_delay": "Check the selected entities and state mappings.",
         "presence_conflict": "Assign each available option only once.",
         "already_configured": "This cover is already configured.",

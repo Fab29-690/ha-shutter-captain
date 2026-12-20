@@ -62,6 +62,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       };
       const extra=[];
       const add=(k,v)=>extra.push(report(k,v));
+      if(x.day_control)for(const [key,value] of panel._dayRows(x.day_control))add(key,value);
       if(x.close_delay)for(const [key,value] of panel._delayRows(x.close_delay,d))add(key,value);
       if(x.physical_area)add(t("Raum in Home Assistant","Home Assistant room"),panel._hass.areas?.[x.physical_area]?.name||x.physical_area);
       if(x.group)add(t("Steuergruppe","Control group"),option("area",x.group));

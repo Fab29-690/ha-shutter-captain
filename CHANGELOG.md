@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.5.0
+
+### Added
+
+- [Resident state & daily control](docs/DAY-CONTROL.md) for shutters and blinds, addressing [Issue #2](https://github.com/Fab29-690/ha-shutter-captain/issues/2). Map binary, select and sensor states to awake or asleep and combine multiple sources with ANY or ALL.
+- Separate AND, OR and resident-only opening and closing rules with local time windows, overnight closing, minimum durations, delays and deadline policies.
+- Live permission, pending action, source and timing details in the editor, analysis and existing sensor attributes.
+- Dedicated **Settings → Weather & forecast** tab for current conditions and forecasts. Existing selections are preserved.
+
+### Improved
+
+- Global rules can be inherited, overridden or disabled by control area and shutter, including bulk editing.
+- Scheduled, brightness and solar triggers survive a wait for permission. After release the existing Close Delay and arrival logic still apply. The new rules default to off.
+
 ## 4.4.1
 
 ### Added

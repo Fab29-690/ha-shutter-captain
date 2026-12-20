@@ -9,7 +9,7 @@ from .close_delay import PRESENCE_DOMAINS
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.4.1"
+VERSION = "4.5.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -142,7 +142,7 @@ class Field:
     """
 
     key: str
-    kind: str  # bool | int | float | time | select | multiselect | entity | entities | presence | text | daymonth
+    kind: str  # bool | int | float | time | select | multiselect | entity | entities | presence | day | text | daymonth
     default: Any = None
     options: tuple[str, ...] = ()
     min: float | None = None
@@ -211,6 +211,7 @@ _AREA_DEFAULTS = {
 _ALARM_DEFAULT_LEVEL = {"fire": 100, "rain": 0, "wind2": 100, "wind1": 100, "frost": 10}
 
 GLOBAL_SECTIONS: dict[str, list[Field]] = {
+    "day_control": [Field(f"day_{k}", "day", None, optional=True) for k in ("global", *AREAS)],
     "area_living": _area_fields("living", _AREA_DEFAULTS["living"]),
     "area_sleep": _area_fields("sleep", _AREA_DEFAULTS["sleep"]),
     "area_children": _area_fields("children", _AREA_DEFAULTS["children"]),
@@ -487,6 +488,7 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("cond2_value", "text", "", optional=True),
         _pct("cond_level", 50),
     ],
+    "daily": [Field("day_shutter", "day", None, optional=True)],
     "close_delay": [
         Field("delay_enabled", "bool", False),
         Field("delay_mode", "select", "entity", options=("entity", "presence", "and", "or")),

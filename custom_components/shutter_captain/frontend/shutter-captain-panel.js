@@ -1,7 +1,8 @@
 import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
 import { shutterSetup } from "./setup.js?v=4.3.0";
 import { studio, startPage } from "./studio.js?v=4.3.0";
-import { cockpit } from "./operations.js?v=4.4.0";
+import { cockpit } from "./operations.js?v=4.5.0";
+import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
 const isDropdown = eid => /^(input_select|select)\./.test(eid);
@@ -556,6 +557,20 @@ main { width: 100%; max-width: 1640px; margin: 0 auto; padding: 22px 28px 96px; 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
   background: var(--sp-chip); color: var(--primary-text-color); border: 1px solid transparent; font-family: inherit; --mdc-icon-size: 14px; }
 button.chip { cursor: pointer; }
+.day-field [data-day-key] { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; min-width:0; overflow-wrap:anywhere; }
+.day-field [data-day-key]:has(> .day-head + [role=alert]:empty) {
+  grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));
+}
+.day-field section,.day-field details,.day-head { display:grid; gap:9px; background:var(--sp-chip); padding:12px; border-radius:14px; min-width:0; }
+.day-field section>b,.day-field [role=alert] { color:var(--sp-accent); }
+.day-field [role=alert]:empty { display:none; }
+.day-field .input { min-width:0; margin-top:4px; display:flex; }
+.day-field label { min-width:0; display:block; font-size:13px; }
+.day-field .delay-live:not(:empty) { padding:10px 12px; margin:0; }
+.day-field .delay-live strong {white-space:normal; overflow-wrap:anywhere}
+.day-field .day-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:10px; min-width:0; }
+.day-field .combo { z-index:2; }
+.day-field details>summary { cursor:pointer; padding:4px; font-size:14px; }
 .presence-map { background:var(--sp-chip); padding:12px; border-radius:12px; margin-top:10px; overflow-wrap:anywhere; line-height:1.55; }
 .presence-map b,.presence-map small { color:var(--sp-accent); }
 .presence-row { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; justify-content:space-between; margin-top:10px; }
@@ -790,10 +805,10 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
   display: grid; place-items: center; --mdc-icon-size: 22px; transition: border-color .15s, box-shadow .15s, transform .1s; flex: none; }
 .rbtn:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glow); }
 .rbtn:active { transform: scale(.94); }
-.wide { flex: 1; height: 46px; border-radius: 14px; border: 1px solid var(--sp-line); background: var(--sp-btn); color: inherit; cursor: pointer;
+button.wide { flex: 1; height: 46px; border-radius: 14px; border: 1px solid var(--sp-line); background: var(--sp-btn); color: inherit; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 15px; font-weight: 600; --mdc-icon-size: 22px; }
-.wide ha-icon { color: var(--sp-accent); }
-.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glow); }
+button.wide ha-icon { color: var(--sp-accent); }
+button.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glow); }
 .toggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1px solid var(--sp-line); }
 .am { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--sp-chip); margin-right: 4px; }
 .am button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
@@ -821,7 +836,7 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
 .grid.list input[type=range] { grid-column: 3; grid-row: 1; min-width: 200px; }
 .grid.list .controls { grid-column: 3; grid-row: 2 / span 2; justify-content: flex-end; }
 .grid.list .rbtn { width: 38px; height: 38px; }
-.grid.list .wide { height: 40px; flex: 0 1 220px; }
+.grid.list button.wide { height: 40px; flex: 0 1 220px; }
 
 /* ---------- bottom row ---------- */
 .bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 18px; }
@@ -903,7 +918,8 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
 .field.wide { grid-column: 1 / -1; }
 .field label { font-size: 13px; font-weight: 600; }
 .field .help { font-size: 12px; color: var(--sp-muted); line-height: 1.35; }
-.field.changed label::after { content: " •"; color: var(--sp-accent); }
+.field.changed:not(.day-field) label::after { content: " •"; color: var(--sp-accent); }
+.day-field.changed .day-head { box-shadow:inset 3px 0 var(--sp-accent); }
 .input { display: flex; align-items: center; gap: 8px; background: var(--input-fill-color); border-radius: 10px; padding: 0 10px;
   border: 1px solid var(--sp-line); transition: border-color .15s; min-height: 40px; }
 .input:focus-within { border-color: var(--sp-accent); }
@@ -1087,6 +1103,7 @@ class ShutterCaptainPanel extends HTMLElement {
     this._studioUpdate?.(registryChanged);
     if(this._editing?.mode==="edit")this._updateDelay();
     this._editing?.refreshPresence?.();
+    (this._editing || this._draftGlobal)?.refreshDay?.();
     if (registryChanged && this._view === "overview") {
       this._sig = null;
       this._renderActions();
@@ -2032,7 +2049,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (a.manual_until) label += ` · ${this.t("until")} ${new Date(a.manual_until).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" })}`;
     if (motion) { label = this.t("in_motion"); statusIcon.setAttribute("icon", "mdi:play"); }
     card.querySelector(".status span").textContent = label;
-    card.querySelector(".reason").textContent = REASONS[this.lang][a.reason] || "";
+    card.querySelector(".reason").textContent = daySummary(this,a.day_control) || REASONS[this.lang][a.reason] || "";
     card.querySelector(".to").innerHTML = this._fmtTime(a.next_open);
     card.querySelector(".tc").innerHTML = this._fmtTime(a.next_close);
 
@@ -2216,6 +2233,8 @@ class ShutterCaptainPanel extends HTMLElement {
     this._renderEditor();
   }
 
+  _dayRows(x) { return dayRows(this,x); }
+
   _delayRows(x,d) {
     const t=(de,en)=>this.lang==="de"?de:en;
     const labels={idle:t("Bereit","Ready"),entity:t("Entität aktiv","Entity active"),presence:t("Anwesenheit","Presence"),
@@ -2233,7 +2252,7 @@ class ShutterCaptainPanel extends HTMLElement {
   }
 
   _updateDelay() {
-    const box=this.shadowRoot.querySelector(".delay-live");
+    const box=this.shadowRoot.querySelector('[data-section="close_delay"] > .delay-live');
     if(!box)return;
     const ed=this._editing;
     const x=Object.values(this._hass.states).find(s=>s.attributes?.shutter_captain==="shutter"&&
@@ -2249,7 +2268,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const cfg = this._config;
     const titleMap = { new: this.t("add"), duplicate: this.t("duplicate"), bulk: `${this.t("bulk_edit")} (${ed.ids.length})` };
     const title = titleMap[ed.mode] || cfg.shutters.find((s) => s.subentry_id === ed.ids[0])?.title;
-    const icons = { main: "mdi:window-shutter", window: "mdi:window-open-variant", sun: "mdi:weather-sunny", conditions: "mdi:function-variant", close_delay: "mdi:timer-sand", stages: "mdi:stairs", extra: "mdi:tune-variant", positions: "mdi:shield-star-outline" };
+    const icons = { daily:"mdi:weather-sunset-up", main: "mdi:window-shutter", window: "mdi:window-open-variant", sun: "mdi:weather-sunny", conditions: "mdi:function-variant", close_delay: "mdi:timer-sand", stages: "mdi:stairs", extra: "mdi:tune-variant", positions: "mdi:shield-star-outline" };
     const labels = cfg.labels?.config_subentries?.shutter?.step || {};
     const hidden = ed.mode === "bulk" ? new Set(["name", "cover_entity"]) : new Set();
     main.innerHTML = `
@@ -2309,9 +2328,28 @@ class ShutterCaptainPanel extends HTMLElement {
     const cfg = this._config;
     if (!this._draftGlobal) this._draftGlobal = { data: { ...cfg.options }, changed: new Set() };
     const draft = this._draftGlobal;
-    const labels = cfg.labels?.options?.step || {};
+    // Split the panel tabs without changing the HA options flow or stored keys.
+    const schema = { ...cfg.global_schema };
+    const appearanceFields = schema.appearance || [];
+    const isWeather = f => f.key === "weather_entity" || f.key === "forecast_entity";
+    schema.weather = appearanceFields.filter(isWeather);
+    schema.appearance = appearanceFields.filter(f => !isWeather(f));
+    const labels = { ...cfg.labels?.options?.step };
+    labels.weather = {
+      title: this.lang === "de" ? "Wetterquellen" : "Weather sources",
+      data: labels.appearance?.data,
+      data_description: {
+        weather_entity: this.lang === "de"
+          ? "Liefert aktuelles Wetter, Temperatur, Wind und Luftfeuchtigkeit für die Übersicht."
+          : "Provides current conditions, temperature, wind and humidity for the overview.",
+        forecast_entity: this.lang === "de"
+          ? "Liefert die Tagesvorhersage und die erwartete Regenmenge. Leer lassen, um die Wetter-Entität zu verwenden."
+          : "Provides the daily forecast and expected rainfall. Leave blank to use the current weather entity.",
+      },
+    };
     const icons = {
-      area_living: "mdi:sofa-outline", area_sleep: "mdi:bed-outline", area_children: "mdi:teddy-bear", astro: "mdi:weather-sunset",
+      weather: "mdi:weather-partly-cloudy",
+      day_control:"mdi:weather-sunset-up", area_living: "mdi:sofa-outline", area_sleep: "mdi:bed-outline", area_children: "mdi:teddy-bear", astro: "mdi:weather-sunset",
       days: "mdi:calendar-star", seasons: "mdi:pine-tree", brightness: "mdi:brightness-6", special: "mdi:clock-star-four-points-outline",
       alarms: "mdi:alarm-light-outline", behaviour: "mdi:hand-back-right-outline", appearance: "mdi:palette-outline", awnings: "mdi:awning-outline", garages: "mdi:garage-variant", roof_windows: "mdi:window-open-variant",
     };
@@ -2320,7 +2358,7 @@ class ShutterCaptainPanel extends HTMLElement {
       <div id="hints"></div>
       <div class="editor-head"><h2>${esc(this.t("settings"))}</h2>
         <div class="segment">${Object.keys(SETTINGS_GROUPS).map((g) => `<button data-sg="${g}" class="${this._sg() === g ? "active" : ""}">${esc(this.t("sg_" + g))}</button>`).join("")}</div></div>
-      <div class="sections">${SETTINGS_GROUPS[this._sg()].filter((section) => cfg.global_schema[section]).map((section, i) => [section, cfg.global_schema[section], i]).map(([section, fields, i]) => `
+      <div class="sections">${SETTINGS_GROUPS[this._sg()].filter(section => schema[section]?.length).map((section, i) => [section, schema[section], i]).map(([section, fields, i]) => `
         <details class="card section" ${i < 1 ? "open" : ""}>
           <summary><span class="ico"><ha-icon icon="${icons[section] || "mdi:cog"}"></ha-icon></span>${esc(labels[section]?.title || section)}<ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary>
           ${labels[section]?.description ? `<div class="fields"><div class="field wide"><div class="help">${esc(labels[section].description)}</div></div></div>` : ""}
@@ -2339,6 +2377,9 @@ class ShutterCaptainPanel extends HTMLElement {
     const id = `f_${f.key}`;
     let control = "";
     const v = value ?? "";
+    if (f.kind === "day") {
+      return `<div class="field wide day-field" data-field="${f.key}"><div data-day-key="${f.key}"></div></div>`;
+    }
     if (f.kind === "presence") {
       return `<div class="field" data-field="delay_mapping"><strong>${esc(label)}</strong>
         <div class="help">${esc(help || "")}</div><div data-presence></div></div>`;
@@ -2449,6 +2490,7 @@ class ShutterCaptainPanel extends HTMLElement {
   }
 
   _wireFields(root, data, changed, schema) {
+    wireDay(this,root,data,changed,esc);
     const fields = Object.fromEntries(Object.values(schema).flat().map((f) => [f.key, f]));
     root.querySelectorAll("[data-facing]").forEach(select=>{
       const angle=select.closest("[data-field]").querySelector('[data-key="azimuth"]');
@@ -2537,6 +2579,7 @@ class ShutterCaptainPanel extends HTMLElement {
         const nm = root.querySelector(`[data-name-for="${key}"]`);
         if (nm) nm.textContent = value ? this._friendly(value) : "";
         this._applyShowIf(root, data, schema);
+        this._editing?.refreshDay?.();
         this._showSavebar(true);
       };
       const isText = input.tagName === "INPUT" && input.type !== "checkbox";
@@ -2626,7 +2669,7 @@ class ShutterCaptainPanel extends HTMLElement {
       el.hidden = !show;
     }
     const hiddenSections = TYPE_HIDDEN_SECTIONS[data.device_type || "shutter"] || [];
-    root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section) || (sec.dataset.section==="close_delay" && (data.device_type||"shutter")!=="shutter"); });
+    root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section) || (["daily","close_delay"].includes(sec.dataset.section) && (data.device_type||"shutter")!=="shutter"); });
     this._renderHints(root, data);
     if (!this._editing && this._view === "settings") this._applyTheme(data.panel_theme);
   }
@@ -2651,6 +2694,8 @@ class ShutterCaptainPanel extends HTMLElement {
 
   async _save() {
     const cfg = this._config;
+    const problem=dayError((this._editing||this._draftGlobal)?.data||{},this.lang);
+    if(problem){this._toast(problem,true);return;}
     try {
       if (this._editing) {
         const ed = this._editing;
@@ -2690,10 +2735,11 @@ class ShutterCaptainPanel extends HTMLElement {
 
 // Shutters, awnings and garage doors have completely separate settings; appearance is the panel itself.
 const SETTINGS_GROUPS = {
-  shutters: ["area_living", "area_sleep", "area_children", "astro", "days", "brightness", "seasons", "special", "alarms", "behaviour"],
+  shutters: ["area_living", "day_control", "area_sleep", "area_children", "astro", "days", "brightness", "seasons", "special", "alarms", "behaviour"],
   awnings: ["awnings"],
   garages: ["garages"],
   roof_windows: ["roof_windows"],
+  weather: ["weather"],
   appearance: ["appearance"],
 };
 const TYPE_HIDDEN_SECTIONS = {
@@ -2872,7 +2918,7 @@ Object.assign(T.de, {
   edit_awnings: "Markisen bearbeiten", edit_garages: "Garagentore bearbeiten",
   add_awning: "Markise hinzufügen", add_garage: "Garagentor hinzufügen",
   st_extended: "Ausgefahren", st_retracted: "Eingefahren", st_open: "Offen", st_closed: "Geschlossen",
-  sg_appearance: "Darstellung", sg_shutters: "Rollläden", sg_awnings: "Markisen", sg_garages: "Garagentore",
+  sg_weather: "Wetter & Wettervorhersage", sg_appearance: "Darstellung", sg_shutters: "Rollläden", sg_awnings: "Markisen", sg_garages: "Garagentore",
   confirm_close_locked: "Tür/Fenster offen (Aussperrschutz) bei: {names}. Trotzdem herunterfahren?",
   emergency_active: "Notfall aktiv – alle Rollläden in Notfallposition",
   c_roofs: "Dachfenster", edit_roofs: "Dachfenster bearbeiten", add_roof: "Dachfenster hinzufügen", sg_roof_windows: "Dachfenster",
@@ -2906,7 +2952,7 @@ Object.assign(T.en, {
   edit_awnings: "Edit awnings", edit_garages: "Edit garage doors",
   add_awning: "Add awning", add_garage: "Add garage door",
   st_extended: "Extended", st_retracted: "Retracted", st_open: "Open", st_closed: "Closed",
-  sg_appearance: "Appearance", sg_shutters: "Shutters", sg_awnings: "Awnings", sg_garages: "Garage doors",
+  sg_weather: "Weather & forecast", sg_appearance: "Appearance", sg_shutters: "Shutters", sg_awnings: "Awnings", sg_garages: "Garage doors",
   confirm_close_locked: "Door/window open (lockout) at: {names}. Close anyway?",
   emergency_active: "Emergency active – all shutters in emergency position",
   c_roofs: "Roof windows", edit_roofs: "Edit roof windows", add_roof: "Add roof window", sg_roof_windows: "Roof windows",

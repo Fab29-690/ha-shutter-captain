@@ -16,6 +16,7 @@
       "init": {
         "title": "Shutter Captain – Einstellungen",
         "menu_options": {
+          "day_control": "Bewohnerstatus & Tagessteuerung",
           "area_living": "Wohnbereich",
           "area_sleep": "Schlafbereich",
           "area_children": "Kinderbereich",
@@ -93,6 +94,21 @@
           "children_down_week": "Spätester Zeitpunkt zum Schließen, wenn morgen ein Arbeitstag ist (gilt auch sonntags).",
           "children_down_weekend": "Gilt, wenn morgen frei ist – also auch freitags.",
           "children_stagger": "Sekunden zwischen zwei Rollläden dieses Bereichs (Funkentlastung)."
+        }
+      },
+      "day_control": {
+        "title": "Bewohnerstatus & Tagessteuerung",
+        "data": {
+          "day_global": "Global",
+          "day_living": "Wohnen",
+          "day_sleep": "Schlafen",
+          "day_children": "Kinder"
+        },
+        "data_description": {
+          "day_global": "Im Shutter-Captain-Panel unter Einstellungen → Bewohnerstatus bequem einrichten. Hier optional als Konfigurationsobjekt.",
+          "day_living": "Im Shutter-Captain-Panel unter Einstellungen → Bewohnerstatus bequem einrichten. Hier optional als Konfigurationsobjekt.",
+          "day_sleep": "Im Shutter-Captain-Panel unter Einstellungen → Bewohnerstatus bequem einrichten. Hier optional als Konfigurationsobjekt.",
+          "day_children": "Im Shutter-Captain-Panel unter Einstellungen → Bewohnerstatus bequem einrichten. Hier optional als Konfigurationsobjekt."
         }
       },
       "astro": {
@@ -324,6 +340,7 @@
       }
     },
     "error": {
+      "invalid_day": "Zeitfenster, Zuordnung und Fahrregeln prüfen.",
       "invalid_day_month": "Bitte im Format TT.MM. eingeben, z. B. 01.05."
     }
   },
@@ -334,6 +351,15 @@
       },
       "entry_type": "Rollladen",
       "step": {
+        "daily": {
+          "title": "Tagessteuerung",
+          "data": {
+            "day_shutter": "Tagessteuerung"
+          },
+          "data_description": {
+            "day_shutter": "Im Shutter-Captain-Panel am Rollladen einrichten. Hier optional als Konfigurationsobjekt."
+          }
+        },
         "main": {
           "title": "Rollladen & Zeiten",
           "data": {
@@ -610,6 +636,7 @@
         }
       },
       "error": {
+        "invalid_day": "Zeitfenster, Zuordnung und Fahrregeln prüfen.",
         "invalid_delay": "Bitte Entitäten und Zustandszuordnungen prüfen.",
         "presence_conflict": "Bitte jede verfügbare Option nur einmal zuordnen.",
         "already_configured": "Dieser Rollladen ist bereits eingerichtet.",
