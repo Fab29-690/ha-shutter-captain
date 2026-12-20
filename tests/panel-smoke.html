@@ -171,6 +171,24 @@ if(localDay.querySelector("[data-day-add]"))fail.push("resident disabled");
 daily.open=false;
 const sky=s.querySelector('[data-section="solar"]');
 sky.open=true;
+const solarBox=sky.querySelector("[data-solar]");
+const setMode=value=>{
+ const mode=solarBox.querySelector("[data-mode]");
+ mode.value=value;mode.dispatchEvent(new Event("change",{bubbles:true}));
+};
+setMode("legacy");
+if(solarBox.querySelector("[data-sf]"))fail.push("legacy mode");
+solarBox.querySelector("[data-start-solar]").click();
+if(!solarBox.querySelector('[data-sf="glare.enabled"]'))fail.push("solar setup button");
+setMode("legacy");
+setMode("v2");
+for(const kind of ["heat","glare"]){
+ const control=solarBox.querySelector('[data-sf="'+kind+'.enabled"]');
+ const rect=control.getBoundingClientRect();
+ control.scrollIntoView({block:"center"});
+ const bounds=control.getBoundingClientRect();
+ if(!rect.width||control.disabled||s.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2)!==control)fail.push(["solar control blocked",kind,width]);
+}
 const solarInput=(selector,v)=>{
  const el=sky.querySelector(selector);el.value=v;el.dispatchEvent(new Event("change"));
 };

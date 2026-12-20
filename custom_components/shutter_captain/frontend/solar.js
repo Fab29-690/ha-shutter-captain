@@ -126,7 +126,13 @@ function compass(p,c,az){
 
 export function wireSolar(p,root,data,changed,esc){
   const boxes=[...root.querySelectorAll("[data-solar]")], schema=p._config.solar_schema;
-  if(!schema||!boxes.length)return;
+  if(!boxes.length)return;
+  if(!schema?.defaults){
+    for(const box of boxes)box.textContent=p.lang==="de"?
+      "Sonnenschutzdaten fehlen. Bitte nach dem Update Home Assistant neu starten und das Panel neu laden.":
+      "Solar settings are missing. Restart Home Assistant after updating and reload the panel.";
+    return;
+  }
   const scope=p._editing||p._draftGlobal,opts=p._editing?p._config.options:data;
   const de=p.lang==="de", t=(a,b)=>de?a:b, w=k=>word(p,k);
   const modes={legacy:t("Bisherige Steuerung","Legacy control"),v2:t("Sonnenschutz 2.0","Solar protection 2.0")};
@@ -175,7 +181,7 @@ export function wireSolar(p,root,data,changed,esc){
   }
   function draw(box){
     const key=box.dataset.solar, name=key.slice(6), c=config(key);
-    const local=structuredClone(data[key]||{});
+    const local=JSON.parse(JSON.stringify(data[key]||{}));
     const parent=resolve(schema,layers(data,opts,key).slice(0,-1));
     if(p._editing){
       const section=root.querySelector('[data-section="sun"]');
@@ -216,7 +222,8 @@ export function wireSolar(p,root,data,changed,esc){
     }
 
     const copies=Object.fromEntries(p._config.shutters.filter(s=>(s.data.device_type||"shutter")==="shutter").map(s=>[s.subentry_id,s.title]));
-    box.innerHTML=`<div class="day-head"><label>${w(name)}${select("data-mode",{inherit:inherited,...modes},local.mode||"inherit")}</label>
+    box.innerHTML=`<div class="day-head"><label>${w(name)} · ${t("Steuerung","Control mode")}${select("data-mode",{inherit:inherited,...modes},local.mode||"inherit")}</label>
+      ${c.mode!=="v2"&&p._config.is_admin?`<button class="btn primary" type="button" data-start-solar>${t("Sonnenschutz 2.0 einrichten","Set up solar protection 2.0")}</button>`:""}
       <div class="chips"><button type="button" class="btn" data-reset>↶ ${t("Alle Abweichungen löschen","Clear all overrides")}</button>
       ${name==="shutter"?`<label>${t("Regeln kopieren von","Copy rules from")}${select("data-copy",{"":"—",...copies},"")}</label>`:""}</div></div>
       ${c.mode==="v2"?`<section class="solar-sky"><div class="solar-dial"></div><div>
@@ -240,7 +247,18 @@ export function wireSolar(p,root,data,changed,esc){
       if(rebuild)draw(box);else refresh(box);
       if(name==="global")boxes.filter(b=>b!==box).forEach(draw);
     }
-    box.querySelector("[data-mode]").onchange=e=>{touched.add("mode");local.mode=e.target.value;save()};
+    const changeMode=mode=>{
+      touched.add("mode");
+      local.mode=mode;
+      save();
+      if(mode==="v2")box.querySelector('[data-sf="heat.enabled"]')?.focus({preventScroll:true});
+    };
+    box.querySelector("[data-mode]").onchange=e=>changeMode(e.target.value);
+    const start=box.querySelector("[data-start-solar]");
+    if(start)start.onclick=()=>{
+      changeMode("v2");
+      box.querySelector(".solar-pair")?.scrollIntoView({block:"start"});
+    };
     box.querySelector("[data-reset]").onclick=()=>save({});
     const copy=box.querySelector("[data-copy]");
     if(copy)copy.onchange=()=>{

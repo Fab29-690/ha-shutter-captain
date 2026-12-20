@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.1
+
+- Added a direct setup button for solar protection 2.0 and a clearer control mode selector in the shutter editor.
+- Show guidance when the solar configuration schema is missing. Refresh cached solar modules on upgrade.
+- Test both setup paths and verify that the heat and glare controls are reachable.
+
 ## 4.6.0
 
 - [Heat and glare protection 2.0](docs/SOLAR.md) addresses [Issue #3](https://github.com/Fab29-690/ha-shutter-captain/issues/3) with independent switches, directional heat protection, optional light checks and configurable positions.

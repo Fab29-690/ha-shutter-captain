@@ -1,8 +1,8 @@
 import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
-import { shutterSetup } from "./setup.js?v=4.6.0";
+import { shutterSetup } from "./setup.js?v=4.6.1";
 import { studio, startPage } from "./studio.js?v=4.3.0";
 import { cockpit } from "./operations.js?v=4.6.0";
-import { wireSolar, solarRows, solarSummary, solarMode, solarList } from "./solar.js?v=2";
+import { wireSolar, solarRows, solarSummary, solarMode, solarList } from "./solar.js?v=4.6.1";
 import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
