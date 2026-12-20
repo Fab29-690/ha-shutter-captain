@@ -18,7 +18,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import logic
-from . import close_delay, day_control
+from . import close_delay, day_control, solar
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -32,7 +32,7 @@ from .const import (
 
 
 def _selector(field: Field) -> Any:
-    if field.kind == "day":
+    if field.kind in ("day", "solar"):
         return selector.ObjectSelector()
     if field.kind == "bool":
         return selector.BooleanSelector()
@@ -103,6 +103,8 @@ def clean(fields: list[Field], user_input: dict[str, Any]) -> tuple[dict[str, An
         if value in (None, "") and field.optional:
             data[field.key] = None
             continue
+        if field.kind == "solar" and not solar.valid(value):
+            errors[field.key] = "invalid_solar"
         if field.kind == "day" and not day_control.valid(field.key, value):
             errors[field.key] = "invalid_day"
         if field.kind == "multiselect":
@@ -162,12 +164,19 @@ class ShutterCaptainOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = clean(fields, user_input)
+            if section == "solar_defaults" and any(
+                not solar.valid_config({**current, **data}, s.data) for s in self.config_entry.subentries.values()
+            ):
+                errors["base"] = "invalid_solar"
             if not errors:
                 return self.async_create_entry(data={**current, **data})
             current.update(user_input)
         return self.async_show_form(
             step_id=section, data_schema=build_schema(fields, current), errors=errors
         )
+
+    async def async_step_solar_defaults(self, user_input=None) -> ConfigFlowResult:
+        return await self._section("solar_defaults", user_input)
 
     async def async_step_day_control(self, user_input=None) -> ConfigFlowResult:
         return await self._section("day_control", user_input)
@@ -260,6 +269,8 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = clean(fields, user_input)
+            if step == "solar" and not solar.valid_config(self._get_entry().options, {**self._data, **data}):
+                errors["base"] = "invalid_solar"
             if step == "close_delay" and not close_delay.valid({**self._data, **data}):
                 errors["base"] = "invalid_delay"
             if step == "main" and not errors:
@@ -298,7 +309,11 @@ class ShutterSubentryFlow(ConfigSubentryFlow):
 
     async def async_step_sun(self, user_input=None) -> SubentryFlowResult:
         """Sun protection."""
-        return await self._step("sun", "conditions", user_input)
+        nxt = "solar" if self._data.get("device_type", "shutter") == "shutter" else "conditions"
+        return await self._step("sun", nxt, user_input)
+
+    async def async_step_solar(self, user_input=None) -> SubentryFlowResult:
+        return await self._step("solar", "conditions", user_input)
 
     async def async_step_conditions(self, user_input=None) -> SubentryFlowResult:
         """Own conditions."""

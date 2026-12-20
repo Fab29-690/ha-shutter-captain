@@ -16,6 +16,7 @@
       "init": {
         "title": "Shutter Captain – Einstellungen",
         "menu_options": {
+          "solar_defaults": "Sonnenschutz 2.0",
           "day_control": "Bewohnerstatus & Tagessteuerung",
           "area_living": "Wohnbereich",
           "area_sleep": "Schlafbereich",
@@ -94,6 +95,21 @@
           "children_down_week": "Spätester Zeitpunkt zum Schließen, wenn morgen ein Arbeitstag ist (gilt auch sonntags).",
           "children_down_weekend": "Gilt, wenn morgen frei ist – also auch freitags.",
           "children_stagger": "Sekunden zwischen zwei Rollläden dieses Bereichs (Funkentlastung)."
+        }
+      },
+      "solar_defaults": {
+        "title": "Sonnenschutz 2.0",
+        "data": {
+          "solar_global": "Global",
+          "solar_living": "Wohnen",
+          "solar_sleep": "Schlafen",
+          "solar_children": "Kinder"
+        },
+        "data_description": {
+          "solar_global": "Optionale Regeln im Shutter-Captain-Panel einrichten. Leere Felder erben die übergeordnete Konfiguration.",
+          "solar_living": "Optionale Regeln im Shutter-Captain-Panel einrichten. Leere Felder erben die übergeordnete Konfiguration.",
+          "solar_sleep": "Optionale Regeln im Shutter-Captain-Panel einrichten. Leere Felder erben die übergeordnete Konfiguration.",
+          "solar_children": "Optionale Regeln im Shutter-Captain-Panel einrichten. Leere Felder erben die übergeordnete Konfiguration."
         }
       },
       "day_control": {
@@ -340,6 +356,7 @@
       }
     },
     "error": {
+      "invalid_solar": "Sonnenschutzregeln und Wertebereiche prüfen.",
       "invalid_day": "Zeitfenster, Zuordnung und Fahrregeln prüfen.",
       "invalid_day_month": "Bitte im Format TT.MM. eingeben, z. B. 01.05."
     }
@@ -351,6 +368,15 @@
       },
       "entry_type": "Rollladen",
       "step": {
+        "solar": {
+          "title": "Hitze- und Blendschutz 2.0",
+          "data": {
+            "solar_shutter": "Hitze- und Blendschutz"
+          },
+          "data_description": {
+            "solar_shutter": "Optionale Regeln im Shutter-Captain-Panel einrichten. Leere Felder erben die übergeordnete Konfiguration."
+          }
+        },
         "daily": {
           "title": "Tagessteuerung",
           "data": {
@@ -636,6 +662,7 @@
         }
       },
       "error": {
+        "invalid_solar": "Sonnenschutzregeln und Wertebereiche prüfen.",
         "invalid_day": "Zeitfenster, Zuordnung und Fahrregeln prüfen.",
         "invalid_delay": "Bitte Entitäten und Zustandszuordnungen prüfen.",
         "presence_conflict": "Bitte jede verfügbare Option nur einmal zuordnen.",
@@ -1014,6 +1041,12 @@
       },
       "auto_sun": {
         "name": "Sonnenschutz"
+      },
+      "auto_heat": {
+        "name": "Hitzeschutz freigeben"
+      },
+      "auto_glare": {
+        "name": "Blendschutz freigeben"
       }
     },
     "button": {

@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.loader import async_get_custom_components
 
-from . import close_delay, day_control, logic, operations, studio
+from . import close_delay, day_control, logic, operations, solar, studio
 from .const import (
     DOMAIN,
     GLOBAL_DEFAULTS,
@@ -60,6 +60,10 @@ def _load_labels(language: str) -> dict[str, Any]:
 
 def coerce(field: Field, value: Any) -> Any:
     """Validate and convert one value coming from the panel."""
+    if field.kind == "solar":
+        if not solar.valid(value):
+            raise vol.Invalid("invalid_solar")
+        return value
     if field.kind == "day":
         if not day_control.valid(field.key, value):
             raise vol.Invalid("invalid_day")
@@ -143,6 +147,7 @@ async def ws_get_config(
             "options": {**GLOBAL_DEFAULTS, **entry.options},
             "global_schema": {s: [f.as_dict() for f in fs] for s, fs in GLOBAL_SECTIONS.items()},
             "shutter_schema": {s: [f.as_dict() for f in fs] for s, fs in SHUTTER_SECTIONS.items()},
+            "solar_schema": solar.SCHEMA,
             "shutter_defaults": SHUTTER_DEFAULTS,
             "shutters": shutters,
             "labels": await hass.async_add_executor_job(_load_labels, msg["language"]),
@@ -167,6 +172,8 @@ def ws_update_options(hass: HomeAssistant, connection: websocket_api.ActiveConne
         return
     try:
         changes = _coerce_all(GLOBAL_FIELDS, msg["options"])
+        if any(not solar.valid_config({**entry.options, **changes}, s.data) for s in entry.subentries.values()):
+            raise ValueError("invalid_solar")
     except (vol.Invalid, ValueError, TypeError) as err:
         connection.send_error(msg["id"], "invalid", str(err))
         return
@@ -196,6 +203,8 @@ def ws_save_shutter(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     base = {**SHUTTER_DEFAULTS, **(existing.data if existing else {})}
     try:
         data = {**base, **_coerce_all(SHUTTER_FIELDS, msg["data"])}
+        if not solar.valid_config(entry.options, data):
+            raise ValueError("invalid_solar")
         if not close_delay.valid(data):
             raise ValueError("invalid_delay")
     except (vol.Invalid, ValueError, TypeError) as err:
@@ -296,6 +305,8 @@ def _restore(hass, hub, b):
     options = checked(b["options"], entry.options, GLOBAL_FIELDS)
     devices = {k: checked(b["covers"][k], sub.data, SHUTTER_FIELDS) for k, sub in entry.subentries.items()}
     for k, value in devices.items():
+        if not solar.valid_config(options, value):
+            raise ValueError("invalid_solar")
         if not close_delay.valid({**SHUTTER_DEFAULTS, **value}):
             raise ValueError("invalid_delay")
         if not value.get("cover_entity") or value.get("device_type") != entry.subentries[k].data.get("device_type"):

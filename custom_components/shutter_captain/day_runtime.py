@@ -163,7 +163,7 @@ class DayMixin:
                 self.hub.options.get("min_minutes_since_move", 0) * 60
             ):
                 return "drive"
-            if self.auto_sun and self.cfg["heat_protection"] and self._sun_wanted()[1]:
+            if self.solar_rules is None and self.auto_sun and self.cfg["heat_protection"] and self._sun_wanted()[1]:
                 return "heat"
         return None
 

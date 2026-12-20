@@ -130,7 +130,7 @@ def guards(c, target, age):
         or not facade.number(state.attributes.get("current_position"), 0, 100)
     ):
         blocks.append("feedback")
-    if not c.auto_sun or c.cfg["sun_mode"] == "off":
+    if not c.auto_sun or not c.solar_enabled:
         blocks.append("disabled")
     if c._command_until and dt_util.utcnow() < c._command_until:
         blocks.append("busy")
@@ -193,7 +193,13 @@ class Coordinator:
                     inputs[kind] = data
             except Exception:
                 errors[kind] = "invalid"
-        az, el = c.hub.sun_position()
+        if c.solar_rules and not simulation:
+            az, el = c.hub.solar_position(dt_util.utcnow().timestamp())
+            if az is None or el is None:
+                return dict(inputs=inputs, errors=errors, solar={}, requests=[], reason="idle",
+                            level=None, blocks=["missing"])
+        else:
+            az, el = c.hub.sun_position()
         probe = copy(c)
         probe._sun_flags = c._sun_flags.copy()
         simulated = None
@@ -211,7 +217,7 @@ class Coordinator:
         actions = proposals(c, inputs, sky, prev.get("reason"), now)
         # Run the existing sun checks on a copy. Geometry must respect months, delays, light and temperature.
         local, heat = probe._sun_wanted(simulated)
-        if geometry:
+        if geometry and c.solar_rules is None:
             probe.cfg = {**c.cfg, "azimuth": sky["direction"]}
             adjusted, _ = probe._sun_wanted(simulated)
             if not actions and c.cfg["sun_mode"] in ("azimuth", "out_temp_azimuth", "all"):
@@ -232,6 +238,8 @@ class Coordinator:
             reason, level = "control", explicit
         if heat:
             blocks.append("heat")
+        if c.solar_rules and (local or c._solar_session):
+            blocks.append("local")
         if level is not None:
             blocks.extend(guards(c, level, age))
             if errors and (
@@ -248,7 +256,7 @@ class Coordinator:
             ):
                 blocks.append("local")
             if reason not in ("night", "away_open", "away_close"):
-                if not all(probe._sun_extra_checks().values()):
+                if c.solar_rules is None and not all(probe._sun_extra_checks().values()):
                     blocks.append("condition")
                 own_target = reason == "control" and c.reason == "cc3_control"
                 if (

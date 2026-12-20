@@ -7,6 +7,8 @@ eigenen Panel in der Seitenleiste einstellbar.
 
 Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu gebaut.
 
+**[Hitze- und Blendschutz 2.0](docs/SOLAR.md#deutsch)** · Ein heißer Morgen soll das Westfenster offen lassen? Wähle im Rollladen-Editor den Sonnenbereich für jede Regel getrennt. Bei 20 % Hitzeschutz und 60 % Blendschutz fährt der Rollladen auf 20 %. Bestehende Geräte behalten ihre Einstellungen bis zum Wechsel auf 2.0.
+
 **4.5.0 · Bewohnerstatus & Tagessteuerung** · Sollen die Rollläden erst öffnen, wenn es hell ist und jemand aufgestanden ist? Unter **Einstellungen → Rollläden → Bewohnerstatus & Tagessteuerung** kannst du beide Bedingungen mit **UND** verbinden. Die erste Meldung bleibt vorgemerkt. Die Funktion ist standardmäßig aus. [Einrichtung, Vererbung und Beispiel aus Issue #2](docs/DAY-CONTROL.md#deutsch)
 
 **Neu in 4.4.0** · Mit der [Schließverzögerung](docs/CLOSE-DELAY.md#deutsch) bleibt der Rollladen zum Beispiel offen, solange die Weihnachtsbeleuchtung an und jemand zu Hause ist. Du bestimmst die späteste Schließzeit und kannst das Wiederöffnen bei Heimkehr aktivieren. Beide Funktionen sind standardmäßig aus und funktionieren ohne Captain Connect.

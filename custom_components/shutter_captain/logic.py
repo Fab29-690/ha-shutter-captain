@@ -70,6 +70,18 @@ def is_weekend(day: date, saturday_is_workday: bool = False) -> bool:
 # --- sun / sensors -----------------------------------------------------------
 
 
+def control_area(cfg, areas):
+    """Explicit assignment wins. Otherwise prefer the closing profile."""
+    area = cfg.get("area", "auto")
+    if area != "auto":
+        return area if area in areas else None
+    for key in ("down_mode", "up_mode"):
+        area = (cfg.get(key) or "").removesuffix("_auto")
+        if area in areas:
+            return area
+    return None
+
+
 def angle_diff(a: float, b: float) -> float:
     """Smallest absolute difference of two compass angles."""
     d = abs(a - b) % 360

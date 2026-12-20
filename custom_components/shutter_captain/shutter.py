@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from . import coordination, logic, operations, studio
 from .day_runtime import DayMixin
+from .solar_runtime import SolarMixin, SOLAR_STATES
 from .evening import EveningMixin
 from .const import (
     ALARM_PRIORITY,
@@ -113,7 +114,7 @@ def state_number(state: State | None) -> float | None:
         return None
 
 
-class ShutterController(EveningMixin, DayMixin):
+class ShutterController(EveningMixin, DayMixin, SolarMixin):
     """Everything one shutter does on its own."""
 
     def __init__(self, hub: ShutterHub, subentry_id: str, title: str, cfg: dict[str, Any]) -> None:
@@ -128,6 +129,7 @@ class ShutterController(EveningMixin, DayMixin):
 
         self._init_delay()
         self._init_day()
+        self._init_solar()
 
         # automation switches
         self.auto_up = True
@@ -230,10 +232,12 @@ class ShutterController(EveningMixin, DayMixin):
         self._lock_pending = bool(data.get("lock_pending", False))
         assumed = data.get("assumed")
         self._assumed = int(assumed) if isinstance(assumed, (int, float)) else None
+        self._restore_solar(data.get("solar"))
 
     def as_store(self) -> dict[str, Any]:
         """Data for the hub's Store."""
         return {
+            **({"solar": self._solar_store()} if self.solar_rules else {}),
             **({"day_control": self._day_store()} if self._day_rules else {}),
             **({"evening": self._delay_store()} if self.delay_enabled else {}),
             "auto_up": self.auto_up,
@@ -292,6 +296,7 @@ class ShutterController(EveningMixin, DayMixin):
             )
         self._listen_delay()
         self._listen_day()
+        self._listen_solar()
         self._last_window = self.window_state()
         if lock := self.cfg.get("lock_entity"):
             self._unsubs.append(async_track_state_change_event(self.hass, [lock], self._on_lock_change))
@@ -344,6 +349,9 @@ class ShutterController(EveningMixin, DayMixin):
         """Cancel listeners and timers."""
         self._delay_stopped = True
         self._stop_day_timer()
+        if self._solar_timer:
+            self._solar_timer()
+            self._solar_timer = None
         self._stop_delay_timer()
         for unsub in self._unsubs:
             unsub()
@@ -383,7 +391,7 @@ class ShutterController(EveningMixin, DayMixin):
         if pos is not None:
             try:
                 return int(pos)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return None
         if state.state == "open":
             return 100
@@ -461,16 +469,7 @@ class ShutterController(EveningMixin, DayMixin):
 
     def area(self) -> str | None:
         """Main area (for grouping in the panel)."""
-        chosen = self.cfg.get("area", "auto")
-        if chosen in AREAS:
-            return chosen
-        if chosen == "none":
-            return None
-        for key in ("down_mode", "up_mode"):
-            area = self.cfg[key].removesuffix("_auto")
-            if area in AREAS:
-                return area
-        return None
+        return logic.control_area(self.cfg, AREAS)
 
     def _opt(self, key: str) -> Any:
         """Global setting – awnings and garage doors have their own copy of the shared ones."""
@@ -517,6 +516,11 @@ class ShutterController(EveningMixin, DayMixin):
 
     def _sun_in_front(self) -> bool:
         """Sun in front of this window (elevation and direction of the sun protection)."""
+        if self.solar_rules:
+            azimuth, elevation = self.hub.solar_position(dt_util.utcnow().timestamp())
+            return (azimuth is not None and elevation is not None
+                    and elevation >= float(self._opt("sun_end_elevation"))
+                    and logic.azimuth_in_range(azimuth, *self.solar_window))
         azimuth, elevation = self.hub.sun_position()
         return elevation >= float(self._opt("sun_end_elevation")) and logic.azimuth_in_range(
             azimuth, self.cfg["azimuth"], self.cfg["azimuth_range"]
@@ -1053,7 +1057,7 @@ class ShutterController(EveningMixin, DayMixin):
             self._cancel_evening()
         setattr(self, f"auto_{kind}", value)
         self._changed()
-        if kind == "sun":
+        if kind in ("sun", "heat", "glare"):
             self.hass.async_create_task(self.async_evaluate_sun())
 
     # ------------------------------------------------------------- applying
@@ -1084,6 +1088,18 @@ class ShutterController(EveningMixin, DayMixin):
         day_guard=None,
     ) -> bool | None:
         """Remember the automation target and drive there if nothing blocks it."""
+        if self._solar_session and reason.startswith("command_"):
+            self._solar_session = None
+        if self.solar_rules and not reason.startswith("command_"):
+            if state in SOLAR_STATES and self._solar_session:
+                self.pending = False
+                await self._run_solar()
+                return
+            if state == STATE_UP and reason in ("scheduled_open", "open_stage2", "resumed"):
+                decision = self._solar_decision(self._solar_memory, opening=True)
+                if decision["requests"] and not decision["block"] and not self._keep_height(state):
+                    # Dispatch only the winning position, including after a day permission.
+                    return await self._run_solar(opening=level, day_guard=day_guard)
         if tilt is None:
             # Slat angle for open / closed (venetian blinds); sun protection passes its own.
             key = "open_tilt" if state == STATE_UP else "close_tilt" if state in (STATE_DOWN, STATE_INTERMEDIATE) else None
@@ -1327,7 +1343,7 @@ class ShutterController(EveningMixin, DayMixin):
         features = int(state.attributes.get("supported_features", 0)) if state is not None else 0
         domain = "cover"
         data = {"entity_id": self.cover_entity}
-        if self._use_my_button(level, features, my):
+        if not (self.solar_rules and (source or "").startswith("sun_")) and self._use_my_button(level, features, my):
             entity_id = self.cfg["my_button_entity"]
             domain = entity_id.split(".", 1)[0]
             service = "press" if domain in ("button", "input_button") else "turn_on"
@@ -1625,6 +1641,12 @@ class ShutterController(EveningMixin, DayMixin):
         if self.emergency:
             self.hub.async_update()
             return
+        if self._solar_session and self._expected is not None and abs(pos - self._expected) <= self._tolerance():
+            # Once the reported solar position is reached, a new motion may be manual.
+            self._command_until = None
+            self._solar_sent = None
+            if self._verify_target == self._expected:
+                self._cancel_verify()
         if self._command_until and dt_util.utcnow() < self._command_until:
             # Our own movement is still running.
             self.hub.async_update()
@@ -1647,13 +1669,17 @@ class ShutterController(EveningMixin, DayMixin):
         self._studio_mode = ""
         self._wake_start = None
         self._expected = pos
+        solar_override = self._solar_session is not None
+        if solar_override:
+            self._solar_session = None
+            self.desired_level, self.desired_state, self.desired_tilt = pos, STATE_UP, None
         step = int(self._opt("manual_round"))
         known = {
             STATE_UP: int(self.cfg["open_level"]),
             STATE_DOWN: int(self.cfg["close_level"]),
             STATE_SUN: int(self.cfg["sun_level"]),
         }
-        for state_name, level in known.items():
+        for state_name, level in (() if solar_override else known.items()):
             if logic.is_known_level(pos, [level], step, tol):
                 # Moved by hand to a configured height: automation stays active.
                 self.state = state_name
@@ -1790,6 +1816,8 @@ class ShutterController(EveningMixin, DayMixin):
 
     def _sun_wanted(self, simulation=None) -> tuple[bool, bool]:
         """(shading wanted, heat protection wanted)."""
+        if self.solar_rules is not None:
+            return self._solar_probe(simulation)
         azimuth, elevation = self.hub.sun_position()
         cfg = self.cfg
         out_value = _number(self.hass, cfg.get("out_temp_entity"))
@@ -1913,6 +1941,11 @@ class ShutterController(EveningMixin, DayMixin):
             await self._evaluate_awning()
             return
         await self._check_manual_expiry()
+        if self.solar_rules is not None:
+            if await self._run_solar():
+                return
+            if self.delay_owns_drive or self.day_pending:
+                return
         if self.emergency or self.alarm or self.fire_latched or self._manual_active() or not self.hub.active:
             return
         if self._insect_back is not None:
@@ -1927,6 +1960,8 @@ class ShutterController(EveningMixin, DayMixin):
                 return
         except Exception:
             _LOGGER.exception("Optional rules failed for %s", self.name)
+        if self.solar_rules is not None:
+            return
         if self.cfg["sun_mode"] == "off" and not self.cfg["heat_protection"]:
             if self.desired_state in (STATE_SUN, STATE_HEAT):
                 await self._apply(self._open_level(), STATE_UP, reason="sun_disabled")
@@ -2583,8 +2618,10 @@ class ShutterController(EveningMixin, DayMixin):
     def info(self) -> dict[str, Any]:
         """Attributes for the status sensor and the panel."""
         manual_until = self.manual_until if self._manual_active() else None
+        orientation, half_range = self.solar_window
         return {
             "shutter_captain": "shutter",
+            **({"solar": self.solar_info} if self.solar_rules is not None else {}),
             **({"day_control": self.day_info()} if self._day_rules else {}),
             **({"close_delay": self.delay_info()} if self.delay_enabled else {}),
             "entry_id": self.hub.entry.entry_id,
@@ -2612,8 +2649,8 @@ class ShutterController(EveningMixin, DayMixin):
             "next_open": _iso(self.next_event("up")),
             "next_close": _iso(self.next_event("down")),
             "last_move": _iso(self.last_move),
-            "window_azimuth": self.cfg["azimuth"],
-            "azimuth_range": self.cfg["azimuth_range"],
+            "window_azimuth": orientation,
+            "azimuth_range": half_range,
             "open_level": self.cfg["open_level"],
             "close_level": self.cfg["close_level"],
             "sun_level": self.cfg["sun_level"],

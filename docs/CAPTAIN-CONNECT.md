@@ -1,5 +1,23 @@
 # Captain Connect 3.0 für Shutter Captain
 
+## Solar protection 2.0
+
+Die Version des Connect-Umschlags bleibt 3.0. Nur bei aktiver Gerätefreigabe und freigegebenen Details erweitert 2.0 die Liste `rooms[].capabilities["shutter.context"]`. Die vorhandenen Felder für Messwert, Schätzung, Befehl und Ziel bleiben getrennt. Ein Wärmegewinn im Winter kann über die vorhandene Heizkopplung angefordert werden. Aktive lokale Schutzregeln und Rückkehrvorgänge sperren konkurrierende Partnerbefehle.
+
+| Consumer | Fields in the existing Connect 3.0 snapshot |
+| --- | --- |
+| Heating Captain | `solar_version` = 2, `heat`, `heat_request` (%), `heat_orientation`, `heat_half_range` (degrees), `solar_exposure` (geometric estimate). Room temperature requires the separate temperature grant and is published in `room.temperature`. |
+| Light Captain | `sun` (glare), `glare_request`, `shading`, `actual` and independently granted `light.daylight`. Compare measured lux or the calibrated estimate over time before adjusting lights. |
+| 3D Captain | `actual`, `requested`, `dispatched`, `automatic`, `solar_priority`, `solar_azimuth`, `solar_elevation`, `glare_orientation`, `glare_half_range` and heat geometry. |
+
+Each field uses the existing value, timestamp, unit, kind and quality envelope. Both `heat` and `sun` can be true. They describe requests. `actual` is measured feedback. The primary orientation uses heat when configured, otherwise glare. No new presence data is shared through Connect. A new indoor temperature source requires confirmation of its registry identity and room. Missing fields are normal for legacy clients and devices.
+
+### Local HA interface
+
+The existing status sensor exposes `solar.rules.heat` and `solar.rules.glare` with `active`, `status`, `checks`, `values`, `target`, `orientation` and `half_range`. A check can be true, false or null. The enclosing `solar` object includes `requests`, `owner`, `target`, `block`, `priority`, `azimuth` and `elevation`. A blocked solar target is a proposal. The existing `desired_level` represents accepted automation intent. The event `shutter_captain_cover_moved` reports a sent command. The device's own `current_position` confirms travel. The existing diagnostic download adds up to 32 decisions per shutter, in memory only. Sensor values can include occupancy and should be reviewed before sharing diagnostics.
+
+The modular policy in `solar.py` resolves field overrides and evaluates continuous delays. `solar_runtime.py` groups changes for 500 ms, tracks the next delay deadline, and uses the existing minute tick for stale inputs and movement intervals. HA sun snapshots are shared per hub. The controller revalidates the target against current inputs and safety guards after waiting in the radio queue. State is restored through Store v1. A changed rule restarts threshold tracking, an interrupted delay must be confirmed again and a different drive never inherits the previous return position.
+
 ## Bestandsaufnahme vor der Erweiterung
 
 Im lokalen Stand 4.2.0 hält ein ShutterHub pro Config Entry die Controller und die über Home Assistant Store v1 gespeicherten Gerätepaarungen. Subentries enthalten die Rollladen-Entität und die Sonnenparameter je Fenster. Die drei Zeitprofile sind keine Home-Assistant-Räume. Das Panel liest die Räume aus der Entity Registry und als Rückfall aus der Device Registry. Die Zuordnung im Raumdialog schreibt mit Adminrechten in die Home-Assistant-Registries.

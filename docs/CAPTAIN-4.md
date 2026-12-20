@@ -1,5 +1,11 @@
 # Shutter Captain 4.5.0
 
+## Optionale Erweiterung für Rollläden
+
+[Hitze- und Blendschutz 2.0](SOLAR.md#deutsch) wird im Geräteeditor und unter Einstellungen → Rollläden eingerichtet. Die nachfolgenden Hinweise zum bisherigen Sonnenmodus gelten weiterhin für die bisherige Steuerung. Beim Wechsel auf 2.0 bleiben die bisherigen Werte für eine Rückkehr gespeichert. Der Assistent behält vorhandene 2.0-Regeln bei.
+
+[Heat and glare protection 2.0](SOLAR.md#english) is an opt-in alternative in the shutter editor. The wizard preserves the selected rules.
+
 ## Einrichtungsassistent
 
 Administratoren öffnen den Assistenten unter **Einstellungen → Allgemein → Einrichtungsassistent**. Wähle einen Rollladen oder eine Jalousie und prüfe Positionen, Fahrzeiten, Kontakte und Sonnenschutz. Weitere Geräte kannst du nach dem Speichern einrichten. Für Änderungen an bestehenden Geräten wählst du den entsprechenden Eintrag erneut.

@@ -16,6 +16,7 @@
       "init": {
         "title": "Shutter Captain – settings",
         "menu_options": {
+          "solar_defaults": "Solar protection 2.0",
           "day_control": "Resident state & daily control",
           "area_living": "Living area",
           "area_sleep": "Sleeping area",
@@ -94,6 +95,21 @@
           "children_down_week": "Latest close time when tomorrow is a workday (also on Sundays).",
           "children_down_weekend": "Used when tomorrow is free – so also on Fridays.",
           "children_stagger": "Seconds between two shutters of this area (less radio traffic)."
+        }
+      },
+      "solar_defaults": {
+        "title": "Solar protection 2.0",
+        "data": {
+          "solar_global": "Global",
+          "solar_living": "Living",
+          "solar_sleep": "Sleeping",
+          "solar_children": "Children"
+        },
+        "data_description": {
+          "solar_global": "Configure optional rules in the Shutter Captain panel. Omitted values inherit the parent configuration.",
+          "solar_living": "Configure optional rules in the Shutter Captain panel. Omitted values inherit the parent configuration.",
+          "solar_sleep": "Configure optional rules in the Shutter Captain panel. Omitted values inherit the parent configuration.",
+          "solar_children": "Configure optional rules in the Shutter Captain panel. Omitted values inherit the parent configuration."
         }
       },
       "day_control": {
@@ -340,6 +356,7 @@
       }
     },
     "error": {
+      "invalid_solar": "Check solar rules and limits.",
       "invalid_day": "Check windows, mappings and movement rules.",
       "invalid_day_month": "Please use DD.MM., e.g. 01.05."
     }
@@ -351,6 +368,15 @@
       },
       "entry_type": "Shutter",
       "step": {
+        "solar": {
+          "title": "Heat and glare protection 2.0",
+          "data": {
+            "solar_shutter": "Heat and glare protection"
+          },
+          "data_description": {
+            "solar_shutter": "Configure optional rules in the Shutter Captain panel. Omitted values inherit the parent configuration."
+          }
+        },
         "daily": {
           "title": "Daily control",
           "data": {
@@ -636,6 +662,7 @@
         }
       },
       "error": {
+        "invalid_solar": "Check solar rules and limits.",
         "invalid_day": "Check windows, mappings and movement rules.",
         "invalid_delay": "Check the selected entities and state mappings.",
         "presence_conflict": "Assign each available option only once.",
@@ -1014,6 +1041,12 @@
       },
       "auto_sun": {
         "name": "Sun protection"
+      },
+      "auto_heat": {
+        "name": "Allow heat protection"
+      },
+      "auto_glare": {
+        "name": "Allow glare protection"
       }
     },
     "button": {

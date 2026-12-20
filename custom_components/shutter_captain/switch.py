@@ -25,6 +25,8 @@ AUTO_ICONS = {
     "up": "mdi:arrow-up-bold-box-outline",
     "down": "mdi:arrow-down-bold-box-outline",
     "sun": "mdi:weather-sunny",
+    "heat": "mdi:thermometer-high",
+    "glare": "mdi:weather-sunny-alert",
 }
 
 
@@ -39,7 +41,8 @@ async def async_setup_entry(
     for subentry_id, ctrl in hub.shutters.items():
         async_add_entities(
             [ShutterAutomationSwitch(ctrl)]
-            + ([] if ctrl.device_type in ("garage", "roof_window") else [ShutterAutoSwitch(ctrl, kind) for kind in ("up", "down", "sun")]),
+            + ([] if ctrl.device_type in ("garage", "roof_window") else [ShutterAutoSwitch(ctrl, kind) for kind in ("up", "down", "sun")])
+            + [ShutterAutoSwitch(ctrl, k) for k, rule in (ctrl.solar_rules or {}).items() if rule["enabled"]],
             config_subentry_id=subentry_id,
         )
 
@@ -75,6 +78,7 @@ class ShutterAutoSwitch(ShutterEntity, SwitchEntity):
         super().__init__(ctrl, f"auto_{kind}")
         self.kind = kind
         self._attr_icon = AUTO_ICONS[kind]
+        self._attr_entity_registry_enabled_default = kind not in ("heat", "glare")
 
     @property
     def is_on(self) -> bool:

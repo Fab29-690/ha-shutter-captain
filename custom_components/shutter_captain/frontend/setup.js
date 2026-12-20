@@ -1,5 +1,6 @@
 import { roomName, choices as roomChoices, assignRoom } from "./rooms.js?v=4.2.0-rooms";
 import { setupGuide } from "./captain-guide.js";
+import { solarMode } from "./solar.js?v=2";
 export function shutterSetup(panel) {
   const t=(de,en)=>panel.lang==="de"?de:en;
   const cfg=()=>panel._config;
@@ -53,7 +54,11 @@ export function shutterSetup(panel) {
           ["window_action",t("Reaktion","Response"),"select",[["off",t("Keine","None")],["open",t("Beim Öffnen","On opening")],["close",t("Beim Schließen","On closing")],["open_close",t("Bei beidem","Both")]]],
           pct("window_open_level",t("Offen","Open")),pct("window_tilt_level",t("Gekippt","Tilted"))]:[])],
         validate:()=>d.window_entity&&d.window_entity===d.tilt_entity?t("Zwei verschiedene Kontakte wählen.","Choose different contacts."):""}),
-      ()=>({title:t("Sonnenschutz","Sun protection"),body:t("Beschattung nach Sonnenrichtung ist ohne Temperatursensor möglich.","Sun direction can be used without a temperature sensor."),
+      ()=>solarMode(d,original.options)==="v2"?{
+        title:t("Sonnenschutz 2.0","Solar protection 2.0"),fields:[],
+        body:t("Hitze- und Blendschutz im Rollladen-Editor einrichten.","Configure heat and glare protection in the shutter editor."),
+        hint:t("Der Assistent erhält die bestehenden Regeln.","The wizard preserves existing rules.")
+      }:({title:t("Sonnenschutz","Sun protection"),body:t("Beschattung nach Sonnenrichtung ist ohne Temperatursensor möglich.","Sun direction can be used without a temperature sensor."),
         hint:t("Ost 90°, Süd 180°, West 270°. Die Breite gilt beidseitig. Bestehende Zusatzbedingungen bleiben erhalten.","East 90°, south 180°, west 270°. The range applies on either side. Existing extra conditions are retained."),
         fields:[["sun_mode",t("Beschattung","Shading"),"select",choices("sun_mode",[["off",t("Aus","Off")],["azimuth",t("Sonnenrichtung","Sun direction")]]),true],
         ...(d.sun_mode!=="off"?[pct("sun_level",t("Öffnung bei Sonne","Opening in sun")),...(["azimuth","out_temp_azimuth","all"].includes(d.sun_mode)?[

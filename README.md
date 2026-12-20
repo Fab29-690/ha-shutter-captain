@@ -12,6 +12,8 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
+**[Heat and glare protection 2.0](docs/SOLAR.md#english)** · Keep a west window open on a hot morning by setting its sun sector. Give heat and glare separate targets. When both are active, 20 % wins over 60 %. Existing installations retain their previous policy until you select 2.0.
+
 **4.5.0 · Resident state & daily control** · To open only once daylight and wake-up coincide, use **Settings → Shutters → Resident state & daily control** and choose **AND**. A brightness trigger is remembered until permission arrives. Disabled by default. [Setup, inheritance and the Issue #2 example](docs/DAY-CONTROL.md#english)
 
 **New in 4.4.0** · With [Close Delay](docs/CLOSE-DELAY.md#english), a shutter can stay open while the Christmas lights are on and someone is home. Set a closing deadline and optionally reopen on arrival. Both options are off by default and work without Captain Connect.

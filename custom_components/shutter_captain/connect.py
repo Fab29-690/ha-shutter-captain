@@ -147,6 +147,8 @@ class ConnectManager:
             granted = rule.get("share") is True
             active = bool(granted and area and src["entity_registry_id"] and rule.get("source") == src)
             sensor = ctrl.cfg.get("in_temp_entity")
+            if rules := getattr(ctrl, "solar_rules", None):
+                sensor = rules["heat"]["indoor"] or sensor
             temp = self.identity(sensor) if sensor and sensor.startswith(("sensor.", "climate.")) else None
             if not temp or not temp["entity_registry_id"] or temp["area_id"] != aid:
                 temp = None

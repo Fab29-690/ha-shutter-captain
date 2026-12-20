@@ -88,7 +88,7 @@ class ShutterStatusSensor(ShutterEntity, SensorEntity):
     _attr_options = list(SHUTTER_STATES)
     # Volatile details are only for the panel – keep them out of the recorder.
     _unrecorded_attributes = frozenset(
-        {"sun_checks", "position", "tilt", "next_open", "next_close", "last_move", "manual_until",
+        {"solar", "sun_checks", "position", "tilt", "next_open", "next_close", "last_move", "manual_until",
          "window_azimuth", "azimuth_range", "open_level", "close_level", "sun_level", "desired_level"}
     )
 

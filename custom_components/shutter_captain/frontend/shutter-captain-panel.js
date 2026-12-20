@@ -1,7 +1,8 @@
 import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
-import { shutterSetup } from "./setup.js?v=4.3.0";
+import { shutterSetup } from "./setup.js?v=4.6.0";
 import { studio, startPage } from "./studio.js?v=4.3.0";
-import { cockpit } from "./operations.js?v=4.5.0";
+import { cockpit } from "./operations.js?v=4.6.0";
+import { wireSolar, solarRows, solarSummary, solarMode, solarList } from "./solar.js?v=2";
 import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
@@ -570,6 +571,15 @@ button.chip { cursor: pointer; }
 .day-field .delay-live strong {white-space:normal; overflow-wrap:anywhere}
 .day-field .day-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:10px; min-width:0; }
 .day-field .combo { z-index:2; }
+[data-solar],.solar-pair { display:grid; min-width:0; gap:12px; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr); }
+.solar-pair { grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr)); align-items:start; }
+.day-field .solar-sky { grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); align-items:center; font-size:14px; }
+.solar-dial { width:min(100%,290px); aspect-ratio:1; cursor:crosshair; margin:auto; }
+.solar-value { min-width:0; }
+.solar-value small { color:var(--sp-muted); }
+.solar-value .chip { color:var(--sp-accent); padding:4px; }
+.solar-pair .combo:focus-within { z-index:5; }
+[data-section="solar"] .fields,[data-section="solar_defaults"] .fields { grid-template-columns:minmax(0,1fr); }
 .day-field details>summary { cursor:pointer; padding:4px; font-size:14px; }
 .presence-map { background:var(--sp-chip); padding:12px; border-radius:12px; margin-top:10px; overflow-wrap:anywhere; line-height:1.55; }
 .presence-map b,.presence-map small { color:var(--sp-accent); }
@@ -1104,6 +1114,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if(this._editing?.mode==="edit")this._updateDelay();
     this._editing?.refreshPresence?.();
     (this._editing || this._draftGlobal)?.refreshDay?.();
+    (this._editing || this._draftGlobal)?.refreshSolar?.();
     if (registryChanged && this._view === "overview") {
       this._sig = null;
       this._renderActions();
@@ -2049,7 +2060,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (a.manual_until) label += ` · ${this.t("until")} ${new Date(a.manual_until).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" })}`;
     if (motion) { label = this.t("in_motion"); statusIcon.setAttribute("icon", "mdi:play"); }
     card.querySelector(".status span").textContent = label;
-    card.querySelector(".reason").textContent = daySummary(this,a.day_control) || REASONS[this.lang][a.reason] || "";
+    card.querySelector(".reason").textContent = daySummary(this,a.day_control) || solarSummary(this,a.solar) || REASONS[this.lang][a.reason] || "";
     card.querySelector(".to").innerHTML = this._fmtTime(a.next_open);
     card.querySelector(".tc").innerHTML = this._fmtTime(a.next_close);
 
@@ -2092,11 +2103,13 @@ class ShutterCaptainPanel extends HTMLElement {
       wide.querySelector("span").textContent = this.t(motion ? "stop" : isOpen ? "close" : "open");
     }
 
-    const azimuth = Number(hub?.attributes.sun_azimuth ?? 0);
-    const compassKey = `${Math.round(azimuth)}|${Math.round(elev)}|${a.window_azimuth}|${a.azimuth_range}`;
+    const azimuth = a.solar ? a.solar.azimuth : Number(hub?.attributes.sun_azimuth ?? 0);
+    const altitude = a.solar ? a.solar.elevation : elev;
+    const showCompass = a.solar ? Number.isFinite(azimuth)&&Number.isFinite(altitude) : a.sun_mode!=="off";
+    const compassKey = `${showCompass}|${Math.round(azimuth)}|${Math.round(altitude)}|${a.window_azimuth}|${a.azimuth_range}`;
     if (card._compassKey !== compassKey) {
       card._compassKey = compassKey;
-      card.querySelector(".compass").innerHTML = a.sun_mode === "off" ? "" : this._compass(azimuth, elev, a.window_azimuth, a.azimuth_range, 34);
+      card.querySelector(".compass").innerHTML = showCompass ? this._compass(azimuth, altitude, a.window_azimuth, a.azimuth_range, 34) : "";
     }
     card.querySelectorAll("[data-auto]").forEach((b) => b.classList.toggle("on", !!a[b.dataset.auto]));
     card.querySelectorAll("[data-am]").forEach((b) => b.classList.toggle("on", (b.dataset.am === "on") === !a.manual));
@@ -2169,7 +2182,7 @@ class ShutterCaptainPanel extends HTMLElement {
           <td><b>${esc(s.title)}</b>${(() => { const h = shutterHints(s.data, cfg.options); return h.length ? `<ha-icon class="hint-ico" icon="mdi:alert-outline" title="${esc(h.map((k) => this.t(k)).join("\n"))}"></ha-icon>` : ""; })()}<span class="sub">${esc(roomName(this,s.data.cover_entity))} · ${esc(s.data.cover_entity)}</span></td>
           <td>${esc(sel("up_mode", s.data.up_mode))}<span class="sub">${s.data.open_level}%</span></td>
           <td>${esc(sel("down_mode", s.data.down_mode))}<span class="sub">${s.data.close_level}%</span></td>
-          <td class="hide-sm">${esc(sel("sun_mode", s.data.sun_mode))}${s.data.sun_mode !== "off" ? `<span class="sub">${s.data.azimuth}° ± ${s.data.azimuth_range}° · ${s.data.sun_level}%</span>` : ""}</td>
+          <td class="hide-sm">${esc(solarList(this,s.data)) || (esc(sel("sun_mode",s.data.sun_mode))+(s.data.sun_mode !== "off" ? `<span class="sub">${s.data.azimuth}° ± ${s.data.azimuth_range}° · ${s.data.sun_level}%</span>` : ""))}</td>
           <td class="hide-sm">${s.data.window_entity ? esc(this._friendly(s.data.window_entity)) : esc(this.t("no"))}</td>
           <td>${admin ? `<button class="btn icon" data-dup="${esc(s.subentry_id)}" title="${esc(this.t("duplicate"))}"><ha-icon icon="mdi:content-copy"></ha-icon></button>
             <button class="btn icon danger" data-del="${esc(s.subentry_id)}" title="${esc(this.t("delete"))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` : ""}</td></tr>`).join("")}
@@ -2233,6 +2246,8 @@ class ShutterCaptainPanel extends HTMLElement {
     this._renderEditor();
   }
 
+  _solarRows(x) { return solarRows(this,x); }
+  _solarSummary(x) { return solarSummary(this,x); }
   _dayRows(x) { return dayRows(this,x); }
 
   _delayRows(x,d) {
@@ -2268,7 +2283,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const cfg = this._config;
     const titleMap = { new: this.t("add"), duplicate: this.t("duplicate"), bulk: `${this.t("bulk_edit")} (${ed.ids.length})` };
     const title = titleMap[ed.mode] || cfg.shutters.find((s) => s.subentry_id === ed.ids[0])?.title;
-    const icons = { daily:"mdi:weather-sunset-up", main: "mdi:window-shutter", window: "mdi:window-open-variant", sun: "mdi:weather-sunny", conditions: "mdi:function-variant", close_delay: "mdi:timer-sand", stages: "mdi:stairs", extra: "mdi:tune-variant", positions: "mdi:shield-star-outline" };
+    const icons = { solar:"mdi:compass-outline", daily:"mdi:weather-sunset-up", main: "mdi:window-shutter", window: "mdi:window-open-variant", sun: "mdi:weather-sunny", conditions: "mdi:function-variant", close_delay: "mdi:timer-sand", stages: "mdi:stairs", extra: "mdi:tune-variant", positions: "mdi:shield-star-outline" };
     const labels = cfg.labels?.config_subentries?.shutter?.step || {};
     const hidden = ed.mode === "bulk" ? new Set(["name", "cover_entity"]) : new Set();
     main.innerHTML = `
@@ -2349,7 +2364,7 @@ class ShutterCaptainPanel extends HTMLElement {
     };
     const icons = {
       weather: "mdi:weather-partly-cloudy",
-      day_control:"mdi:weather-sunset-up", area_living: "mdi:sofa-outline", area_sleep: "mdi:bed-outline", area_children: "mdi:teddy-bear", astro: "mdi:weather-sunset",
+      solar_defaults:"mdi:compass-outline", day_control:"mdi:weather-sunset-up", area_living: "mdi:sofa-outline", area_sleep: "mdi:bed-outline", area_children: "mdi:teddy-bear", astro: "mdi:weather-sunset",
       days: "mdi:calendar-star", seasons: "mdi:pine-tree", brightness: "mdi:brightness-6", special: "mdi:clock-star-four-points-outline",
       alarms: "mdi:alarm-light-outline", behaviour: "mdi:hand-back-right-outline", appearance: "mdi:palette-outline", awnings: "mdi:awning-outline", garages: "mdi:garage-variant", roof_windows: "mdi:window-open-variant",
     };
@@ -2377,6 +2392,9 @@ class ShutterCaptainPanel extends HTMLElement {
     const id = `f_${f.key}`;
     let control = "";
     const v = value ?? "";
+    if (f.kind === "solar") {
+      return `<div class="field wide day-field" data-field="${f.key}"><div data-solar="${f.key}"></div></div>`;
+    }
     if (f.kind === "day") {
       return `<div class="field wide day-field" data-field="${f.key}"><div data-day-key="${f.key}"></div></div>`;
     }
@@ -2491,6 +2509,7 @@ class ShutterCaptainPanel extends HTMLElement {
 
   _wireFields(root, data, changed, schema) {
     wireDay(this,root,data,changed,esc);
+    wireSolar(this,root,data,changed,esc);
     const fields = Object.fromEntries(Object.values(schema).flat().map((f) => [f.key, f]));
     root.querySelectorAll("[data-facing]").forEach(select=>{
       const angle=select.closest("[data-field]").querySelector('[data-key="azimuth"]');
@@ -2580,6 +2599,7 @@ class ShutterCaptainPanel extends HTMLElement {
         if (nm) nm.textContent = value ? this._friendly(value) : "";
         this._applyShowIf(root, data, schema);
         this._editing?.refreshDay?.();
+        if(["area","up_mode","down_mode"].includes(key))this._editing?.redrawSolar?.();
         this._showSavebar(true);
       };
       const isText = input.tagName === "INPUT" && input.type !== "checkbox";
@@ -2669,7 +2689,9 @@ class ShutterCaptainPanel extends HTMLElement {
       el.hidden = !show;
     }
     const hiddenSections = TYPE_HIDDEN_SECTIONS[data.device_type || "shutter"] || [];
-    root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section) || (["daily","close_delay"].includes(sec.dataset.section) && (data.device_type||"shutter")!=="shutter"); });
+    root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section) || (["solar","daily","close_delay"].includes(sec.dataset.section) && (data.device_type||"shutter")!=="shutter"); });
+    const legacy=root.querySelector('[data-section="sun"]');
+    if(legacy&&(data.device_type||"shutter")==="shutter")legacy.hidden=solarMode(data,this._config.options)==="v2";
     this._renderHints(root, data);
     if (!this._editing && this._view === "settings") this._applyTheme(data.panel_theme);
   }
@@ -2694,7 +2716,7 @@ class ShutterCaptainPanel extends HTMLElement {
 
   async _save() {
     const cfg = this._config;
-    const problem=dayError((this._editing||this._draftGlobal)?.data||{},this.lang);
+    const problem=(this._editing||this._draftGlobal)?.solarError?.()||dayError((this._editing||this._draftGlobal)?.data||{},this.lang);
     if(problem){this._toast(problem,true);return;}
     try {
       if (this._editing) {
@@ -2702,6 +2724,7 @@ class ShutterCaptainPanel extends HTMLElement {
         if (ed.mode === "bulk") {
           const changes = Object.fromEntries([...ed.changed].map((k) => [k, ed.data[k]]));
           for (const id of ed.ids) {
+            if(ed.changed.has("solar_shutter"))changes.solar_shutter=ed.solarFor(id);
             await this._hass.callWS({ type: `${DOMAIN}/save_shutter`, entry_id: cfg.entry_id, subentry_id: id, data: changes });
           }
         } else {
@@ -2735,7 +2758,7 @@ class ShutterCaptainPanel extends HTMLElement {
 
 // Shutters, awnings and garage doors have completely separate settings; appearance is the panel itself.
 const SETTINGS_GROUPS = {
-  shutters: ["area_living", "day_control", "area_sleep", "area_children", "astro", "days", "brightness", "seasons", "special", "alarms", "behaviour"],
+  shutters: ["area_living", "day_control", "solar_defaults", "area_sleep", "area_children", "astro", "days", "brightness", "seasons", "special", "alarms", "behaviour"],
   awnings: ["awnings"],
   garages: ["garages"],
   roof_windows: ["roof_windows"],

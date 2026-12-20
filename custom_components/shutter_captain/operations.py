@@ -176,7 +176,8 @@ def snapshot(hub):
                 "up": blockers(c, "up"),
                 "down": blockers(c, "down"),
                 "sun": c._sun_checks,
-                "auto_sun": c.auto_sun and c.cfg["sun_mode"] != "off",
+                "auto_sun": c.auto_sun and c.solar_enabled,
+                "solar": c.solar_info if c.solar_rules is not None else None,
                 "stats": hub.counters.get(c.subentry_id, {}),
                 "climate": climate(c),
                 "decision": getattr(c, "_connect_reason", ""),
@@ -212,13 +213,14 @@ def simulate(c, data):
         "shade": wanted,
         "heat": heat,
         "checks": probe._sun_checks,
+        "solar": getattr(probe, "_solar_preview", None),
         "az": round(az),
         "elevation": round(elev),
-        "auto": c.auto_sun and (c.cfg["sun_mode"] != "off" or c.cfg["heat_protection"]),
+        "auto": c.auto_sun and c.solar_enabled,
         "blocks": blockers(c)
         + (
             ["door"]
-            if c.lockout_blocks(int(c.cfg["close_level"] if heat else c.cfg["sun_level"]))
+            if c.lockout_blocks(probe._adaptive_level if c.solar_rules and (heat or wanted) else int(c.cfg["close_level"] if heat else c.cfg["sun_level"]))
             and (heat or wanted)
             else []
         ),

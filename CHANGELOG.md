@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.0
+
+- [Heat and glare protection 2.0](docs/SOLAR.md) addresses [Issue #3](https://github.com/Fab29-690/ha-shutter-captain/issues/3) with independent switches, directional heat protection, optional light checks and configurable positions.
+- Added per-field inheritance, a two-ring compass, optional weather and forecast checks, live diagnostics, queue revalidation and restart-aware return positions.
+- Added optional HA switches and extended the existing Captain Connect context. Previous automatic sun settings remain effective until 2.0 is selected.
+
 ## 4.5.0
 
 ### Added

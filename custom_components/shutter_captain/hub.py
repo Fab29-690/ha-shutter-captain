@@ -24,7 +24,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import close_delay, logic, operations, outlook, studio
+from . import close_delay, logic, operations, outlook, solar, studio
 from .connect import CaptainConnect, ConnectManager
 from .const import (
     ALARMS,
@@ -106,7 +106,7 @@ class ShutterHub:
                 continue
             # Freeze only the preview's known options, before the entry reload listener is attached.
             previous = subentry.data
-            upgraded = close_delay.upgrade(previous, self.hass.states.get)
+            upgraded = solar.upgrade(close_delay.upgrade(previous, self.hass.states.get))
             if upgraded is not previous:
                 self.hass.config_entries.async_update_subentry(self.entry, subentry, data=upgraded)
             cfg = {**SHUTTER_DEFAULTS, **upgraded}
@@ -364,6 +364,27 @@ class ShutterHub:
     def _observer(self) -> Observer:
         cfg = self.hass.config
         return Observer(latitude=cfg.latitude, longitude=cfg.longitude, elevation=cfg.elevation or 0)
+
+    def solar_position(self, now):
+        """Share the same HA sun snapshot across all independent rules."""
+        state = self.hass.states.get("sun.sun")
+        if not solar.fresh(state, now, 15):
+            return None, None
+        if state is not getattr(self, "_solar_state", None):
+            self._solar_state = state
+            self._solar_angles = (solar.number(state.attributes.get("azimuth"), 0, 360),
+                                  solar.number(state.attributes.get("elevation"), -90, 90))
+        return self._solar_angles
+
+    def solar_forecast(self, now, max_age):
+        if (self.forecast.get("day") != dt_util.now().date().isoformat()
+                or not 0 <= now - getattr(self, "_forecast_at", 0) <= max_age * 60):
+            return None
+        entity = self.options.get("forecast_entity") or self.options.get("weather_entity")
+        state = self.hass.states.get(entity) if entity else None
+        if state and state.state not in ("unknown", "unavailable"):
+            return solar.temperature(self.forecast.get("max"), state.attributes.get("temperature_unit"))
+        return None
 
     def sun_position(self, moment: datetime | None = None) -> tuple[float, float]:
         """(azimuth, elevation) in degrees."""
@@ -1011,7 +1032,11 @@ class ShutterHub:
         except Exception as err:  # noqa: BLE001 - weather providers fail in many ways
             _LOGGER.debug("Forecast for %s not available: %s", entity_id, err)
             return
-        today = days[0] if days else {}
+        today = days[0] if days and isinstance(days[0], dict) else {}
+        self._forecast_at = dt_util.utcnow().timestamp() if today.get("datetime") else 0
+        for ctrl in self.shutters.values():
+            if ctrl.solar_rules and any(r["forecast"] and r["forecast_temp"] for r in ctrl.solar_rules.values()):
+                ctrl._schedule_solar(0.5)
         self.forecast = {"day": str(today.get("datetime") or dt_util.now().date())[:10], "max": today.get("temperature"), "condition": today.get("condition")}
         self.async_update()
 

@@ -41,6 +41,11 @@ state("input_select.house",{options:["Morning","Night","Guests"]},"Morning");
 state("sensor.custom",{},"rest");
 cfg.global_schema.day_control=["global","living","sleep","children"].map(k=>({key:"day_"+k,kind:"day"}));
 cfg.options.day_global=dayExample;
+cfg.solar_schema=await (await fetch("solar-schema.json")).json();
+cfg.options.solar_global={mode:"v2",heat:{enabled:true,outdoor:"sensor.temp"},glare:{enabled:true}};
+cfg.global_schema.solar_defaults=["global","living","sleep","children"].map(k=>({key:"solar_"+k,kind:"solar"}));
+cfg.shutter_schema.solar=[{kind:"solar",key:"solar_shutter"}];
+state("sun.sun",{azimuth:95,elevation:12},"above_horizon");
 cfg.global_schema.appearance=[{key:"panel_theme",kind:"select",options:["auto","light","dark"]},
  ...["weather_entity","forecast_entity"].map(key=>({key,kind:"entity",domains:["weather"]}))];
 Object.assign(cfg.options,{weather_entity:"weather.station",forecast_entity:"weather.home"});
@@ -84,6 +89,9 @@ if(id==="settings"){
  if(!box.querySelector('[data-assign="0:0:awake"]')||!s.querySelector('[data-day-key="day_children"]'))fail.push("global day options");
  if(document.documentElement.scrollWidth>width+2)fail.push(["day settings overflow",width]);
  }
+ const globalSun=s.querySelector('[data-solar="solar_global"]');
+ globalSun.closest("details").open=true;
+ if(!globalSun.querySelector("svg")||document.documentElement.scrollWidth>width+2)fail.push(["global solar",width,lang]);
  const tab=name=>s.querySelector('[data-sg="'+name+'"]').click();
  tab("weather");
  if(s.querySelector("#f_weather_entity")?.value!=="weather.station"||s.querySelector("#f_forecast_entity")?.value!=="weather.home"||s.querySelector("#f_panel_theme"))fail.push("weather tab");
@@ -161,6 +169,33 @@ if(document.documentElement.scrollWidth>width+2)fail.push(["resident overflow",l
 chooseDay(localDay,"source","off");
 if(localDay.querySelector("[data-day-add]"))fail.push("resident disabled");
 daily.open=false;
+const sky=s.querySelector('[data-section="solar"]');
+sky.open=true;
+const solarInput=(selector,v)=>{
+ const el=sky.querySelector(selector);el.value=v;el.dispatchEvent(new Event("change"));
+};
+sky.querySelectorAll("details").forEach(d=>d.open=true);
+if(!sky.querySelector(".solar-now").textContent.includes("95°")||sky.querySelectorAll(".solar-dial [pathLength]").length!==2)fail.push("sun compass");
+solarInput('[data-preset="heat"]',"270");
+solarInput('[data-sf="glare.enabled"]',"false");
+solarInput('[data-sf="heat.target"]',"0");
+if(p._editing.data.solar_shutter.heat.facing!==270||p._editing.data.solar_shutter.glare.enabled||p._editing.data.solar_shutter.heat.target!==0)fail.push("independent solar settings");
+sky.querySelector('[data-clear="heat.target"]').click();
+const dial=sky.querySelector(".solar-dial"), rect=dial.getBoundingClientRect();
+dial.dispatchEvent(new MouseEvent("click",{clientX:rect.left+rect.width/2,clientY:rect.top}));
+const rule=p._editing.data.solar_shutter.heat;
+if(rule.direction!=="bounds"||rule.start!==0||rule.target!==undefined||cfg.options.solar_global.heat.facing!==undefined)fail.push(["compass edit",rule]);
+if(document.documentElement.scrollWidth>width+2)fail.push(["solar overflow",width,lang]);
+cfg.shutters.push({title:"Ost",subentry_id:"east",data:{solar_shutter:{heat:{target:23},glare:{facing:90}}}});
+const bulk=p._editing.solarFor("east");
+if(bulk.heat.direction!=="bounds"||bulk.glare.facing!==90||bulk.glare.enabled!==false||bulk.heat.target!==undefined)fail.push("bulk field merge");
+sky.querySelector("[data-reset]").click();
+solarInput("[data-copy]","east");
+if(p._editing.data.solar_shutter.heat.target!==23||p._editing.data.solar_shutter.glare.facing!==90)fail.push("copy rules");
+cfg.shutters.pop();
+sky.querySelector("[data-reset]").click();
+if(p._editing.data.solar_shutter.heat||!sky.querySelector(".solar-dial"))fail.push("solar reset");
+sky.open=false;
 const delaySection=s.querySelector('[data-section="close_delay"]');
 delaySection.open=true;
 if(!delaySection.textContent.includes("00:15 (+1)")||!delaySection.textContent.includes(lang==="de"?"Beide aktiv":"Both active"))fail.push(["delay status",lang,width]);

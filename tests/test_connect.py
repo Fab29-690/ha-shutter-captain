@@ -401,6 +401,24 @@ def plan(d):
     return d.manager.coordinator.plan(next(d.manager.bindings()), cc.age)
 
 
+def test_solar_context_respects_grants(drive):
+    d = drive
+    d.c.solar_rules = backend.solar.resolve({"solar_global": {"mode": "v2"}}, d.c.cfg, "living")
+    r = dict(active=True, orientation=270, half_range=45, checks=dict(azimuth=True, elevation=True),
+             values=dict(indoor=25, presence=True))
+    d.c.solar_info = dict(rules=dict(heat=r, glare=r), priority="heat", azimuth=285, elevation=18,
+                          requests=dict(heat=20, glare=60))
+    permissions(d)
+    assert "shutter.context" not in d.api.get_snapshot()["rooms"][0]["capabilities"]
+    permissions(d, details=True)
+    snap = d.api.get_snapshot()
+    validate(snap)
+    ctx = snap["rooms"][0]["capabilities"]["shutter.context"][0]
+    assert ctx["heat"]["value"] and ctx["sun"]["value"] and ctx["solar_exposure"]["value"]
+    assert ctx["heat_request"]["value"] == 20 and ctx["glare_request"]["value"] == 60
+    assert "presence" not in ctx and "room_temperature" not in ctx
+
+
 def test_detailed_feedback_and_light(drive):
     d = drive
     permissions(d, details=True, daylight=True, transmission=80, tilt_span=90, zone="east")

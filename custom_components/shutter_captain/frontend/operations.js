@@ -62,6 +62,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       };
       const extra=[];
       const add=(k,v)=>extra.push(report(k,v));
+      if(x.solar)for(const [key,value] of panel._solarRows(x.solar))add(key,value);
       if(x.day_control)for(const [key,value] of panel._dayRows(x.day_control))add(key,value);
       if(x.close_delay)for(const [key,value] of panel._delayRows(x.close_delay,d))add(key,value);
       if(x.physical_area)add(t("Raum in Home Assistant","Home Assistant room"),panel._hass.areas?.[x.physical_area]?.name||x.physical_area);
@@ -76,7 +77,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       const mode=d.sun_mode||"off";
       const triggers={in_out_temp:["in","out"],azimuth:["az"],all:["in","out","az"],out_temp_azimuth:["out","az"],out_temp:["out"],in_temp:["in"]}[mode]||[];
       const marker=k=>sun[k]===true?"✓ ":sun[k]===false?"✕ ":"? ";
-      if(mode!=="off"){
+      if(!x.solar&&mode!=="off"){
         add(t("Sonnenhöhe","Elevation"),marker("sun_up")+"≥ "+opts.sun_end_elevation+"°");
         if(triggers.includes("az")||x.pair)add(t("Ausrichtung","Orientation"),marker("azimuth")+d.azimuth+"° ± "+d.azimuth_range+"°");
         for(const k of ["in","out","light"]){
@@ -92,7 +93,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
         if(d.keep_sun)add(t("Halten","Hold"),t("Bis abends","Until evening"));
         if(d.up_mode==="off")add(t("Ohne Öffnungszeit","No opening time"),t("Offene Position und geschlossener Kontakt erforderlich","Requires reported open position and closed contact"));
       }
-      if(d.heat_protection)add(t("Hitzeschutz","Heat protection"),"≥ "+d.heat_temp+" °C → "+pct(d.close_level));
+      if(!x.solar&&d.heat_protection)add(t("Hitzeschutz","Heat protection"),"≥ "+d.heat_temp+" °C → "+pct(d.close_level));
       if(d.cond_mode&&d.cond_mode!=="off"){
         const rules=[1,2].filter(n=>d["cond"+n+"_entity"]).map(n=>{
           const k="cond"+n,op=d[k+"_op"];
@@ -125,7 +126,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       const last=data.events.find(e=>e.sid===x.sid&&e.kind==="sent");
       if(last)add(t("Letzter Befehl","Last command"),stamp(last.at)+" → "+pct(last.target));
       const editing=t("Einstellungen","Settings")+" · "+x.name;
-      const shade=mode==="off"?t("Aus","Off"):option("sun_mode",mode)+" · "+pct(d.sun_level)+(!x.auto_sun?t(" · deaktiviert"," · disabled"):"");
+      const shade=x.solar?(panel._solarSummary(x.solar)||t("Inaktiv","Inactive")):mode==="off"?t("Aus","Off"):option("sun_mode",mode)+" · "+pct(d.sun_level)+(!x.auto_sun?t(" · deaktiviert"," · disabled"):"");
       const open=expanded.has(x.sid)||(!body.firstElementChild&&initialSid===x.sid);
       return `<section class="drive" data-sid="${esc(x.sid)}" ${initialSid===x.sid?"data-selected":""}>
         <div class="drive-head"><h3>${esc(x.name)}</h3><b>${pct(x.position)}</b>
@@ -195,6 +196,12 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
         const f=q("form");if(!f.reportValidity())return;
         const r=await rpc("simulate",{sid:selected,...Object.fromEntries(new FormData(f))});
         q(".opresult").innerHTML=`<h3>${r.heat?t("Hitzeschutz","Heat protection"):r.shade?t("Beschattung angefordert","Shade requested"):t("Keine Beschattung","No shade")}</h3>Azimut ${r.az}° · ${t("Höhe","Elevation")} ${r.elevation}°<p>${text(r.blocks)} · ${r.auto?t("Sonnenautomatik an","Solar on"):t("Sonnenautomatik aus","Solar off")}</p><div class="opbar">${chips(r.checks)}</div>`;
+        if(r.solar){
+          const result=q(".opresult");
+          const title=[r.heat&&t("Hitzeschutz","Heat protection"),r.shade&&t("Blendschutz","Glare protection")].filter(Boolean);
+          if(title.length)result.querySelector("h3").textContent=title.join(" + ")+" → "+r.level+" %";
+          result.querySelector(".opbar").innerHTML=panel._solarRows(r.solar).slice(1,-1).map(([k,v])=>line(esc(k),esc(v))).join("");
+        }
         return;
       }
       if(key==="save"){

@@ -161,14 +161,37 @@ def context(c, b, reported, stamp):
         tilt_angle=value(tilt * span / 100 if tilt is not None and span else None, stamp, "°", "estimated"),
         solar_azimuth=value(round(az, 1), stamp, "°"),
         solar_elevation=value(round(el, 1), stamp, "°"),
-        orientation=value(c.cfg["azimuth"], stamp, "°"),
-        half_range=value(c.cfg["azimuth_range"], stamp, "°"),
+        orientation=value(info["window_azimuth"], stamp, "°"),
+        half_range=value(info["azimuth_range"], stamp, "°"),
     )
+    # Optional extension of the existing details grant. No presence or raw entity list.
+    if (decision := info.get("solar")) and decision.get("rules"):
+        heat, glare = (decision["rules"][k] for k in ("heat", "glare"))
+        checks = heat["checks"]
+        exposure = None
+        if checks.get("azimuth") is not None and checks.get("elevation") is not None:
+            exposure = checks["azimuth"] and checks["elevation"]
+        result.update(
+            solar_version=value(2, stamp),
+            solar_azimuth=value(decision["azimuth"], stamp, "°"),
+            solar_elevation=value(decision["elevation"], stamp, "°"),
+            heat=value(heat["active"], stamp), sun=value(glare["active"], stamp),
+            heat_orientation=value(heat["orientation"], stamp, "°"),
+            glare_orientation=value(glare["orientation"], stamp, "°"),
+            heat_request=value(decision["requests"].get("heat"), stamp, "%", "requested"),
+            glare_request=value(decision["requests"].get("glare"), stamp, "%", "requested"),
+            solar_priority=value(decision["priority"], stamp),
+            solar_exposure=value(exposure, stamp, kind="estimated"),
+            heat_half_range=value(heat["half_range"], stamp, "°"),
+            glare_half_range=value(glare["half_range"], stamp, "°"),
+        )
     return result
 
 
 def daylight(c, b, reported, stamp, age):
     sensor = c.cfg.get("light_entity")
+    if rules := getattr(c, "solar_rules", None):
+        sensor = rules["glare"]["lux"] or rules["heat"]["lux"] or None
     state = c.hass.states.get(sensor) if sensor else None
     lux = value(None, None, "lx", "measured")
     if state and state.attributes.get("unit_of_measurement") in ("lx", "lux"):
@@ -363,13 +386,14 @@ def partner(manager, b, kind, age):
 
 def exposure(c, geometry, az, el):
     """World azimuth = facade normal relative to building north + building rotation."""
+    facing, half_range = c.solar_window
     direction = (
         (geometry["azimuth"] + geometry.get("building_azimuth", 0)) % 360
         if "azimuth" in geometry
-        else c.cfg["azimuth"]
+        else facing
     )
     front = el >= float(c._opt("sun_end_elevation")) and logic.azimuth_in_range(
-        az, direction, c.cfg["azimuth_range"]
+        az, direction, half_range
     )
     cosine = math.cos(math.radians(az - direction))
     fraction = 0

@@ -49,6 +49,7 @@ async def async_get_config_entry_diagnostics(
                 "config": ctrl.cfg,
                 "runtime": ctrl.as_store(),
                 "info": ctrl.info(),
+                "solar_decisions": list(ctrl.solar_log),
                 "presence": ctrl.presence_diagnostics(),
             }
             for sid, ctrl in hub.shutters.items()

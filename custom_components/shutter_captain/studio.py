@@ -349,7 +349,7 @@ def solar(c, wanted, heat, elevation, front, extra):
     return wanted
 
 
-async def apply_rules(c, *, day_guard=None):
+async def apply_rules(c, *, day_guard=None, closing_only=False):
     """One dispatch per target, with another guard at the service queue."""
     now = dt_util.now()
     hub = c.hub
@@ -369,6 +369,10 @@ async def apply_rules(c, *, day_guard=None):
     if getattr(c, "_wake_start", None) and (now.timestamp() - c._wake_start) / 60 > device(c)["wake"] + 1:
         c._wake_start = None
     choices = options(c, now, movie(hub), hub.vacation, hub.sun_position()[1])
+    if closing_only:
+        choices = [(mode, level) for mode, level in choices if mode in ("night", "away_close")]
+        if not choices:
+            return False
     old = getattr(c, "_studio_mode", "")
     if not choices:
         c._studio_mode = ""
@@ -379,7 +383,7 @@ async def apply_rules(c, *, day_guard=None):
                 await c._move(target, reason="studio_return")
         return False
     mode, level = choices[0]
-    if c.auto_sun and c.cfg.get("heat_protection") and c._sun_wanted()[1]:
+    if not closing_only and c.auto_sun and (c.solar_rules or c.cfg.get("heat_protection")) and c._sun_wanted()[1]:
         return False
     if mode == "wake" and c.position is not None and level < c.position:
         c._wake_start = None
@@ -520,7 +524,7 @@ def room_outlook(hub, eid):
         for key in ("shade", "gain", "night"):
             result[key] += day.get(key, 0)
         # Keep paired windows in the totals, but only use opted-in solar exposure.
-        if not c.auto_sun or c.cfg["sun_mode"] == "off":
+        if not c.auto_sun or not c.solar_enabled:
             continue
         cover = hub.hass.states.get(c.cover_entity)
         if (not cover or cover.state != "open" or cover.attributes.get("current_position") is None
@@ -598,7 +602,7 @@ def preview(hub, data):
                 else:
                     choices.append(("scheduled_close", int(c.cfg["close_level"])))
         if sim["auto"] and sim["heat"]:
-            choices.insert(0, ("heat", int(c.cfg["close_level"])))
+            choices.insert(0, ("heat", sim["level"] if c.solar_rules else int(c.cfg["close_level"])))
         elif sim["auto"] and sim["shade"]:
             choices.append(("sun", sim.get("level", int(c.cfg["sun_level"]))))
         rows.append(
