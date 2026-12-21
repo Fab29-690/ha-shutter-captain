@@ -1,6 +1,6 @@
 import { roomName, choices as roomChoices, assignRoom } from "./rooms.js?v=4.2.0-rooms";
 import { setupGuide } from "./captain-guide.js";
-import { solarMode } from "./solar.js?v=4.6.1";
+import { solarMode } from "./solar.js?v=4.6.3";
 export function shutterSetup(panel) {
   const t=(de,en)=>panel.lang==="de"?de:en;
   const cfg=()=>panel._config;

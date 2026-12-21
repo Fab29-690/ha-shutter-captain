@@ -443,3 +443,13 @@ def test_solar_master_and_interval(env):
         assert commands(d) == [20, 60, 80]
 
     asyncio.run(run(env))
+
+
+def test_own_condition_with_missing_entity_blocks_both(env):
+    configure(env)
+    env.c.cfg.update(cond_mode="sun", cond1_entity="binary_sensor.gone")
+    _, results = env.c._solar_results({"heat": {}, "glare": {}})
+    assert [r["failed"] for r in results.values()] == ["condition", "condition"]
+    env.c.cfg.update(cond_mode="off")
+    _, results = env.c._solar_results({"heat": {}, "glare": {}})
+    assert all(r["active"] for r in results.values())

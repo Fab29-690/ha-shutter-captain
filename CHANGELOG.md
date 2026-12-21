@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.6.3
+
+- Warn in the shutter editor when an own condition points to a missing entity, and when this blocks sun protection ([Issue #3](https://github.com/Fab29-690/ha-shutter-captain/issues/3)).
+- Added a button to reset leftover legacy sun settings after switching to solar protection 2.0. Nothing is reset automatically.
+- State that own conditions also apply to 2.0, and explain how to enable the heat and glare switches.
+- A paired heating partner stays active in the analysis under 2.0 when the legacy shading mode is off.
+- Captain Connect reads scalar partner readings, heating targets and room illuminance, and accepts partners that report `ready`. `fab3d` supplies the geometry when `captain_3d` is not loaded.
+
 ## 4.6.1
 
 - Added a direct setup button for solar protection 2.0 and a clearer control mode selector in the shutter editor.

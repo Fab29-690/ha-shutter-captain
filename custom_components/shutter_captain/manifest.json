@@ -1,14 +1,21 @@
 {
   "domain": "shutter_captain",
   "name": "Shutter Captain",
-  "codeowners": ["@Fab29-690"],
+  "codeowners": [
+    "@Fab29-690"
+  ],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/Fab29-690/ha-shutter-captain",
   "integration_type": "hub",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/Fab29-690/ha-shutter-captain/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "4.6.1"
+  "version": "4.6.3"
 }

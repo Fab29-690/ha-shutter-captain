@@ -1,8 +1,8 @@
 import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
-import { shutterSetup } from "./setup.js?v=4.6.1";
+import { shutterSetup } from "./setup.js?v=4.6.3";
 import { studio, startPage } from "./studio.js?v=4.3.0";
 import { cockpit } from "./operations.js?v=4.6.0";
-import { wireSolar, solarRows, solarSummary, solarMode, solarList } from "./solar.js?v=4.6.1";
+import { wireSolar, solarRows, solarSummary, solarMode, solarList, conditionHint } from "./solar.js?v=4.6.3";
 import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
 
@@ -2700,7 +2700,7 @@ class ShutterCaptainPanel extends HTMLElement {
   _renderHints(root, data) {
     const box = root.querySelector("#hints");
     if (!box) return;
-    const list = this._editing ? shutterHints(data, this._config?.options || {}) : this._sg() === "shutters" ? globalHints(data) : [];
+    const list = this._editing ? shutterHints(data, this._config?.options || {}, this._hass.states) : this._sg() === "shutters" ? globalHints(data) : [];
     box.innerHTML = list.length
       ? `<div class="card hints"><div class="eyebrow"><ha-icon icon="mdi:alert-outline"></ha-icon> ${esc(this.t("hints_title"))}</div><ul>${list.map((k) => `<li>${esc(this.t(k))}</li>`).join("")}</ul></div>`
       : "";
@@ -2779,7 +2779,7 @@ const TYPE_HIDDEN_FIELDS = {
 };
 const LOCKOUT_OF_PROFILE = { terrace_door: "open", vent_window: "close", protect_only: "open" };
 const noTime = (v) => !v || String(v).startsWith("00:00");
-function shutterHints(d, o) {
+function shutterHints(d, o, states) {
   const type = d.device_type || "shutter";
   const out = [];
   if (type === "roof_window") {
@@ -2802,6 +2802,8 @@ function shutterHints(d, o) {
   if ((d.open_keep_height && noTilt(d.open_tilt)) || (d.close_keep_height && noTilt(d.close_tilt)) || (d.sun_keep_height && noTilt(d.sun_tilt))) out.push("h_keep_no_tilt");
   if (d.privacy_keep_height && noTilt(d.privacy_tilt)) out.push("h_privacy_nothing");
   if (d.verify_move && d.no_position) out.push("h_verify_no_position");
+  const condition = conditionHint(d, states, o);
+  if (condition) out.push(condition);
   return out;
 }
 function globalHints(o) {
@@ -2950,6 +2952,8 @@ Object.assign(T.de, {
   h_open_le_close: "„Höhe offen“ ist nicht größer als „Höhe geschlossen“.",
   h_stage2_none: "Zweite Schließstufe ist an, hat aber keinen Auslöser (Helligkeit, Uhrzeit oder Entität) – sie fährt nie.",
   h_open2_none: "Zweite Öffnungsstufe ist an, hat aber keinen Auslöser – es wird gleich ganz geöffnet.",
+  h_cond_sun_blocked: "„Sonnenschutz nur wenn erfüllt“ ist aktiv, aber eine benötigte Entität ist nicht ausgewählt, gelöscht oder deaktiviert. Der Sonnenschutz startet dadurch nicht. Entität neu wählen oder „Eigene Bedingung wirkt auf“ auf „Aus“ stellen.",
+  h_cond_missing: "Eine Entität unter „Eigene Bedingungen“ ist gelöscht oder deaktiviert. Diese Bedingung gilt immer als nicht erfüllt.",
   h_open2_no_open: "Zweite Öffnungsstufe ist an, aber „Öffnen nach“ ist aus.",
   h_frost_no_source: "„Bei Frost nur öffnen bis“ ist gesetzt, aber es gibt weder Frost-Auslöser noch Frost-Temperatur (Einstellungen → Alarme).",
   h_frost_lock_off: "Frostsperre ist an, aber unter Einstellungen → Alarme fehlt der Temperatursensor oder „Frostsperre wenn kälter als“.",
@@ -2984,6 +2988,8 @@ Object.assign(T.en, {
   h_open_le_close: "'Open position' is not higher than 'Closed position'.",
   h_stage2_none: "The second closing stage is on but has no trigger (brightness, time or entity) – it never runs.",
   h_open2_none: "The second opening stage is on but has no trigger – the shutter opens fully at once.",
+  h_cond_sun_blocked: "'Sun protection only when met' is active, but a required entity is not selected, deleted or disabled. Sun protection will not start. Choose another entity or set 'Own condition controls' to 'Off'.",
+  h_cond_missing: "An entity under 'Own conditions' is deleted or disabled. That condition always counts as not met.",
   h_open2_no_open: "The second opening stage is on, but 'Open by' is off.",
   h_frost_no_source: "'On frost only open to' is set, but there is neither a frost trigger nor a frost temperature (Settings → Alarms).",
   h_frost_lock_off: "Frost lock is on, but the temperature sensor or 'Frost lock when colder than' is missing under Settings → Alarms.",

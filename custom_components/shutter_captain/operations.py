@@ -116,7 +116,7 @@ def climate(c):
         not entity
         or c.device_type != "shutter"
         or not c.auto_sun
-        or c.cfg["sun_mode"] == "off"
+        or (c.cfg["sun_mode"] == "off" and not getattr(c, "solar_rules", None))
         or c.manual_only
     ):
         return None

@@ -99,6 +99,28 @@ function resolve(schema,entries){
   }
   return result;
 }
+// Only fields that nothing but the legacy policy reads. Shared ones (sun_level, sun_tilt, azimuth,
+// sensors and delays) also serve the sun protection command and Captain Connect, so they stay.
+const legacyFields=["sun_mode","heat_protection","heat_temp","out_temp_entity","out_temp_setpoint","out_temp_hyst",
+  "in_temp_setpoint","in_temp_hyst","light_setpoint","light_hyst","sun_month_from","sun_month_to","forecast_temp","weather_conditions"];
+const conditionFields=["cond_mode","cond_logic","cond1_entity","cond1_op","cond1_value","cond2_entity","cond2_op","cond2_value","cond_level"];
+const conditionEntities=d=>[d.cond1_entity,d.cond2_entity].filter(Boolean);
+
+/** Own conditions still apply in 2.0. A missing entity never satisfies one. */
+export function conditionHint(d,states,options){
+  if(!d.cond_mode||d.cond_mode==="off")return null;
+  const ids=conditionEntities(d), missing=ids.filter(id=>!states[id]);
+  const blocked=missing.length===ids.length||missing.length>0&&d.cond_logic!=="or";
+  const shading=solarMode(d,options)==="v2"||d.sun_mode&&d.sun_mode!=="off";
+  if(d.cond_mode==="sun"&&shading&&blocked)return "h_cond_sun_blocked";
+  return missing.length?"h_cond_missing":null;
+}
+/** Leftovers that can go without changing 2.0. Conditions only if every entity is gone. */
+export function legacyLeftovers(d,states,defaults){
+  const ids=conditionEntities(d);
+  const keys=ids.length&&!ids.some(id=>states[id])?[...legacyFields,...conditionFields]:legacyFields;
+  return keys.filter(k=>k in d&&k in defaults&&JSON.stringify(d[k]??"")!==JSON.stringify(defaults[k]??""));
+}
 const wrap=a=>(a+360)%360;
 function sector(r){
   if(r.direction==="all")return [0,360];
@@ -221,6 +243,8 @@ export function wireSolar(p,root,data,changed,esc){
         ${group(k,t("Erweitert","Advanced"),grid(k,["on_delay","off_delay","interval","max_age"]))}</section>`;
     }
 
+    const leftovers=c.mode==="v2"&&p._editing?.mode==="edit"&&p._config.is_admin?
+      legacyLeftovers(data,p._hass.states,p._config.shutter_defaults||{}):[];
     const copies=Object.fromEntries(p._config.shutters.filter(s=>(s.data.device_type||"shutter")==="shutter").map(s=>[s.subentry_id,s.title]));
     box.innerHTML=`<div class="day-head"><label>${w(name)} · ${t("Steuerung","Control mode")}${select("data-mode",{inherit:inherited,...modes},local.mode||"inherit")}</label>
       ${c.mode!=="v2"&&p._config.is_admin?`<button class="btn primary" type="button" data-start-solar>${t("Sonnenschutz 2.0 einrichten","Set up solar protection 2.0")}</button>`:""}
@@ -235,6 +259,9 @@ export function wireSolar(p,root,data,changed,esc){
       <p>${t("Sicherheit, Handbetrieb und Schließzeiten haben Vorrang. Bei zwei Anforderungen gilt der kleinere Prozentwert.","Safety, manual control and closing times take priority. The lower of two requests wins.")}</p>
       </div></section>
       <div class="help">${t("Leere Sensorfelder schalten die jeweilige Prüfung aus. Die Temperaturprognose nutzt die globale Wettervorhersage.","Clear a sensor to disable its check. Temperature forecast uses the global forecast provider.")}</div>
+      ${p._editing?`<div class="help">${t("Eigene Bedingungen des Rollladens gelten auch für Sonnenschutz 2.0.","The shutter's own conditions also apply to solar protection 2.0.")}</div>`:""}
+      ${leftovers.length?`<div class="help">${t("Aus der bisherigen Steuerung sind noch Werte gespeichert. Zurücksetzen entfernt sie samt Bedingungen, deren Entitäten alle fehlen. Danach speichern.","Settings from the legacy control are still stored. Reset removes them, along with conditions whose entities are all missing. Save afterwards.")}
+      <button type="button" class="btn" data-reset-legacy>↶ ${t("Alte Sonnenschutzwerte zurücksetzen","Reset legacy sun settings")}</button></div>`:""}
       <div class="solar-pair">${kinds.map(rule).join("")}</div><div class="delay-live" aria-live="polite"></div>`:
       `<div class="help">${t("Die bisherigen Sonnenschutzeinstellungen gelten weiter.","The existing sun protection settings remain in effect.")}</div>`}`;
     function save(value=local,rebuild=true){
@@ -269,6 +296,16 @@ export function wireSolar(p,root,data,changed,esc){
       }
     };
     if(c.mode!=="v2")return;
+    const legacy=box.querySelector("[data-reset-legacy]");
+    if(legacy)legacy.onclick=()=>{
+      for(const k of legacyLeftovers(data,p._hass.states,p._config.shutter_defaults)){
+        data[k]=structuredClone(p._config.shutter_defaults[k]);
+        changed.add(k);
+      }
+      p._renderEditor();
+      const section=root.querySelector('[data-section="solar"]');
+      if(section){section.open=true;section.scrollIntoView({block:"start"});}
+    };
     box.querySelector("[data-handle]").onchange=e=>box.handle=e.target.value;
     box.querySelector(".solar-dial").onclick=e=>{
       const rect=e.currentTarget.getBoundingClientRect();

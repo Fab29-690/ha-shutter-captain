@@ -15,12 +15,12 @@ from homeassistant.helpers.event import (
 )
 
 from .const import DOMAIN, VERSION
-from . import facade
+from . import connect_compat, facade
 from .coordination import Coordinator
 
 PROTOCOL = "3.0"
 EVENT = "captain_connect_updated"
-KNOWN = ("heating_captain", "captain_3d", "light_captain")
+KNOWN = ("heating_captain", "captain_3d", "light_captain", "fab3d")
 CAP = "shutter.state"
 TEMP = "room.temperature"
 MAX_AGE = 3600
@@ -398,6 +398,10 @@ class ConnectManager:
                 info.update(status="error", error="invalid_response", rooms=[])
             found.add(plugin)
             partners.append(info)
+        if "fab3d" in found:
+            found.add("captain_3d")
+        elif "captain_3d" in found:
+            found.add("fab3d")
         for plugin in dict.fromkeys((*KNOWN, *versions)):
             if plugin not in found and plugin != DOMAIN:
                 status = (
@@ -480,7 +484,7 @@ class ConnectManager:
         ):
             raise ValueError("capabilities")
         info["capabilities"] = sorted(set(caps))
-        if manifest["status"] != "connected":
+        if manifest["status"] not in ("connected", "ready"):
             if manifest["status"] not in (
                 "permission_required",
                 "limited",
@@ -493,6 +497,8 @@ class ConnectManager:
             info["status"] = manifest["status"]
             return
         snapshot = adapter.get_snapshot()
+        if plugin in ("light_captain", "heating_captain", "fab3d"):
+            snapshot = connect_compat.named(snapshot, plugin, info["config_entry_id"])
         if (
             snapshot["schema_version"] != PROTOCOL
             or snapshot["plugin_id"] != plugin

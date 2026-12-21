@@ -9,7 +9,7 @@ from .close_delay import PRESENCE_DOMAINS
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.6.1"
+VERSION = "4.6.3"
 
 SUBENTRY_SHUTTER = "shutter"
 

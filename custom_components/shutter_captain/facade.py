@@ -6,7 +6,7 @@ import math
 import re
 from datetime import UTC
 
-from . import logic
+from . import connect_compat, logic
 
 DETAIL = "shutter.context"
 DAYLIGHT = "light.daylight"
@@ -220,6 +220,7 @@ def daylight(c, b, reported, stamp, age):
 # Field names, units and allowed dimensions form the application profile on top of the envelope.
 FIELDS = {
     "room.temperature": {"temperature": ("°C", -80, 80), "target": ("°C", -20, 60)},
+    "heating.target": {"target": ("°C", -20, 60), "reported": ("°C", -20, 60)},
     "heating.demand": {
         "demand": ("%", 0, 100),
         "cooling": ("%", 0, 100),
@@ -232,6 +233,7 @@ FIELDS = {
         "action": ("shade", "gain", "night", "hold", "open", "close"),
         "level": ("%", 0, 100),
     },
+    "room.illuminance": {"lux": ("lx", 0, 1e6)},
     "lighting.state": {
         "lux": ("lx", 0, 1e6),
         "scene": ("daylight", "cinema", "sleep", "privacy", "presence", "normal"),
@@ -252,8 +254,8 @@ FIELDS = {
     "room.geometry": {"polygon": list, "floor_area": ("m²", 0.01, 1e6)},
 }
 ALLOWED = {
-    "heating": ("room.temperature", "heating.demand", "building.mode", "shutter.recommendation"),
-    "lighting": ("lighting.state", "shutter.recommendation"),
+    "heating": ("room.temperature", "heating.target", "heating.demand", "building.mode", "shutter.recommendation"),
+    "lighting": ("room.illuminance", "lighting.state", "shutter.recommendation"),
     "geometry": ("room.geometry", "window.geometry"),
 }
 
@@ -306,6 +308,9 @@ def unpack(cap, item, age):
 def partner(manager, b, kind, age):
     domain = PARTNERS[kind]
     entries = manager.hass.config_entries.async_loaded_entries(domain)
+    if kind == "geometry" and not entries:
+        domain = "fab3d"
+        entries = manager.hass.config_entries.async_loaded_entries(domain)
     if len(entries) != 1:
         return {}, "conflict" if entries else "offline"
     entry = entries[0]
@@ -327,6 +332,8 @@ def partner(manager, b, kind, age):
         return {}, "permission"
     aid = b["area_id"]
     snap = adapter.get_snapshot(area_id=aid)
+    if domain in ("light_captain", "heating_captain", "fab3d"):
+        snap = connect_compat.named(snap,domain,entry.entry_id)
     if (
         snap["schema_version"] != "3.0"
         or snap["plugin_id"] != domain
@@ -370,6 +377,8 @@ def partner(manager, b, kind, age):
                 continue
             try:
                 data = unpack(cap, item, age)
+                if cap=="heating.target" and "reported" in data:
+                    data["target"] = data.pop("reported")
             except ValueError as exc:
                 return {}, "stale" if str(exc) == "stale" else "invalid"
             if cap == "window.geometry" and data.get("window_id") != b["policy"]["window_id"]:

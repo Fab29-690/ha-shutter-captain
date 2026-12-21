@@ -703,3 +703,23 @@ def test_command_schema_and_strict_validation(drive):
     assert context["actual"]["value"] == 90
     assert context["dispatched"]["value"] == 45
     assert context["dispatched"]["kind"] == "requested"
+
+
+def test_fab3d_scalar_readings(drive):
+    """fab3d stands in for captain_3d and may report scalars without a measurement time."""
+    d = drive
+    snapshot = provider(d, "fab3d", {"room.geometry": {"floor_area": (12, "m²")}})
+    entry = d.hass.config_entries.async_entries.return_value[-1]
+    entry.runtime_data.captain_connect.get_manifest()["status"] = "ready"
+    source = dict(plugin_id="fab3d", config_entry_id="entry1", area_id="kitchen")
+    reading = dict(source=source, value=12, unit="m²", kind="calculated", quality="ok", measured_at=None)
+    snapshot["rooms"][0]["capabilities"] = {"room.geometry": [reading]}
+    named = cc.connect_compat.named(snapshot, "fab3d", "entry1")
+    item = named["rooms"][0]["capabilities"]["room.geometry"][0]
+    assert item["floor_area"]["value"] == 12
+    assert item["floor_area"]["observed_at"] == snapshot["generated_at"]
+    partners = {p["plugin_id"]: p for p in d.manager.diagnostics()["partners"]}
+    assert partners["fab3d"]["status"] == "connected" and "captain_3d" not in partners
+    source["area_id"] = "office"
+    with pytest.raises(ValueError):
+        cc.connect_compat.named(snapshot, "fab3d", "entry1")

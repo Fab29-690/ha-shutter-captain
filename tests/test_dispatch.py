@@ -413,6 +413,9 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         entries.return_value = [SimpleNamespace(runtime_data=service)]
         self.c.cfg["sun_mode"] = "off"
         self.assertIsNone(hub.operations.climate(self.c))
+        self.c.solar_rules = {"heat": {}}  # Solar protection 2.0 replaces the legacy mode.
+        self.assertIsNotNone(hub.operations.climate(self.c))
+        self.c.solar_rules = None
         self.c.cfg["sun_mode"] = "azimuth"
         data = hub.operations.climate(self.c)
         self.assertEqual(hub.operations.coordinated(data, False, False, True, True, 25, ""), (True, "shade"))

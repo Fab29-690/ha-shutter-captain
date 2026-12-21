@@ -213,6 +213,35 @@ if(p._editing.data.solar_shutter.heat.target!==23||p._editing.data.solar_shutter
 cfg.shutters.pop();
 sky.querySelector("[data-reset]").click();
 if(p._editing.data.solar_shutter.heat||!sky.querySelector(".solar-dial"))fail.push("solar reset");
+{
+ const {conditionHint,legacyLeftovers}=await import(location.pathname==="/"?"/s/solar.js":"../custom_components/shutter_captain/frontend/solar.js");
+ const v2={solar_shutter:{mode:"v2"},cond_mode:"sun",cond_logic:"and",cond1_entity:"binary_sensor.gone"};
+ const both={...v2,cond2_entity:"binary_sensor.door"};
+ for(const [d,want] of [
+  [v2,"h_cond_sun_blocked"],[{...v2,cond1_entity:null},"h_cond_sun_blocked"],[both,"h_cond_sun_blocked"],
+  [{...both,cond_logic:"or"},"h_cond_missing"],[{...v2,cond_mode:"no_close"},"h_cond_missing"],
+  [{...v2,cond_mode:"off"},null],[{...v2,cond1_entity:"binary_sensor.door"},null],
+ ])if(conditionHint(d,states,{})!==want)fail.push(["condition hint",d,want]);
+ const defaults={sun_mode:"off",sun_level:30,cond_mode:"off",cond_logic:"and",cond1_entity:null,cond2_entity:null};
+ const left=d=>legacyLeftovers({sun_mode:"azimuth",sun_level:70,...d},states,defaults).join();
+ if(left(v2)!=="sun_mode,cond_mode,cond1_entity"||left(both)!=="sun_mode")fail.push(["legacy leftovers",left(v2),left(both)]);
+ // The real button, on a fresh editor whose changes are discarded afterwards.
+ const kept=p._editing,fields=cfg.shutter_schema.conditions;
+ cfg.shutter_defaults=defaults;
+ cfg.shutter_schema.conditions=[{key:"cond_mode",kind:"select",options:["off","sun"]}];
+ p._editing={mode:"edit",ids:["one"],original:{},changed:new Set(),data:{...cfg.shutters[0].data,...v2,sun_mode:"azimuth",sun_level:70}};
+ p._renderEditor();
+ const hint=()=>s.querySelector("#hints").textContent.includes(lang==="de"?"nur wenn erfüllt":"only when met");
+ if(!hint())fail.push(["blocked hint",lang]);
+ s.querySelector("[data-reset-legacy]").click();
+ const d=p._editing.data;
+ if(d.sun_mode!=="off"||d.cond_mode!=="off"||d.cond1_entity!==null||d.sun_level!==70||d.solar_shutter.mode!=="v2"||
+  !p._editing.changed.has("cond1_entity")||hint()||s.querySelector("[data-reset-legacy]")||!s.querySelector('[data-section="solar"]').open)fail.push(["legacy reset",lang,width]);
+ if(document.documentElement.scrollWidth>width+2)fail.push(["legacy reset overflow",width,lang]);
+ delete cfg.shutter_defaults;
+ if(fields)cfg.shutter_schema.conditions=fields;else delete cfg.shutter_schema.conditions;
+ p._editing=kept;p._renderEditor();
+}
 sky.open=false;
 const delaySection=s.querySelector('[data-section="close_delay"]');
 delaySection.open=true;
