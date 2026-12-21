@@ -63,7 +63,7 @@ def env():
         if e.domain == domain and e.state.value == "loaded"
     ]
     ctrl = NS(device_type="shutter", cover_entity="cover.a", cfg={"in_temp_entity": "sensor.a"})
-    hub = NS(hass=hass, entry=NS(entry_id="local"), shutters={"a": ctrl}, async_save=Mock())
+    hub = NS(hass=hass, entry=NS(entry_id="local"), shutters={"a": ctrl}, async_save=Mock(), async_update=Mock())
     manager = hub.connect_manager = backend.ConnectManager(hub, None, regs)
     with (
         patch.object(cc, "now", return_value=NOW),
@@ -723,3 +723,30 @@ def test_fab3d_scalar_readings(drive):
     source["area_id"] = "office"
     with pytest.raises(ValueError):
         cc.connect_compat.named(snapshot, "fab3d", "entry1")
+
+
+def test_v30_partner_without_false_alarms(drive):
+    d = drive
+    snapshot = provider(d, "light_captain", {"room.illuminance": {"lux": (300, "lx")}, "building.mode": {"mode": ("home", None)}})
+    entry = d.hass.config_entries.async_entries.return_value[-1]
+    manifest = entry.runtime_data.captain_connect.get_manifest()
+    d.entities["input_select.mode"] = NS(id="mode", device_id=None, area_id=None)
+    d.states["input_select.mode"] = NS(entity_id="input_select.mode", state="home", attributes={}, last_updated=NOW)
+    caps = snapshot["rooms"][0]["capabilities"]
+    caps["building.mode"][0]["source"] = dict(entity_id="input_select.mode", device_id=None, area_id="kitchen")
+
+    def light():
+        return next(p for p in d.manager.diagnostics()["partners"] if p["plugin_id"] == "light_captain")
+
+    assert light()["status"] == "connected"
+    caps["building.mode"][0]["mode"].update(value=None, quality="unavailable")
+    assert (light()["status"], light()["error"]) == ("limited", "partial")
+    caps["building.mode"][0]["mode"].update(value="home", quality="ok")
+    caps["room.illuminance"][0]["source"] = dict(entity_id="input_select.mode", device_id=None, area_id="kitchen")
+    assert light()["error"] == "conflict"
+
+    binding = next(d.manager.bindings())
+    manifest["status"] = "limited"
+    assert cc.facade.partner(d.manager, binding, "lighting", cc.age)[1] == "permission"
+    manifest["status"] = "ready"
+    assert cc.facade.partner(d.manager, binding, "lighting", cc.age)[1] != "permission"

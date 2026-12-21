@@ -1,4 +1,12 @@
-# Captain Connect 3.0 für Shutter Captain
+# Captain Connect für Shutter Captain
+
+## Captain Connect 3.1
+
+Seit 4.7.0 liefert der Adapter zusätzlich `get_snapshot_v31(area_id=None)`. Alle Captains nutzen dafür dasselbe Format: je Raum eine Liste `values` mit `field`, `value`, `unit`, `kind`, `quality`, `at` und `source`. Felder, Einheiten und Prüfregeln stehen in `captain_contract.py`. Diese Datei, `captain_exchange.py` und `frontend/captain-deviations.js` sind in allen Plugins gleich.
+
+* Bietet ein Partner 3.1 an, liest Shutter Captain nur dieses Format. `get_manifest` und `get_snapshot` in 3.0 bleiben für ältere Partner bestehen und sind weiter unten beschrieben.
+* Die Freigaben gelten unverändert und sind anfangs aus. Ein einzelner ungültiger Wert wird übersprungen, die übrigen bleiben nutzbar.
+* **Einstellungen → Captain Connect → Abweichungen** zeigt unterschiedliche Angaben zu Raum, Etage, Fensterausrichtung, Thermostat, Fensterkontakt, Urlaub und Raumtemperatur. Bei Raum, Ausrichtung und Thermostat pausiert nur die gemeinsame Automatik des betroffenen Geräts. **Ist so gewollt** bestätigt den Unterschied für alle Plugins.
 
 ## Solar protection 2.0
 
@@ -38,10 +46,11 @@ operations.py liest captain_climate für die vorhandene Heizkopplung, studio.py 
 
 ## Bedienung in 4.3.0
 
-1. **Captain Connect → Verknüpfungen** öffnen und unter **Freigabe** einen registrierten Rollladen wählen. Alle Freigaben sind anfangs aus.
+1. **Einstellungen → Captain Connect** öffnen und unter **Freigabe** einen registrierten Rollladen wählen. Alle Freigaben sind anfangs aus.
 2. **Home Assistant** übernimmt den Raum der Entität, ersatzweise des Geräts. Eine abweichende Auswahl gilt nur für Connect 3.0 und wird mit dem Home-Assistant-Raum verglichen. Sie verändert weder die Registries noch Zeitprofile, Zonen, die bestehende Kopplung oder die Gruppensteuerung.
 3. Status und Position freigeben. Ein in den Sonnenregeln konfigurierter Innenfühler kann separat freigegeben werden, wenn seine registrierte Raum-ID übereinstimmt. Nach Raumwechsel gegebenenfalls erneut öffnen. Der Freigabedialog erklärt, dass alle lokalen Partner mitlesen können. Die API hat keine Identitätsprüfung für einzelne Python-Aufrufer.
 4. Zum Widerruf das Häkchen entfernen und speichern. **Aktualisieren** liest Partner, Räume, letzte Kommunikation und Fehler neu ein. Das Fenster zeigt den Stand der letzten Abfrage. Ereignisse lösen keine automatische Abfrage fremder Adapter aus.
+5. Die Seite **Räume** übernimmt aus der Partnerantwort nur, welche Entitäten zu einem Raum gehören. Messwerte liest sie direkt aus Home Assistant. Licht schaltet sie über light.turn_on und light.turn_off, weil Captain Connect keine Schaltbefehle an Partner überträgt.
 
 Für die Fensterseite im Rollladeneditor oder Einrichtungsassistenten einen Sonnenmodus mit Sonnenstand wählen. Gerade aus dem Fenster nach draußen blicken. Acht Himmelsrichtungen und exakte Winkel von 0 bis 359 Grad sind möglich. Ost mit ±45 Grad deckt 45 bis 135 Grad ab. Die Prüfung berücksichtigt den Übergang über Nord. Sonnenhöhe, Helligkeit, etwaige Temperaturgrenzen und Sperren bleiben wirksam. Reine Temperaturmodi nutzen diese Winkelgrenze nicht. Ein Gerät mit mehreren Fenstern hat eine gemeinsame Richtung.
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.8.0
+
+- Build your own **Favorites** page: pick any device, group, other cover or display, drag the tiles into order, set one to three columns and make single tiles wide. The former modules and their order carry over.
+- **Quick actions** replace the four fixed scene buttons on the overview and also appear on the Favorites page. Choose and sort commands for all shutters or one schedule, switches and own scenes. The four standard buttons stay until you change them.
+- Device tiles on the Favorites page now work like those on the overview, so they no longer ask before every move. Closing in front of an open door still asks.
+- The **Rooms** page now shows every room with its devices. Open, close or shade all shutters of a room at once. Shutters set to manual only stay put. Shutters without a room are listed at the end and can be assigned there. The floor plan remains as a second view.
+- Rooms show the room temperature from Heating Captain and switch the lights known to Light Captain. Without a partner these parts stay hidden.
+- Choose the rooms and tiles to show, sort them, and add any other entity under **Rooms → Customise**. The choice applies per user and browser. Pictures chosen per shutter appear in its room. The former comfort, compact and list views are gone.
+- Choose which menu entries the panel shows under **Settings → Menu**. Overview and Settings always stay visible. The choice applies per user and browser.
+- Hide the whole menu with the new button in the header, and open it again when needed. The panel remembers the state.
+- Captain Connect and the heating status moved from the menu to **Settings**.
+- Captain Connect 3.1 from 4.7.0 and 4.7.1 now builds on 4.6.3.
+- Partners that still use Connect 3.0: a house mode without a room is no longer reported as a conflict, missing single values are no longer shown as offline, and recommendations from partners that report `ready` are accepted.
+
+## 4.7.1
+
+- 3D Captain and Light Captain now speak Captain Connect 3.1, too. The release status of their old 3.0 interface no longer hides their 3.1 values.
+
+## 4.7.0
+
+- Captain Connect 3.1: one shared format for all plugins. Shutter Captain now understands the extended heating data that was rejected as invalid before. 3.0 stays available for plugins that have not been converted yet.
+- New section Captain Connect → Differences: shows when a room, floor, window orientation, thermostat, window contact, vacation mode or room temperature differs from another plugin or Home Assistant. Stored settings also appear in Home Assistant Repairs.
+- While the room, orientation or thermostat differs, only joint automation for that device pauses. Local automation keeps running. "This is intended" confirms a difference for all plugins.
+- A single invalid partner value is skipped instead of rejecting the whole partner.
+- No grant changes. New values are only shared under the existing switches.
+
 ## 4.6.3
 
 - Warn in the shutter editor when an own condition points to a missing entity, and when this blocks sun protection ([Issue #3](https://github.com/Fab29-690/ha-shutter-captain/issues/3)).

@@ -6,7 +6,7 @@ import math
 import re
 from datetime import UTC
 
-from . import connect_compat, logic
+from . import captain_exchange, connect_compat, connect31, logic
 
 DETAIL = "shutter.context"
 DAYLIGHT = "light.daylight"
@@ -317,6 +317,8 @@ def partner(manager, b, kind, age):
     adapter = getattr(entry.runtime_data, "captain_connect", None)
     if not adapter:
         return {}, "legacy"
+    if captain_exchange.supported(adapter):
+        return connect31.partner(manager, b, kind, entry)
     manifest = adapter.get_manifest()
     if (
         manifest["connect_version"] != "3.0"
@@ -328,7 +330,7 @@ def partner(manager, b, kind, age):
         isinstance(cap, str) for cap in manifest["capabilities"]
     ):
         return {}, "invalid"
-    if manifest["status"] != "connected":
+    if manifest["status"] not in ("connected", "ready"):
         return {}, "permission"
     aid = b["area_id"]
     snap = adapter.get_snapshot(area_id=aid)

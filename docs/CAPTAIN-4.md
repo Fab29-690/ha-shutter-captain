@@ -22,9 +22,15 @@ Für diesen Betrieb braucht der Antrieb eine Positionsrückmeldung. Eingerichtet
 
 Die kompakte Karte beim Rollladenzähler zählt offene und gekippte Kontakte zusammen. Unbekannte Zustände stehen separat in der Liste. Geschlossene Kontakte erscheinen nur in der Gesamtzahl. Wähle unter **Kontakte wählen** zusätzliche Sensoren für diesen Browser aus. Ein inaktiver Kippsensor allein belegt kein geschlossenes Fenster. Geräte ohne Automatik findest du unter **Rollläden**.
 
-Als Administrator kannst du unter **Übersicht → Favoriten** die Module anpassen. Unter **Einstellungen → Sicherung & Startseite** wählst du die Startseite für diesen Browser. Die Startseite aus Version 4.0 bleibt erhalten. Das Goldschema bietet Hell, Dunkel und die Voreinstellung der Integration. Wandtablet nutzt Vollbild, sofern der Browser es zulässt.
+Als Administrator stellst du dir unter **Übersicht → Favoriten → Anpassen** die Seite selbst zusammen. Als Kacheln stehen alle Geräte, Gruppen, weitere Cover und Anzeigen wie Protokoll, Wetter oder nächste Fahrten zur Wahl. Zieh sie am Griff oder nutze die Pfeile. Die **Schnellwahl** enthält Knöpfe für Befehle, Schalter und eigene Szenen und steht auch in der Übersicht. Beides gilt pro Benutzer und Browser.
 
-Unter Räume lassen sich Kacheln nach vorne verschieben und eigene Raumbilder auswählen. Für 2D-Pläne Grundriss und Sortieren & Bilder öffnen, pro Etage ein Bild wählen, den Rollladen auswählen und die Markierung platzieren. Die Markierung lässt sich per Touch, Maus oder Pfeiltasten verschieben. Bilder bleiben im lokalen Browserspeicher. Ein anderer Browser braucht eine eigene Einrichtung.
+Unter **Einstellungen → Sicherung & Startseite** wählst du die Startseite für diesen Browser. Die Startseite aus Version 4.0 bleibt erhalten. Unter **Einstellungen → Menü** blendest du Menüpunkte aus. Der Pfeilknopf oben links schließt das ganze Menü und öffnet es wieder. Das Goldschema bietet Hell, Dunkel und die Voreinstellung der Integration. Wandtablet nutzt Vollbild, sofern der Browser es zulässt.
+
+Unter **Räume** steht jeder Raum mit seinen Geräten. **Öffnen**, **Schließen** und **Sonnenschutz** gelten für alle Rollläden des Raums. Rollläden mit „Nur manuell“ bleiben stehen. Geräte ohne Raum stehen am Ende und lassen sich dort zuordnen. Teilt Heating Captain oder Light Captain seine Daten über Captain Connect, erscheinen Raumtemperatur und Licht. Ohne Partner fehlen diese Kacheln.
+
+Mit **Anpassen** legst du je Raum fest, welche Kacheln erscheinen, sortierst sie per Griff oder Pfeil und fügst weitere Entitäten hinzu. Räume lassen sich ausblenden, sortieren und mit einem Bild versehen. Das gilt pro Benutzer und Browser.
+
+Für 2D-Pläne Grundriss und Sortieren & Bilder öffnen, pro Etage ein Bild wählen, den Rollladen auswählen und die Markierung platzieren. Die Markierung lässt sich per Touch, Maus oder Pfeiltasten verschieben. Bilder bleiben im lokalen Browserspeicher. Ein anderer Browser braucht eine eigene Einrichtung.
 
 ## Regeln
 
@@ -42,7 +48,7 @@ Die Auswertung beginnt mit Installation und umfasst heute sowie rollierende 7, 3
 
 ## Captain Connect
 
-Shutter Captain und Heating Captain starten unabhängig. Für den optionalen Austausch auf derselben Instanz unter Heating Captain → Captain Connect die Verbindung freigeben. In Shutter Captain unter **Captain Connect → Verknüpfungen** die vorgeschlagene Zuordnung prüfen und speichern. Für solare Regelung Sonnenmodus und Sonnenautomatik einschalten. Heating Captain behält die Verantwortung für seine Sollwerte. Fehlt die Freigabe, läuft die normale lokale Automatik.
+Shutter Captain und Heating Captain starten unabhängig. Für den optionalen Austausch auf derselben Instanz unter Heating Captain → Captain Connect die Verbindung freigeben. In Shutter Captain unter **Einstellungen → Captain Connect** die vorgeschlagene Zuordnung prüfen und speichern. Für solare Regelung Sonnenmodus und Sonnenautomatik einschalten. Heating Captain behält die Verantwortung für seine Sollwerte. Fehlt die Freigabe, läuft die normale lokale Automatik.
 
 Heating Captain 1.3.1 ergänzt Heizlast, Außentemperatur und gemeinsamen Urlaub. Für Nachtdämmung je Rollladen die Nachtoption einschalten und in Heating Captain einen Außensensor hinterlegen. Für gemeinsamen Urlaub die Urlaubsautomatik und den Urlaubsschalter in Shutter Captain sowie Gemeinsamer Urlaub in Heating Captain aktivieren. Dann betrifft Abwesenheit alle dafür vorgesehenen Heizräume. Der Wärmebetrag ist ein vereinfachtes Modell, keine gemessene Einsparung.
 
@@ -58,7 +64,7 @@ Automatische Sicherung speichert den letzten Stand vor Änderungen. JSON-Exporte
 
 Alle fünf Schalter sind anfangs aus. Beide Integrationen funktionieren weiterhin einzeln. Eine gespeicherte Zuordnung bleibt beim Abschalten einer Zusatzfunktion erhalten.
 
-1. Aktiviere in **Heating Captain → Captain Connect** die lokale Freigabe. Unter **Shutter Captain → Captain Connect → Verknüpfungen** kannst du **Raumzuordnung vorschlagen** einschalten und speichern. Bei einem eindeutigen Treffer im selben Home-Assistant-Bereich prüfst du beide Geräte und bestätigst die Kopplung. Bei mehreren Treffern wählst du selbst. Entfernen kannst du eine Zuordnung über die leere Thermostatauswahl.
+1. Aktiviere in **Heating Captain → Captain Connect** die lokale Freigabe. Unter **Shutter Captain → Einstellungen → Captain Connect** kannst du **Raumzuordnung vorschlagen** einschalten und speichern. Bei einem eindeutigen Treffer im selben Home-Assistant-Bereich prüfst du beide Geräte und bestätigst die Kopplung. Bei mehreren Treffern wählst du selbst. Entfernen kannst du eine Zuordnung über die leere Thermostatauswahl.
 2. **Stundenprognose gemeinsam nutzen** benötigt eine Wetter-Entität mit stündlicher Vorhersage. Die nächsten drei Stunden beeinflussen bei aktiver Sonnenautomatik die Entscheidung vor dem Fenster. Ab 28 °C Prognose kann der Rollladen bereits bei erreichter Solltemperatur beschatten. Bis 5 °C kann er bei Wärmebedarf Sonne zulassen. Der Hitzeschutz hat Vorrang. Daten älter als eine Stunde werden ignoriert.
 3. **Vorausschauendes Heizen** unter Captain Connect setzt die gemeinsame Prognose voraus. Bei einem geöffneten Rollladen und erwarteter Sonne vor dem Fenster innerhalb von 90 Minuten darf der Sollwert um maximal 0,5 °C sinken. Das gilt bei höchstens 0,3 °C unter Soll und prognostizierten Tiefstwerten über 5 °C. Raumgrenzen, Abwesenheit, Vorheizen, Lüftung und manuelle Vorgaben haben Vorrang. Der Zeitplan bleibt unverändert.
 4. **Sonnenwärme je Raum lernen** nutzt die gemeldete Wetterlage und die Temperatur bei inaktiver Heizung. Dafür sind eine Wetter-Entität und eine Meldung des Heizstatus oder der Ventilstellung erforderlich. Ab drei durchgängigen Intervallen von je 30 Minuten begrenzt der Median der letzten 24 Messungen die Absenkung. Der Lernwert pro gekoppeltem Thermostat ist eine Schätzung. Beim Abschalten pausiert das Lernen und die bisherigen Werte bleiben lokal erhalten.

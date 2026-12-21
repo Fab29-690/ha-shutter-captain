@@ -9,7 +9,7 @@ import math
 
 from homeassistant.util import dt as dt_util
 
-from . import studio
+from . import connect31, studio
 
 
 def record(hub, ctrl, kind, target, reason):
@@ -118,6 +118,7 @@ def climate(c):
         or not c.auto_sun
         or (c.cfg["sun_mode"] == "off" and not getattr(c, "solar_rules", None))
         or c.manual_only
+        or connect31.paused(c)
     ):
         return None
     try:

@@ -5,6 +5,18 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "custom_components", "shutter_captain");
 
+// Hints for Home Assistant Repairs. Keys match captain_exchange.py.
+const CONNECT_ISSUES = (i) => ({
+  connect_device_area: { title: ["Raum von {subject} ist unterschiedlich hinterlegt", "Room of {subject} is stored differently"][i],
+    description: ["Die Plugins haben unterschiedliche Werte:\n\n{values}\n\nDie gemeinsame Automatik pausiert für dieses Gerät. Jedes Plugin läuft allein weiter.\n\nGleiche den Wert in einem Plugin an oder bestätige ihn dort unter Captain Connect → Abweichungen mit „Ist so gewollt“.", "The plugins store different values:\n\n{values}\n\nJoint automation is paused for this device. Each plugin keeps running on its own.\n\nAlign the value in one plugin, or confirm it there under Captain Connect → Differences with “This is intended”."][i] },
+  connect_room_floor: { title: ["Etage von {subject} ist unterschiedlich hinterlegt", "Floor of {subject} is stored differently"][i],
+    description: ["Die Plugins haben unterschiedliche Werte:\n\n{values}\n\nDas ist nur ein Hinweis, nichts pausiert.\n\nGleiche den Wert in einem Plugin an oder bestätige ihn dort unter Captain Connect → Abweichungen mit „Ist so gewollt“.", "The plugins store different values:\n\n{values}\n\nThis is for information only, nothing is paused.\n\nAlign the value in one plugin, or confirm it there under Captain Connect → Differences with “This is intended”."][i] },
+  connect_window_azimuth: { title: ["Fensterausrichtung von {subject} ist unterschiedlich hinterlegt", "Window orientation of {subject} is stored differently"][i],
+    description: ["Die Plugins haben unterschiedliche Werte:\n\n{values}\n\nDie gemeinsame Automatik pausiert für dieses Gerät. Jedes Plugin läuft allein weiter.\n\nGleiche den Wert in einem Plugin an oder bestätige ihn dort unter Captain Connect → Abweichungen mit „Ist so gewollt“.", "The plugins store different values:\n\n{values}\n\nJoint automation is paused for this device. Each plugin keeps running on its own.\n\nAlign the value in one plugin, or confirm it there under Captain Connect → Differences with “This is intended”."][i] },
+  connect_cover_thermostat: { title: ["Thermostat für {subject} ist unterschiedlich hinterlegt", "Thermostat for {subject} is stored differently"][i],
+    description: ["Die Plugins haben unterschiedliche Werte:\n\n{values}\n\nDie gemeinsame Automatik pausiert für dieses Gerät. Jedes Plugin läuft allein weiter.\n\nGleiche den Wert in einem Plugin an oder bestätige ihn dort unter Captain Connect → Abweichungen mit „Ist so gewollt“.", "The plugins store different values:\n\n{values}\n\nJoint automation is paused for this device. Each plugin keeps running on its own.\n\nAlign the value in one plugin, or confirm it there under Captain Connect → Differences with “This is intended”."][i] },
+});
+
 // [de, en, descDe?, descEn?]
 const AREA = {
   mode: ["Art der Automatik", "Automatic type", "Nur Zeit, Sonnenauf-/-untergang oder Golden Hour – jeweils begrenzt durch die Zeiten unten.", "Fixed time, sunrise/sunset or golden hour – always limited by the times below."],
@@ -407,6 +419,7 @@ function build(i) {
 
   return {
     title: "Shutter Captain",
+    issues: CONNECT_ISSUES(i),
     config: {
       step: { user: { title: "Shutter Captain", description: ["Richtet die zentrale Rollladen-Automatik ein. Rollläden fügst du danach mit „Rollladen hinzufügen“ hinzu, Zeiten und Alarme stellst du unter „Konfigurieren“ ein – oder bequem im Seitenleisten-Panel „Shutter Captain“.", "Sets up the central shutter automation. Afterwards add shutters with 'Add shutter' and adjust times and alarms under 'Configure' – or in the 'Shutter Captain' sidebar panel."][i] } },
       abort: { single_instance_allowed: ["Shutter Captain ist bereits eingerichtet.", "Shutter Captain is already set up."][i] },

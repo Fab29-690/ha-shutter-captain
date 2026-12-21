@@ -17,7 +17,7 @@ def load_hub():
     for name in (
         "homeassistant.core", "homeassistant.const", "homeassistant.helpers.event",
         "homeassistant.helpers.storage", "homeassistant.helpers.dispatcher",
-        "homeassistant.util", "homeassistant.components.cover", "homeassistant.helpers.start", "astral",
+        "homeassistant.util", "homeassistant.components.cover", "homeassistant.helpers", "homeassistant.helpers.start", "astral",
     ):
         modules[name] = MagicMock()
     modules["homeassistant.core"].callback = lambda fn: fn
@@ -104,6 +104,34 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.captain_connections()["forecast"], "stale")
         h._hourly_at = now
         self.assertEqual(h.captain_connections()["forecast"], "ok")
+
+    async def test_room_command(self):
+        h = self.setup_studio()
+        h.options["stagger"] = 7
+        h._later = MagicMock()
+
+        def make(key, **cfg):
+            return hub.ShutterController(h, key, key, dict(self.c.cfg, cover_entity="cover." + key, **cfg))
+
+        h.shutters.update(b=make("b"), hand=make("hand", up_mode="manual"), other=make("other"), awning=make("awning", device_type="awning"))
+        room = ["cover.a", "cover.b", "cover.hand", "cover.awning", "cover.unknown"]
+
+        def send(action, covers):
+            return hub.ws._studio(h.hass, h, "room", {"action": action, "covers": covers})
+
+        self.assertEqual(await send("sun_protect", room), {"count": 2})
+        self.assertEqual([call.args[0] for call in h._later.call_args_list], [0, 7])
+        for ctrl in h.shutters.values():
+            ctrl.async_command = AsyncMock()
+        h._later.reset_mock()
+        await send("close", room)
+        for call in h._later.call_args_list:
+            await call.args[1]()
+        self.assertEqual([key for key, c in h.shutters.items() if c.async_command.await_count], ["a", "b"])
+        h.shutters["b"].async_command.assert_awaited_once_with("close")
+        for action, covers in (("auto", room), ("open", "cover.a")):
+            with self.assertRaises(ValueError):
+                await send(action, covers)
 
     def test_independent_dashboard(self):
         h = self.setup_studio()

@@ -9,7 +9,7 @@ import re
 
 from homeassistant.util import dt as dt_util
 
-from . import operations, outlook
+from . import connect31, operations, outlook
 from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
 
 _LOGGER = logging.getLogger(__name__)
@@ -266,6 +266,11 @@ def linked(c):
     return None
 
 
+def joint(c):
+    """Partner data for automation. Paused while both plugins store this shutter differently."""
+    return None if connect31.paused(c) else linked(c)
+
+
 def movie(hub):
     cfg = settings(hub)
     state = hub.hass.states.get(cfg["player"]) if cfg["player"] else None
@@ -295,7 +300,7 @@ def options(c, now, cinema, vacation, altitude, temp=None):
             fraction = min(1, (int(elapsed * 3 / d["wake"]) + 1) / 4)
             result.append(("wake", round(c._open_level() * fraction)))
     if d["night"] and altitude < -6 and (minute >= 960 or minute < 300):
-        data = linked(c)
+        data = joint(c)
         if data and not data["cool"] and (temp if temp is not None else data["outdoor"]) is not None:
             if (temp if temp is not None else data["outdoor"]) < 15:
                 result.append(("night", int(c.cfg["close_level"])))

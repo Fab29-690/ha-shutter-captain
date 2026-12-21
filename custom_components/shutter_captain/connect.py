@@ -15,7 +15,7 @@ from homeassistant.helpers.event import (
 )
 
 from .const import DOMAIN, VERSION
-from . import connect_compat, facade
+from . import captain_contract, captain_exchange, connect31, connect_compat, facade
 from .coordination import Coordinator
 
 PROTOCOL = "3.0"
@@ -80,7 +80,7 @@ def reading(state, key, unit):
 
 
 class CaptainConnect:
-    """The public partner boundary exposes only the two synchronous reads."""
+    """The public partner boundary exposes only synchronous reads."""
 
     def __init__(self, manager):
         self._manager = manager
@@ -90,6 +90,9 @@ class CaptainConnect:
 
     def get_snapshot(self, area_id=None):
         return self._manager.get_snapshot(area_id)
+
+    def get_snapshot_v31(self, area_id=None):
+        return connect31.snapshot(self._manager, area_id)
 
 
 class ConnectManager:
@@ -119,9 +122,15 @@ class ConnectManager:
         self.last = {}
         self.closed = False
         self.unsubs = []
+        self.exchange = captain_exchange.Exchange(
+            hub.hass, DOMAIN, hub.entry.entry_id, lambda: connect31.snapshot(self), registries,
+            "homeassistant://shutter-captain", changed=lambda: hub.async_update(),
+            accepted=stored.get("accepted") or () if isinstance(stored, dict) else (),
+        )
 
     def store(self):
-        return {"version": 1, "rules": self.rules, "history": self.coordinator.history}
+        return {"version": 1, "rules": self.rules, "history": self.coordinator.history,
+                "accepted": self.exchange.accepted}
 
     def identity(self, eid):
         entry = self.entities.async_get(eid)
@@ -286,6 +295,7 @@ class ConnectManager:
             self.unsubs.append(self.hass.bus.async_listen(registry + "_registry_updated", self.changed))
         self.unsubs.append(self.hass.bus.async_listen(EVENT, self.received))
         self.unsubs.append(async_track_time_interval(self.hass, self.changed, timedelta(minutes=5)))
+        self.exchange.start()
         self.changed()
 
     @callback
@@ -349,6 +359,7 @@ class ConnectManager:
             return
         if self.hass.config_entries.async_loaded_entries(plugin):
             self.last[plugin] = timestamp(now())
+            self.exchange.refresh()
 
     def close(self):
         self.closed = True
@@ -357,7 +368,16 @@ class ConnectManager:
         for unsub in self.unsubs:
             unsub()
         self.unsubs.clear()
+        self.exchange.close()
         self.publish()
+
+    def accept(self, data):
+        """Confirm a difference as intended, or report it again."""
+        if set(data) != {"signature", "accepted"}:
+            raise ValueError("Invalid confirmation")
+        self.exchange.accept(data["signature"], data["accepted"])
+        self.hub.async_save()
+        return {"ok": True}
 
     def diagnostics(self, installed=None):
         installed = installed or {}
@@ -427,8 +447,10 @@ class ConnectManager:
                     binding["preview"] = self.coordinator.plan(binding, age)
                 except Exception:
                     binding["preview"] = {"errors": {"local": "invalid"}}
+        self.exchange.refresh()
         return dict(
-            manifest=self.get_manifest(), bindings=bindings, partners=partners, decisions=self.coordinator.log
+            manifest=self.get_manifest(), bindings=bindings, partners=partners, decisions=self.coordinator.log,
+            deviations=self.exchange.deviations,
         )
 
     async def control(self, data):
@@ -460,6 +482,27 @@ class ConnectManager:
             raise ValueError("Invalid simulation")
         return self.coordinator.plan(row, age, simulation=data)
 
+    def inspect_v31(self, adapter, info):
+        """Unreadable single values are named, all others stay available."""
+        values, issues, _ = captain_contract.read(
+            adapter.get_snapshot_v31(), info["plugin_id"], info["config_entry_id"])
+        info.update(status="connected" if values else "permission_required",
+                    connect_version=captain_contract.VERSION,
+                    capabilities=sorted({v["field"] for v in values}))
+        rooms = {}
+        for item in values:
+            eid = item["source"]["entity_id"]
+            if not self.areas.async_get_area(item["area_id"]):
+                info.update(status="limited", error="unknown_area")
+                continue
+            ids = rooms.setdefault(item["area_id"], set())
+            if eid:
+                ids.add(eid)
+        info["rooms"] = [dict(area_id=a, entities=sorted(ids)) for a, ids in rooms.items()]
+        if any(kind != "unknown_field" for kind, _ in issues):
+            info.update(status="limited", error="invalid_response")
+        self.last[info["plugin_id"]] = info["last"] = timestamp(now())
+
     def inspect_partner(self, adapter, info):
         plugin = info["plugin_id"]
         manifest = adapter.get_manifest()
@@ -477,6 +520,10 @@ class ConnectManager:
             raise ValueError("protocol")
         if version != PROTOCOL:
             info["status"] = "limited" if version.startswith(("2.", "3.")) else "incompatible"
+            return
+        if captain_exchange.supported(adapter):
+            # The 3.0 manifest describes other grants and names, so it must not decide here.
+            self.inspect_v31(adapter, info)
             return
         caps = manifest["capabilities"]
         if not isinstance(caps, list) or not all(
@@ -547,7 +594,7 @@ class ConnectManager:
                         if reading_data["quality"] != "ok":
                             info.update(
                                 status="limited",
-                                error="stale" if reading_data["quality"] == "stale" else "offline",
+                                error="stale" if reading_data["quality"] == "stale" else "partial",
                             )
                         elif (
                             reading_data["value"] is None
@@ -567,7 +614,9 @@ class ConnectManager:
                         != src["entity_registry_id"]
                     ):
                         info.update(status="limited", error="offline")
-                    if src["area_id"] != aid or item["source"]["area_id"] != aid:
+                    # A house mode belongs to no room, so a missing area is not a mismatch.
+                    house = cap.startswith("building.") and src["area_id"] is None
+                    if (src["area_id"] != aid and not house) or item["source"]["area_id"] != aid:
                         info.update(status="limited", error="conflict")
                     state = self.hass.states.get(eid)
                     if not state or state.state in ("unknown", "unavailable"):

@@ -1,4 +1,5 @@
 import {roomList} from "./rooms.js?v=4.2.0-rooms";
+import {deviationsView} from "./captain-deviations.js?v=4.8.0";
 
 const switches={
   details:["Status, Fensterkontakt, Sperren und Zeitprofil teilen","Share status, contact, locks and schedule"],
@@ -28,6 +29,7 @@ function words(t){
     legacy:t("Ältere API","Legacy API"),incompatible:t("Inkompatibel","Incompatible"),test:t("Testmodus","Test mode"),
     recent:t("Mindestabstand","Minimum interval"),master:t("Hauptschalter aus","Master disabled"),
     range:t("Außerhalb Fahrbereich","Outside travel limits"),privacy:t("Sichtschutz","Privacy"),busy:t("Fahrt läuft","Moving"),
+    deviation:t("Abweichung zwischen den Plugins","Difference between the plugins"),paused:t("Heating Captain gibt gerade nichts frei","Heating Captain is holding"),
     area:t("Gruppenautomatik","Group automation"),condition:t("Bedingung","Condition"),summer:t("Sommersperre","Summer lock"),
     temperature:t("Ist","Actual"),target:t("Soll","Target"),demand:t("Heizen","Heating"),cooling:t("Kühlen","Cooling"),
     outdoor:t("Außen","Outside"),vacation:t("Urlaub","Vacation"),mode:t("Betrieb","Mode"),action:t("Anforderung","Request"),
@@ -57,7 +59,7 @@ function detail(b,index,t,esc,row,button){
     area:"m²",floor_area:"m²",level:"%",width:"m",height:"m",azimuth:"°",building_azimuth:"°",obstruction:"%",x:"%",y:"%",z:"m"};
   const enabled=Object.keys(switches).filter(k=>p[k]).map(k=>t(...switches[k]));
   const details=Object.entries(r.inputs||{}).map(([key,obj])=>row(w[key],Object.entries(obj).filter(([k])=>k!=="polygon").map(([k,v])=>
-    esc((k==="area"?w.area_size:w[k]||k)+" "+(typeof v==="boolean"?(v?t("Ja","Yes"):t("Nein","No")):v)+(units[k]||""))).join(" · "))).join("");
+    esc((k==="area"?w.area_size:w[k]||k)+" "+(typeof v==="boolean"?(v?t("Ja","Yes"):t("Nein","No")):v)+(typeof v==="boolean"?"":units[k]||""))).join(" · "))).join("");
   const issues=Object.entries(r.errors||{}).map(([key,x])=>row(w[key],esc(w[x]||x))).join("");
   return `<details class="cc-detail"><summary>${t("Zuordnung und Anforderungen","Mapping and requests")} · ${esc(decision(r,t))}</summary>
     ${row(t("Geräteraum","Physical room"),esc(b.source.area_id||"—"))}
@@ -99,13 +101,14 @@ export function connectView(panel, info, esc, {row,group,button,t}) {
     limited:t("Eingeschränkt kompatibel","Limited compatibility"), incompatible:t("Inkompatibel","Incompatible"),
     error:t("Kommunikationsfehler","Communication error")
   };
-  if(!info?.manifest)return group("Captain Connect 3.0",status.error);
+  if(!info?.manifest)return group("Captain Connect",status.error);
+  const open=(info.deviations||[]).filter(d=>!d.accepted).length;
   const errors={
     invalid_response:t("Antwort ungültig oder Zugriff verweigert","Invalid response or permission denied"),
-    stale:t("Veraltete Daten","Stale data"),unknown_area:t("Unbekannter Raum","Unknown room"),
+    stale:t("Veraltete Daten","Stale data"),partial:t("Einzelne Werte fehlen","Some values are missing"),unknown_area:t("Unbekannter Raum","Unknown room"),
     conflict:t("Abweichende Raumzuordnung","Room mismatch"),offline:t("Gerät offline","Device offline")
   };
-  const names={heating_captain:"Heating Captain",light_captain:"Light Captain",captain_3d:"3D Captain"};
+  const names={heating_captain:"Heating Captain",light_captain:"Light Captain",captain_3d:"3D Captain",fab3d:"3D Captain"};
   const area=id=>esc(panel._hass.areas?.[id]?.name||id||t("Ohne Raum","No room"));
   const partners=info.partners.map(p=>{
     const title=esc(names[p.plugin_id]||p.plugin_id)+" · "+esc(p.plugin_version||"—")+" · API "+esc(p.connect_version||"—");
@@ -125,7 +128,9 @@ export function connectView(panel, info, esc, {row,group,button,t}) {
       (b.quality==="unavailable"?" · "+errors.offline:b.quality==="stale"?" · "+errors.stale:"")+
       "<br>"+state+(b.confirmed?" · ✓":""),button("grant:"+i,t("Freigabe","Sharing")))+detail(b,i,t,esc,row,button);
   }).join("");
-  return group("Captain Connect 3.0 · Shutter Captain "+esc(info.manifest.plugin_version),
+  return group(t("Abweichungen","Differences")+(open?" ("+open+")":""),deviationsView(info.deviations,{self:"shutter_captain",
+      hass:panel._hass,en:t("de","en")==="en",esc,button:(signature,accept,label)=>button((accept?"ccaccept:":"ccreport:")+esc(signature),label)}))+
+    group("Captain Connect · Shutter Captain "+esc(info.manifest.plugin_version),
     row(t("Aktive Freigaben","Active sharing"),esc(info.manifest.capabilities.join(", ")||"—"))+
     "<p>"+t("Leserechte, Automatik und Positionsbefehle getrennt freigeben. Die bisherige Heizkopplung bleibt separat.",
             "Allow reading, automation and position commands separately. Existing heating links remain separate.")+"</p>"+grants)+

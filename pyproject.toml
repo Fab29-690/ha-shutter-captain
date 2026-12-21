@@ -9,3 +9,6 @@ line-length = 110
 select = ["E", "F", "W", "B"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Shared by all Captain plugins, so it is not changed here.
+"tests/test_captain_contract.py" = ["E731"]

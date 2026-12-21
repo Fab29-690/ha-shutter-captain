@@ -873,6 +873,13 @@ class ShutterHub:
         for index, ctrl in enumerate(targets):
             self._later(index * stagger, _bind_async(ctrl.async_command, action))
 
+    def command_room(self, action: str, covers: list[str]) -> int:
+        """Move the given shutters like a group command: staggered, checked, without manual-only ones."""
+        targets = [c for c in self.members("all") if c.cover_entity in covers and not c.manual_only]
+        for index, ctrl in enumerate(targets):
+            self._later(index * float(self.options["stagger"]), _bind_async(ctrl.async_command, action))
+        return len(targets)
+
     async def async_set_flag(self, flag: str, value: bool) -> None:
         """Hub switches."""
         self.flags[flag] = value

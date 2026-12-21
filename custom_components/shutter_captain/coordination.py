@@ -7,7 +7,7 @@ from datetime import datetime
 
 from homeassistant.util import dt as dt_util
 
-from . import facade, logic, operations, studio
+from . import connect31, facade, logic, operations, studio
 from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_SUN, STATE_UP
 
 
@@ -228,6 +228,7 @@ class Coordinator:
                     actions.append(("shadow", c._open_level()))
         if explicit is not None:
             actions.append(("control", explicit))
+        deviations = [] if explicit is not None else connect31.paused(c)
         if any(reason == "conflict" for reason in errors.values()):
             actions.append(("conflict", None))
         reason, level = actions[0] if actions else ("idle", None)
@@ -236,6 +237,8 @@ class Coordinator:
             blocks.append("conflict")
         if explicit is not None:
             reason, level = "control", explicit
+        if deviations and actions:
+            blocks.append("deviation")
         if heat:
             blocks.append("heat")
         if c.solar_rules and (local or c._solar_session):
@@ -286,6 +289,7 @@ class Coordinator:
             reason=reason,
             level=level,
             blocks=list(dict.fromkeys(blocks)),
+            deviations=deviations,
         )
 
     def record(self, sid, result, outcome):
@@ -313,7 +317,7 @@ class Coordinator:
             self.since.pop(sid, None)
             previous = self.history.get(sid, {})
             held = previous and dt_util.utcnow().timestamp() - previous["at"] < b["policy"]["hold"] * 60
-            return bool(is_auto and held and c.reason.startswith("cc3_") and "heat" not in plan["blocks"])
+            return bool(is_auto and held and c.reason.startswith("cc3_") and not {"heat", "deviation"}.intersection(plan["blocks"]))
         if abs(level - c.position) <= c._tolerance():
             self.since.pop(sid, None)
             self.record(sid, plan, "reached")

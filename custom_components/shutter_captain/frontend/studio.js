@@ -1,13 +1,10 @@
-import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.3.0";
-import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
+import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.8.0-1";
+import { coverRoom, editRoom } from "./rooms.js?v=4.2.0-rooms";
+import { roomView } from "./room-view.js?v=4.7.0";
+import { favorites, storage, preferences } from "./favorites.js?v=4.7.0";
 // The dashboard works entirely with Shutter Captain. Partner readings are optional.
 const views = ["Favoriten","Räume","Automatik","Testlauf","Statistik","Wartung","Connect","Sicherung"];
-const blocks = ["Favoriten","Szenen","Captain Connect","Hinweise","Protokoll"];
 const clock = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,"0")).join(":");
-const storage = panel => "sc4."+panel._config.entry_id+"."+panel._hass.user.id;
-function preferences(panel) {
-  try {return JSON.parse(localStorage.getItem(storage(panel)))||{}} catch {return {}}
-}
 export function startPage(panel) {
   const pref = preferences(panel);
   return panel._config?.is_admin && pref.start ? pref.tab ?? 0 : null;
@@ -16,7 +13,6 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const de=panel.lang==="de", t=(a,b)=>de?a:b;
   if(!panel._config?.is_admin){root.textContent=t("Nur für Administratoren","Administrators only");return}
   const labels=de?views:["Favorites","Rooms","Automation","Dry run","Statistics","Maintenance","Connect","Backup"];
-  const modules=de?blocks:["Favorites","Scenes","Captain Connect","Alerts","History"];
   const issues={missing:t("Entität fehlt","Entity missing"),offline:"Offline",failed:t("Ziel mehrfach verfehlt","Repeated missed targets"),slow:t("Vollfahrten über 18 % langsamer","Full trips over 18% slower")};
   const reasons={master:"Master",manual:t("Handbetrieb","Manual"),alarm:"Alarm",lock:t("Sperre","Lock"),frost:"Frost",offline:"Offline",area:t("Bereich","Area"),disabled:t("Deaktiviert","Disabled"),door:t("Kontakt","Contact"),summer:"Summer",condition:t("Bedingung","Condition"),privacy:t("Sichtschutz","Privacy"),heat:t("Hitzeschutz","Heat protection"),wake:t("Aufwachen","Wake up"),cinema:"TV",learned:t("Gelernt","Learned"),night:t("Dämmung","Insulation"),sun:t("Sonnenschutz","Shading"),away_open:t("Urlaub auf","Vacation open"),away_close:t("Urlaub zu","Vacation close"),scheduled_open:t("Öffnen","Open"),scheduled_close:t("Schließen","Close")};
   const api=(action,data={})=>panel._hass.callWS({type:"shutter_captain/operations",entry_id:panel._config.entry_id,action,data});
@@ -33,7 +29,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const bar=html=>`<div class="opbar">${html}</div>`;
   const check=(key,label,v)=>`<label><input type="checkbox" name="${key}" ${v?"checked":""}> ${label}</label>`;
   const num=(key,label,v,min,max)=>row(`<label for="sc-${key}">${label}</label>`,`<input id="sc-${key}" type="number" required name="${key}" min="${min}" max="${max}" value="${v}">`);
-  const select=(key,opts,value)=>`<select aria-label="${key==="ha-room"?t("Raum in Home Assistant","Home Assistant room"):key}" name="${key}">${opts.map(([k,v])=>`<option value="${esc(k)}" ${k===value?"selected":""}>${esc(v)}</option>`).join("")}</select>`;
+  const select=(key,opts,value)=>`<select aria-label="${key}" name="${key}">${opts.map(([k,v])=>`<option value="${esc(k)}" ${k===value?"selected":""}>${esc(v)}</option>`).join("")}</select>`;
   const file=(key,accept,label)=>`<label>${label}<input type="file" data-file="${key}" accept="${accept}"></label>`;
   const entityOpts=(filter,cur)=>[["","—"],...Object.keys(panel._hass.states).filter(k=>filter.test(k)).map(k=>[k,k]),...(cur&&!panel._hass.states[cur]?[[cur,cur+" · offline"]]:[])];
   const ordered=()=>[...data.rows].sort((a,b)=>rank(a)-rank(b));
@@ -41,17 +37,8 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const current=()=>data.rows.find(x=>x.sid===sid)||data.rows[0];
   const picker=()=>select("room",ordered().map(x=>[x.sid,x.name]),sid);
   const grid=html=>`<div class="scgrid ${pref.columns===1?'one':''}">${html}</div>`;
-  let roomFilter="*";
-  function room(x,n){
-    const pic=localStorage.getItem(id+".pic."+x.sid);
-    const image=pref.mode===0&&pic?.startsWith("data:image/jpeg;base64,")?`<img alt="" src="${esc(pic)}">`:"";
-    return group(esc(x.name),dimText(esc(roomName(panel,x.cover)))+image+row(`<strong data-live="${esc(x.sid)}">${x.position??"—"} %</strong>`,esc(issues[x.issue]||(de?({open:"Offen",closed:"Geschlossen",unknown:"Unbekannt",tilted:"Gekippt"}[x.window]||"—"):x.window)))+
-      `<div class="track"><div style="width:${x.position??0}%"></div></div>`+
-      bar(button("move:"+n+":0",t("Zu","Close"))+button("move:"+n+":50","50 %")+button("move:"+n+":100",t("Auf","Open")))+
-      bar(button("assign:"+n,t("Raum zuordnen","Assign room"))+button("device:"+n,t("Diagnose","Diagnostics"))+button("policy:"+n,t("Regeln","Rules"))+
-      (editing?button("front:"+n,t("Nach vorn","Move first")):""))+
-      (editing?file("photo:"+n,"image/png,image/jpeg,image/webp",t("Raumbild","Room picture"))+button("clear:"+n,t("Bild entfernen","Remove image")):""));
-  }
+  const roomPage=roomView(panel,esc,{pref,persist,api,storageKey:id,partners:()=>data?.connect3?.partners,isEditing:()=>editing,
+    say:text=>{msg.textContent="";panel._toast(text)}});
   function climate(x){
     const a=x.energy;
     return row(esc(x.name)+(x.pair?" → "+esc(x.pair):""),a?`${a.temp??"—"}° → ${a.target??"—"}° · ${a.load==null?"—":Math.round(a.load)} min`:x.pair?t("Keine Freigabe oder offline","Unavailable or not shared"):"—");
@@ -64,17 +51,14 @@ export async function studio(panel,root,esc,page,requestedSid) {
       c?.links?.length?t("Verbunden","Connected"):t("Keine Zuordnung","No pairing");
     return row(state,String(c?.links?.length||0)+t(" Zuordnungen"," pairings"));
   }
-  function dashboard(){
-    const items=[
-      ()=>picker()+(current()?room(current(),ordered().indexOf(current())):""),
-      ()=>Object.keys(data.scenes).map((name,i)=>row(esc(name),button("scene:"+i,t("Ausführen","Run")))).join("")+button("scenes",t("Szenen bearbeiten","Edit scenes")),
-      ()=>connectionStatus()+button("connect",t("Details","Details")),
-      ()=>ordered().filter(x=>x.issue||x.missing.length).map(x=>row(esc(x.name),esc(issues[x.issue]||x.missing.join(", ")))).join("")||t("Keine Auffälligkeiten","No issues"),
-      ()=>data.events.slice(0,6).map(e=>row(esc(e.name),new Date(e.at).toLocaleTimeString()+" · "+e.target+" % · "+esc(e.kind))).join("")||"—"];
-    return bar(button("edit",editing?t("Fertig","Done"):t("Anpassen","Customize"),editing)+button("cols",pref.columns===1?"▥ 2":"▯ 1")+button("wall",t("Wandtablet","Wall display")))+
-      (editing?bar(modules.map((m,i)=>button("hide:"+i,m,!pref.hidden.includes(i))).join("")):"")+
-      grid(pref.modules.filter(i=>!pref.hidden.includes(i)).map(i=>group(modules[i],(editing?button("first:"+i,t("Nach oben","Move first")):"")+items[i]())).join(""));
-  }
+  let favs=null;
+  const infos={
+    scenes:()=>Object.keys(data.scenes).map((name,i)=>row(esc(name),button("scene:"+i,t("Ausführen","Run")))).join("")+button("scenes",t("Szenen bearbeiten","Edit scenes")),
+    connect:()=>connectionStatus()+button("connect",t("Details","Details")),
+    alerts:()=>ordered().filter(x=>x.issue||x.missing.length).map(x=>row(esc(x.name),esc(issues[x.issue]||x.missing.join(", ")))).join("")||t("Keine Auffälligkeiten","No issues"),
+    history:()=>data.events.slice(0,6).map(e=>row(esc(e.name),new Date(e.at).toLocaleTimeString()+" · "+e.target+" % · "+esc(e.kind))).join("")||"—",
+    trips:()=>(data.plan||[]).filter(e=>new Date(e.time)>new Date()).sort((a,b)=>new Date(a.time)-new Date(b.time)).slice(0,6)
+      .map(e=>row(esc(e.name),(e.direction==="up"?"↑ ":"↓ ")+panel._fmtTime(e.time))).join("")||"—"};
   function policy(x){
     const g=data.settings,p=x?.policy,a=x?.suggestion;
     const play=entityOpts(/^(media_player|input_boolean|binary_sensor|switch)\./,g.player);
@@ -216,26 +200,23 @@ export async function studio(panel,root,esc,page,requestedSid) {
   function render(){
     q(".opbar").innerHTML=button("refresh",t("Aktualisieren","Refresh"));
     const x=current();sid=x?.sid;
-    function roomGrid(){
-      const all=ordered();
-      const rooms=roomList(panel);
-      const opts=[["*",t("Alle Räume","All rooms")],...rooms.map(a=>[a.area_id,a.name]),["",t("Ohne Raum","Unassigned")]];
-      if(!opts.some(([key])=>key===roomFilter))roomFilter="*";
-      const shown=all.map((r,n)=>({r,n})).filter(({r})=>roomFilter==="*"||coverRoom(panel._hass,r.cover)===roomFilter);
-      return bar(`<label>${t("Raum in Home Assistant","Home Assistant room")} ${select("ha-room",opts,roomFilter)}</label>`+
-        button("addroom","+ "+t("Raum hinzufügen","Add room")))+
-        dimText(t("Räume stammen aus Home Assistant. Die Zeitprofile bleiben unabhängig.","Rooms come from Home Assistant. Schedules are separate."))+
-        (shown.length?`<div class="scgrid mode${pref.mode}">${shown.map(({r,n})=>room(r,n)).join("")}</div>`:
-        dimText(t("Keine zugeordneten Rollläden. Wähle „Alle Räume“, um Geräte zuzuordnen.","No assigned shutters. Select All rooms to assign devices.")));
+    const plan=pref.mode===3;
+    const rooms=()=>bar([[0,t("Räume","Rooms")],[3,t("Grundriss","Floor plan")]].map(([i,n])=>button("mode:"+i,n,plan===(i===3))).join("")+
+      button("edit",editing?t("Fertig","Done"):plan?t("Sortieren & Bilder","Order & pictures"):t("Anpassen","Customise"),editing)+
+      button("addroom","+ "+t("Raum hinzufügen","Add room"))+button("wall",t("Wandtablet","Wall display")))+
+      (plan?floorPlan():'<div data-rooms></div>');
+    if(page===0){
+      favs??=favorites(panel,body,esc,{pref,persist,infos,scenes:()=>Object.keys(data.scenes)});
+      favs.render();return;
     }
-    const rooms=()=>bar((de?["Komfort","Kompakt","Liste","Grundriss"]:["Comfort","Compact","List","Floor plan"]).map((n,i)=>button("mode:"+i,n,pref.mode===i)).join("")+button("edit",editing?t("Fertig","Done"):t("Sortieren & Bilder","Order & pictures"))+button("wall",t("Wandtablet","Wall display")))+
-      (pref.mode===3?floorPlan():roomGrid());
-    body.innerHTML=`<form>${[dashboard,rooms,()=>policy(x),dry,stats,maintenance,connect,backup][page]()}</form>`;
+    body.innerHTML=`<form>${[null,rooms,()=>policy(x),dry,stats,maintenance,connect,backup][page]()}</form>`;
     dirty=false;
+    const roomHost=q("[data-rooms]");
+    if(roomHost)roomPage.mount(roomHost);
   }
   const refresh=async()=>{
     data=await api("dashboard");
-    if(page===6||central)data.connect3=await api("connect_status").catch(()=>null);
+    if(page===1||page===6||central)data.connect3=await api("connect_status").catch(()=>null);
     render();
   };
   const field=k=>q('[name="'+k+'"]');
@@ -255,17 +236,16 @@ export async function studio(panel,root,esc,page,requestedSid) {
     if(b?.display){
       const p=b.display;
       if(!Array.isArray(p.modules)||p.modules.length!==5||new Set(p.modules).size!==5||!p.modules.every(i=>Number.isInteger(i)&&i>=0&&i<5)||
-        !Array.isArray(p.hidden)||!Array.isArray(p.order)||![1,2].includes(p.columns)||![0,1,2,3].includes(p.mode)||!Array.isArray(p.floors)||p.floors.length>12||!p.floors.every(n=>typeof n==="string")||!p.floors[p.floor]||!p.points||typeof p.points!=="object"||Object.hasOwn(p,"__proto__")||!labels[p.tab]||!Number.isInteger(p.tab))throw Error("Invalid layout");
+        !Array.isArray(p.hidden)||!Array.isArray(p.order)||![1,2,3].includes(p.columns)||![0,1,2,3].includes(p.mode)||!Array.isArray(p.floors)||p.floors.length>12||!p.floors.every(n=>typeof n==="string")||!p.floors[p.floor]||!p.points||typeof p.points!=="object"||Object.hasOwn(p,"__proto__")||!labels[p.tab]||!Number.isInteger(p.tab))throw Error("Invalid layout");
     }
     await api("restore",b?{backup:b}:{});
     if(b?.display){Object.assign(pref,b.display);persist()}
     msg.textContent=t("Wiederhergestellt · Panel neu laden","Restored · reload panel");
   }
   host.onsubmit=e=>e.preventDefault();
-  host.oninput=e=>{if(!e.target.closest(".cc-sim")&&!["room","ha-room"].includes(e.target.name))dirty=true};
+  host.oninput=e=>{if(page!==0&&!e.target.closest(".cc-sim")&&e.target.name!=="room")dirty=true};
   host.onchange=async e=>{
     const f=e.target;
-    if(f.name==="ha-room"){roomFilter=f.value;render();return}
     if(f.name==="room"&&dirty&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?"))){f.value=sid;return}
     if(f.name==="room"){sid=f.value;pref.sid=sid;persist();render();return}
     if(!f.dataset.file||!f.files[0])return;
@@ -277,18 +257,11 @@ export async function studio(panel,root,esc,page,requestedSid) {
       }
       if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>15000000)throw Error("JPG, PNG, WebP · 15 MB");
       const image=await createImageBitmap(file),canvas=document.createElement("canvas");
-      if(f.dataset.file==="floor"){
-        const ratio=Math.min(1,1400/Math.max(image.width,image.height));
-        canvas.width=Math.max(1,image.width*ratio);canvas.height=Math.max(1,image.height*ratio);
-        const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(image,0,0,canvas.width,canvas.height);image.close();
-        localStorage.setItem(id+".floor."+pref.floor,canvas.toDataURL("image/jpeg",.85));render();return;
-      }
-      canvas.width=480;canvas.height=240;
-      const scale=Math.max(480/image.width,240/image.height);
-      canvas.getContext("2d").drawImage(image,(480-image.width*scale)/2,(240-image.height*scale)/2,image.width*scale,image.height*scale);
-      image.close();
-      localStorage.setItem(id+".pic."+ordered()[Number(f.dataset.file.split(":")[1])].sid,canvas.toDataURL("image/jpeg",.78));render();
+      const ratio=Math.min(1,1400/Math.max(image.width,image.height));
+      canvas.width=Math.max(1,image.width*ratio);canvas.height=Math.max(1,image.height*ratio);
+      const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);image.close();
+      localStorage.setItem(id+".floor."+pref.floor,canvas.toDataURL("image/jpeg",.85));render();
     }catch(error){msg.textContent=error.message}
   };
   host.onclick=async e=>{
@@ -310,15 +283,16 @@ export async function studio(panel,root,esc,page,requestedSid) {
         box.querySelector("output").textContent=decision(result,t);
         return;
       }
+      if(key==="ccaccept"||key==="ccreport"){
+        await api("connect_accept",{signature:arg,accepted:key==="ccaccept"});
+        data.connect3=await api("connect_status");render();return;
+      }
       if(key==="grant"){
         if(dirty&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?")))return;
         grantDialog(panel,data.connect3.bindings[i],api,refresh,t);
         return;
       }
-      if(key==="addroom"||key==="assign"){
-        editRoom(panel,key==="assign"?r.cover:null,()=>{roomFilter="*";render()});
-        return;
-      }
+      if(key==="addroom"){editRoom(panel,null,render);return}
       if(key==="connect"){panel._setView("connect");return}
       if(key==="mode")pref.mode=i;
       if(key==="floor")pref.floor=i;
@@ -327,12 +301,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
       if(key==="unplace"&&x)delete pref.points[x.sid];
       if(key==="pin"){if(skip){skip=false;return}sid=r.sid;pref.sid=sid;if(!editing){panel._setView("analysis",sid);return}}
       if(key==="period")period=i;
-      if(key==="cols")pref.columns=3-pref.columns;
       if(key==="edit")editing=!editing;
-      if(key==="first")pref.modules=[i,...pref.modules.filter(k=>k!==i)];
-      if(key==="hide")pref.hidden=pref.hidden.includes(i)?pref.hidden.filter(k=>k!==i):[...pref.hidden,i];
-      if(key==="front")pref.order=[r.sid,...ordered().filter(k=>k!==r).map(k=>k.sid)];
-      if(key==="clear")localStorage.removeItem(id+".pic."+r.sid);
       if(key==="policy"){panel._setView("automation",r.sid);return}
       if(key==="wall"){
         if(document.fullscreenElement)await document.exitFullscreen();
@@ -340,12 +309,6 @@ export async function studio(panel,root,esc,page,requestedSid) {
         else try{await host.requestFullscreen()}catch{host.classList.add("tablet")}
         b.textContent=document.fullscreenElement||host.classList.contains("tablet")?t("Beenden","Exit"):t("Wandtablet","Wall display");
         return;
-      }
-      if(key==="move"){
-        const level=Number(b.dataset.do.split(":")[2]);
-        if(!confirm(r.name+" · "+level+" % · "+t("Jetzt fahren und Handbetrieb aktivieren?","Move now and enter manual mode?")))return;
-        await api("position",{sid:r.sid,level});await refresh();
-        msg.textContent=t("Befehl gesendet","Command sent");return;
       }
       if(key==="device"){panel._setView("analysis",r.sid);return}
       if(key==="scenes"){panel._setView("scenes");return}
@@ -393,17 +356,9 @@ export async function studio(panel,root,esc,page,requestedSid) {
     finally{busy=false}
   };
   panel._studioUpdate=registryChanged=>{
+    if(page===1&&pref.mode!==3){if(data)roomPage.update(registryChanged);return}
     if(registryChanged&&page===1&&host.isConnected&&data&&!busy&&!dirty&&!drag){render();return}
-    if(!host.isConnected||!data||busy||dirty||editing||page>1)return;
-    for(const el of host.querySelectorAll("[data-live]")){
-      const x=data.rows.find(r=>r.sid===el.dataset.live);
-      const st=panel._hass.states[x?.cover];
-      const p=st?.attributes?.current_position;
-      if(!st||["unknown","unavailable"].includes(st.state)){el.textContent="—";continue}
-      if(Number.isFinite(p)){
-        el.textContent=p+" %";el.closest("section").querySelector(".track div").style.width=p+"%";
-      }
-    }
+    if(page===0&&host.isConnected&&data)favs?.update();
   };
   try{await refresh()}catch(e){msg.textContent=e.message||String(e)}
 }

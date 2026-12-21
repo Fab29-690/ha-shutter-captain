@@ -1,6 +1,7 @@
 import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
 import { shutterSetup } from "./setup.js?v=4.6.3";
-import { studio, startPage } from "./studio.js?v=4.3.0";
+import { studio, startPage } from "./studio.js?v=4.8.0-1";
+import { preferences, quickList, quickButtons, runQuick } from "./favorites.js?v=4.7.0";
 import { cockpit } from "./operations.js?v=4.6.0";
 import { wireSolar, solarRows, solarSummary, solarMode, solarList, conditionHint } from "./solar.js?v=4.6.3";
 import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
@@ -17,6 +18,7 @@ const DOMAIN = "shutter_captain";
 const AREAS = ["living", "sleep", "children"];
 const LANG_KEY = "shutter-captain-language";
 const LAYOUT_KEY = "shutter-captain-layout";
+const MENU_KEY = "shutter-captain-menu"; // per browser and user: {off: [section], closed: bool}
 
 const T = {
   de: {
@@ -711,7 +713,7 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
 .sc4,.sc4 * {min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
 .sc4 .scgrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .sc4 form {display:grid;gap:14px;align-items:stretch}
-.sc4 .one,.sc4 .mode2 {grid-template-columns:1fr}
+.sc4 .one {grid-template-columns:1fr}
 .sc4 section {background:var(--sp-card);border:1px solid var(--sp-line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .sc4 section section {padding:0;border:0}
 .sc4 section h3,.sc4 p {margin:0}
@@ -722,17 +724,14 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
 .sc4 .track {height:6px;border-radius:4px;background:var(--sp-line);overflow:hidden}
 .sc4 .track div {height:100%;background:var(--sp-accent);transition:width .5s}
 .sc4 img {display:block;width:100%;aspect-ratio:2;object-fit:cover;border-radius:14px}
-.sc4 .mode2 section {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.sc4 .mode2 .track {display:none}
 .sc4 .opbar {align-items:center}
 .sc4 .scdim,.sc4 small {color:var(--sp-muted)}
-.ops .btn,.ops select,.ops input:not([type=checkbox]) {white-space:normal;height:auto;min-height:42px;max-width:100%}
+.ops .btn,.ops select,.ops input:not([type=checkbox],[type=range]) {white-space:normal;height:auto;min-height:42px;max-width:100%}
 .ops .opline>div {min-width:0;max-width:100%}
 .ops input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:var(--sp-accent)}
 .sc4 .opline {padding:7px 0;align-items:center;flex-wrap:wrap}
 .sc4 select {width:100%;text-overflow:ellipsis}
 .sc4 .opline input[type=number]{width:95px}
-@container (min-width:900px){.sc4 .mode0,.sc4 .mode1 {grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (max-width:620px){
  .sc4 .scgrid {grid-template-columns:1fr;gap:10px}
  .sc4 section {padding:13px}
@@ -781,7 +780,7 @@ main:has(.sc4.tablet),:host(:has(.sc4.tablet)) {container-type:normal}
 @container(max-width:420px){.drive-grid .drive {padding:12px}.drive-times>div {padding:8px}.drive-head {gap:6px}}
 .opline {display:flex;gap:14px;justify-content:space-between;border-bottom:1px solid var(--sp-line);padding:12px 0;overflow-wrap:anywhere}
 .opline>div:last-child {text-align:right}
-.ops input,.ops select,.op-check {box-sizing:border-box;max-width:100%;border:1px solid var(--sp-line);border-radius:9px;padding:8px;color:inherit;background:var(--sp-bg)}
+.ops input:not([type=range]),.ops select,.op-check {box-sizing:border-box;max-width:100%;border:1px solid var(--sp-line);border-radius:9px;padding:8px;color:inherit;background:var(--sp-bg)}
 .op-check {display:inline-block;margin:4px;font-size:13px}
 .opmsg,.opresult {margin-top:12px;color:var(--sp-accent)}
 .shutter h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap:anywhere; }
@@ -878,6 +877,40 @@ button.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glo
 .scene.s-night ha-icon { color: #dfe7ff; }
 .scene.s-beach { background: linear-gradient(180deg, #4fb7e8 0%, #8fe0e8 50%, #e9cf8f 78%, #c99b52 100%); }
 .scene.s-beach ha-icon { color: #ffffff; }
+.scene.s-plain { background: linear-gradient(180deg, #5d6470 0%, #3c414a 55%, #22252b 100%); }
+.scene.s-own { background: linear-gradient(180deg, #8a5fb8 0%, #5a3d86 50%, #281b40 100%); }
+.scene.s-own ha-icon { color: #ffe3a3; }
+.scene:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: 2px; }
+.scene span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
+.ctitle .btn.aside { color: inherit; }
+
+/* ---------- favourites ---------- */
+.sc4 .favquick { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); margin: 14px 0; }
+.scard .scenes { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.scard .scene { aspect-ratio: auto; height: 100px; padding-inline: 0; font-size: 12px; }
+.sc4 .favquick .scene { aspect-ratio: auto; height: 112px; }
+.favgrid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.favtile { display: grid; }
+.favtile.wide { grid-column: span min(2, var(--cols)); }
+.favtile > .suncard, .favtile > .wcard { padding: 18px 20px; container-type: inline-size; }
+.favtile > .ctl { align-content: start; }
+.sc4 [data-favlist] { margin-top: 14px; }
+.favrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.favrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--sp-line); border-radius: 12px; background: var(--sp-chip); --mdc-icon-size: 22px; }
+.favrow .grip { display: grid; place-items: center; align-self: stretch; min-width: 36px; min-height: 44px; cursor: grab; touch-action: none; user-select: none; color: var(--sp-muted); }
+.favrow .name { flex: 1; font-weight: 600; font-size: 14px; }
+.favrow .name small { display: block; font-weight: 400; font-size: 12px; }
+.favrow .acts { display: flex; gap: 6px; }
+.favrow .acts .btn { width: 42px; justify-content: center; }
+.favrow .btn[disabled] { opacity: .35; cursor: default; }
+.favrow.dragging { opacity: .5; }
+.favrow.before { box-shadow: 0 -5px 0 -2px var(--sp-accent); }
+.favrow.after { box-shadow: 0 5px 0 -2px var(--sp-accent); }
+.favadd { display: grid; gap: 8px; }
+.sc4 .favadd .opbar > .btn { flex: 0 1 auto; }
+@container (max-width: 1000px) { .favgrid { grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr)); } }
+@container (max-width: 700px) { .favgrid { grid-template-columns: minmax(0, 1fr); } .favtile.wide { grid-column: auto; } .favcols, .favrow [data-fav=wide] { display: none; } }
+@container (max-width: 520px) { .favrow { flex-wrap: wrap; } .favrow .name { flex-basis: 45%; } .favrow .acts { flex: 1 0 100%; justify-content: flex-end; } }
 .suncard svg { width: 100%; height: auto; display: block; }
 .sunlbl { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 4px; }
 .sunlbl b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -1036,6 +1069,11 @@ button.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glo
   .topbar .ttl {flex:1 1 155px}
   main {padding:12px 10px 90px}
 }
+.shell.menu-closed {grid-template-columns:minmax(0,1fr)}
+.menu-row {display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;--mdc-icon-size:22px}
+.menu-row .name {flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:500}
+.menu-row small {color:var(--sp-muted);font-size:13px}
+.menu-row .switch:focus-within {outline:2px solid var(--sp-accent);outline-offset:2px;border-radius:999px}
 @container captain (max-width:640px) {
   .topbar .home,.pillbtn .lbl {display:none}
   .tab .lbl {display:block}
@@ -1062,11 +1100,13 @@ const SECTIONS = [
     ["dryrun","Testlauf · alle","Dry run · all","studio",3], ["simulate","Simulator · einzeln","Simulator · single","operations",2],
     ["stats","Statistik","Statistics","studio",4], ["history","Protokoll","History","operations",5],
     ["maintenance","Wartung","Maintenance","studio",5], ["totals","Laufzeiten","Run times","operations",6]]],
-  ["connect","mdi:link-variant","Captain Connect",[
-    ["connect","Verknüpfungen","Connections","studio",6], ["climate","Heizstatus","Heating status","operations",4]]],
   ["settings","mdi:cog","settings",[
-    ["settings","Allgemein","General"], ["backup","Sicherung & Startseite","Backup & start page","studio",7]]],
+    ["settings","Allgemein","General"], ["menu","Menü","Menu"],
+    ["connect","Captain Connect","Captain Connect","studio",6], ["climate","Heizstatus","Heating status","operations",4],
+    ["backup","Sicherung & Startseite","Backup & start page","studio",7]]],
 ];
+// Hiding these would leave no way back to the dashboard or to the menu page itself.
+const FIXED_SECTIONS = ["overview", "settings"];
 const ROUTES = new Map(SECTIONS.flatMap(([section,,,pages]) =>
   (pages || [[section]]).map(([id,de,en,renderer,page]) => [id, {section,de,en,renderer,page}])));
 const studioView = index => [...ROUTES].find(([,r]) => r.renderer === "studio" && r.page === index)?.[0] || "overview";
@@ -1175,7 +1215,7 @@ class ShutterCaptainPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${CSS}</style>
       <div class="shell">
-        <aside class="side">
+        <aside class="side" id="side">
           <div class="brand"><ha-icon icon="mdi:garage-variant"></ha-icon><span class="b1">Shutter</span><span class="b2">Captain</span></div>
           <nav class="nav">${nav.map(([v, ic, l]) => `<button class="tab" aria-label="${esc(this.t(l))}" data-view="${v}"><ha-icon icon="${ic}"></ha-icon><span class="lbl">${esc(this.t(l))}</span></button>`).join("")}</nav>
           <div class="foot"><span class="dot" id="sysdot"></span><div><span id="systxt">${esc(this.t("system_online"))}</span><small id="ver"></small></div></div>
@@ -1183,6 +1223,7 @@ class ShutterCaptainPanel extends HTMLElement {
         <div class="content">
           <header class="topbar">
             <span id="menu"></span>
+            <button type="button" class="iconbtn" id="menutoggle" aria-controls="side"><ha-icon></ha-icon></button>
             <ha-icon class="home" icon="mdi:home-outline"></ha-icon>
             <div class="ttl"><h1 id="ttl"></h1><div class="sub" id="subttl"></div></div>
             <captain-appearance-v1 lang="${this.lang}"></captain-appearance-v1>
@@ -1211,6 +1252,10 @@ class ShutterCaptainPanel extends HTMLElement {
     this.shadowRoot.getElementById("menu").appendChild(menu);
     this.shadowRoot.querySelectorAll(".tab").forEach((b) =>
       b.addEventListener("click", () => this._setView(b.dataset.view)));
+    this.shadowRoot.getElementById("menutoggle").addEventListener("click", () => {
+      const menu = this._menuPrefs();
+      this._saveMenu({ ...menu, closed: !menu.closed });
+    });
     this.shadowRoot.getElementById("lang").addEventListener("change", (ev) => this._setLanguage(ev.target.value));
     this.shadowRoot.getElementById("save").addEventListener("click", () => this._save());
     this.shadowRoot.getElementById("discard").addEventListener("click", () => this._discard());
@@ -1276,13 +1321,71 @@ class ShutterCaptainPanel extends HTMLElement {
     return out;
   }
 
+  /** Menu choices of this user in this browser. Unknown or damaged entries show the full menu. */
+  _menuPrefs() {
+    if (!this._menu) {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(`${MENU_KEY}.${this._hass?.user?.id || ""}`)); } catch (_err) { /* private mode */ }
+      this._menu = {
+        off: (Array.isArray(saved?.off) ? saved.off : []).filter((id) => !FIXED_SECTIONS.includes(id) && SECTIONS.some(([section]) => section === id)),
+        closed: saved?.closed === true,
+      };
+    }
+    return this._menu;
+  }
+
+  _saveMenu(menu) {
+    this._menu = menu;
+    try { localStorage.setItem(`${MENU_KEY}.${this._hass?.user?.id || ""}`, JSON.stringify(menu)); } catch (_err) { /* session only */ }
+    this._renderNavigation();
+  }
+
+  /** Settings → Menu. Applies at once, so it needs no save bar. */
+  _renderMenu() {
+    const main = this.shadowRoot.getElementById("main");
+    const { off } = this._menuPrefs();
+    const de = this.lang === "de";
+    const rows = SECTIONS.filter(([id]) => this._config?.is_admin || !ROUTES.get(id).renderer);
+    main.innerHTML = `
+      <div class="editor-head"><h2>${de ? "Menü anpassen" : "Customise menu"}</h2>
+        <button type="button" class="btn" id="menuall" ${off.length ? "" : "disabled"}>${de ? "Alle anzeigen" : "Show all"}</button></div>
+      <div class="notice">${de
+        ? "Gilt für dich in diesem Browser. Ausgeblendete Bereiche arbeiten unverändert weiter."
+        : "Applies to you in this browser. Hidden sections keep working as before."}</div>
+      <div class="card section"><div class="fields">${rows.map(([id, icon, label]) => {
+        const fixed = FIXED_SECTIONS.includes(id);
+        return `<label class="menu-row"><ha-icon icon="${icon}"></ha-icon>
+          <span class="name">${esc(this.t(label))}${fixed ? `<br><small>${de ? "Immer sichtbar" : "Always visible"}</small>` : ""}</span>
+          <span class="switch"><input type="checkbox" data-menu="${id}" ${off.includes(id) ? "" : "checked"} ${fixed ? "disabled" : ""}><span></span></span></label>`;
+      }).join("")}</div></div>`;
+    const all = main.querySelector("#menuall");
+    main.querySelectorAll("[data-menu]").forEach((input) => input.addEventListener("change", () => {
+      const menu = this._menuPrefs();
+      const rest = menu.off.filter((id) => id !== input.dataset.menu);
+      this._saveMenu({ ...menu, off: input.checked ? rest : [...rest, input.dataset.menu] });
+      all.disabled = !this._menuPrefs().off.length;
+    }));
+    all.addEventListener("click", () => {
+      this._saveMenu({ ...this._menuPrefs(), off: [] });
+      this._renderMenu();
+    });
+  }
+
   _renderNavigation() {
     const current = ROUTES.get(this._view);
     const admin = this._config?.is_admin;
     const sr = this.shadowRoot;
+    const menu = this._menuPrefs();
+    sr.querySelector(".shell").classList.toggle("menu-closed", menu.closed);
+    sr.getElementById("side").hidden = menu.closed;
+    const toggle = sr.getElementById("menutoggle");
+    toggle.title = this.lang === "de" ? (menu.closed ? "Menü einblenden" : "Menü ausblenden") : (menu.closed ? "Show menu" : "Hide menu");
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-expanded", String(!menu.closed));
+    toggle.querySelector("ha-icon").setAttribute("icon", menu.closed ? "mdi:chevron-double-right" : "mdi:chevron-double-left");
     for (const button of sr.querySelectorAll(".tab")) {
       const active = button.dataset.view === current.section;
-      button.hidden = !admin && !!ROUTES.get(button.dataset.view).renderer;
+      button.hidden = menu.off.includes(button.dataset.view) || (!admin && !!ROUTES.get(button.dataset.view).renderer);
       button.classList.toggle("active", active);
       if (active) {
         button.setAttribute("aria-current","page");
@@ -1298,8 +1401,9 @@ class ShutterCaptainPanel extends HTMLElement {
     if (!guide.hidden) shutterSetup(this);
     const sub = sr.getElementById("subnav");
     if (!guide.hidden) sub.after(guide);
-    const pages = SECTIONS.find(([section]) => section === current.section)[3] || [];
-    sub.hidden = !admin || pages.length < 2;
+    const pages = (SECTIONS.find(([section]) => section === current.section)[3] || []).filter(([,,,renderer]) => admin || !renderer);
+    // With the menu closed, the overview shows nothing but the dashboard.
+    sub.hidden = pages.length < 2 || (menu.closed && current.section === "overview");
     sub.innerHTML = sub.hidden ? "" : pages.map(([id,de,en]) =>
       `<button type="button" class="btn" data-destination="${id}" ${this._view === id ? 'aria-current="page"' : ""}>${esc(this.lang === "de" ? de : en)}</button>`).join("");
     sub.onclick = e => {
@@ -1329,6 +1433,7 @@ class ShutterCaptainPanel extends HTMLElement {
     else if (renderer === "studio") studio(this, main, esc, page, sid);
     else if (renderer === "operations") cockpit(this, main, esc, REASONS[this.lang], page, sid || this._analysisSid);
     else if (["shutters", "awnings", "garages", "roofs"].includes(view)) { this._editType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[view]; this._renderShutterList(); }
+    else if (view === "menu") this._renderMenu();
     else this._renderSettings();
   }
 
@@ -1352,6 +1457,7 @@ class ShutterCaptainPanel extends HTMLElement {
     }
     if (ROUTES.get(this._view).renderer && !this.shadowRoot.querySelector(".ops")) this._setView(this._view);
     if (this._view === "settings" && !this._draftGlobal) this._renderSettings();
+    if (this._view === "menu") this._renderMenu();
   }
 
   _toast(text, error = false) {
@@ -1811,12 +1917,26 @@ class ShutterCaptainPanel extends HTMLElement {
           ${dtype ? "" : `<button class="tbtn" data-cmd="sun_protect"><ha-icon icon="mdi:weather-sunny"></ha-icon>${esc(this.t("sun_protect"))}</button>`}
           <button class="tbtn" data-cmd="auto"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(this.t("auto"))}</button></div></div></div>`;
 
-    const vac = this._flagOn(hub, "vacation");
-    const scenes = [["open", "sc_morning", "mdi:weather-sunset-up", "morning", false], ["sun_protect", "sc_sun", "mdi:white-balance-sunny", "sun", false],
-      ["close", "sc_evening", "mdi:weather-night", "night", false], ["vacation", "sc_vacation", "mdi:beach", "beach", vac.on]];
-    const sceneCard = `<div class="card scard"><div class="ctitle"><ha-icon icon="mdi:star"></ha-icon>${esc(this.t("scenes"))}<span class="aside">${esc(this.t("c_shutters"))}</span></div>
-      <div class="scenes">${scenes.map(([k, l, ic, art, on]) => `<button class="scene s-${art} ${on ? "active" : ""}" data-scene="${k}"><ha-icon icon="${ic}"></ha-icon><span>${esc(this.t(l))}</span></button>`).join("")}</div></div>`;
+    const de = this.lang === "de";
+    const quick = this._config ? quickButtons(this, esc, quickList(preferences(this))) : "";
+    const sceneCard = `<div class="card scard"><div class="ctitle"><ha-icon icon="mdi:star"></ha-icon>${de ? "Schnellwahl" : "Quick actions"}
+      ${this._config?.is_admin ? `<button type="button" class="btn aside" id="editquick">${de ? "Anpassen" : "Customize"}</button>` : ""}</div>
+      ${quick ? `<div class="scenes">${quick}</div>` : `<div class="lbl">${de ? "Keine Schnellwahl ausgewählt." : "No quick actions selected."}</div>`}</div>`;
 
+    // A native room is not a schedule group. Never send a whole-home action from a filtered room.
+    box.innerHTML = (this._area.startsWith("room:") ? "" : group + sceneCard) + this._sunCard(hub) + this._weatherCard(hub);
+    box.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () =>
+      this._hass.callService(DOMAIN, "command", dtype ? { action: b.dataset.cmd, device_type: dtype } : { action: b.dataset.cmd, area: this._area })));
+    box.querySelector("[data-gstop]")?.addEventListener("click", () => {
+      const ids = members.map((s) => s.attributes.cover_entity).filter(Boolean);
+      if (ids.length) this._hass.callService("cover", "stop_cover", { entity_id: ids });
+    });
+    box.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => runQuick(this, b.dataset.quick)));
+    box.querySelector("#editquick")?.addEventListener("click", () => { this._editFavorites = true; this._setView("favorites"); });
+  }
+
+  _sunCard(hub) {
+    const a = hub.attributes;
     const elev = Number(a.sun_elevation);
     const { rise, set } = this._sunTimes();
     const now = new Date();
@@ -1826,7 +1946,7 @@ class ShutterCaptainPanel extends HTMLElement {
     const P0 = [22, 96], P1 = [130, -26], P2 = [238, 96];
     const q = (t, i) => (1 - t) ** 2 * P0[i] + 2 * (1 - t) * t * P1[i] + t ** 2 * P2[i];
     const sx = q(frac, 0), sy = q(frac, 1);
-    const sunCard = `<div class="card suncard"><div class="ctitle"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("sun_pos"))}
+    return `<div class="card suncard"><div class="ctitle"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("sun_pos"))}
         <span class="aside">${esc(this.t("azimuth"))} ${degrees(a.sun_azimuth)}</span></div>
       <svg viewBox="0 0 260 110" aria-hidden="true">
         <defs><linearGradient id="arcg" x1="0" x2="1"><stop offset="0" stop-color="#ffb53e" stop-opacity=".25"/><stop offset=".5" stop-color="#ffb53e"/><stop offset="1" stop-color="#ffb53e" stop-opacity=".25"/></linearGradient>
@@ -1839,7 +1959,10 @@ class ShutterCaptainPanel extends HTMLElement {
       <div class="sunlbl"><div><b>${esc(this._hm(rise))}</b><small>${esc(this.t("sunrise"))}</small></div>
         <div><b>${esc(this._hm(set))}</b><small>${esc(this.t("sunset"))}</small></div>
         <div><b>${degrees(a.sun_elevation)}</b><small>${esc(this.t("sun_height"))}</small></div></div></div>`;
+  }
 
+  _weatherCard(hub) {
+    const a = hub.attributes;
     const w = this._weatherState();
     const cond = w?.state || a.weather;
     const wa = w?.attributes || {};
@@ -1851,37 +1974,26 @@ class ShutterCaptainPanel extends HTMLElement {
     const notices = this._notices(a);
     const list = [...notices, ...items];
     if (!notices.length) list.push(["ok", "mdi:check-circle", this.t("all_ok")]);
-    const weatherCard = `<div class="card wcard" id="wcard"><div class="ctitle"><ha-icon icon="mdi:weather-partly-rainy"></ha-icon>${esc(this.t("weather_hints"))}</div>
+    return `<div class="card wcard" id="wcard"><div class="ctitle"><ha-icon icon="mdi:weather-partly-rainy"></ha-icon>${esc(this.t("weather_hints"))}</div>
       <div class="wbody"><div class="wnow"><ha-icon class="wico" icon="${WX_ICON[cond] || "mdi:weather-partly-cloudy"}"></ha-icon>
         <div><div class="num">${wa.temperature != null ? `${Math.round(Number(wa.temperature))}${esc(wa.temperature_unit || "°C")}` : "–"}</div>
         <div class="lbl">${esc(cond ? this._wxLabel(cond) : this.t("no_weather"))}</div></div></div>
         <ul class="wl">${list.map(([k, ic, txt]) => `<li class="${k}"><ha-icon icon="${ic}"></ha-icon><span>${esc(txt)}</span></li>`).join("")}</ul></div></div>`;
+  }
 
-    // A native room is not a schedule group. Never send a whole-home action from a filtered room.
-    box.innerHTML = (this._area.startsWith("room:") ? "" : group + sceneCard) + sunCard + weatherCard;
-    box.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () =>
-      this._hass.callService(DOMAIN, "command", dtype ? { action: b.dataset.cmd, device_type: dtype } : { action: b.dataset.cmd, area: this._area })));
-    box.querySelector("[data-gstop]")?.addEventListener("click", () => {
-      const ids = members.map((s) => s.attributes.cover_entity).filter(Boolean);
-      if (ids.length) this._hass.callService("cover", "stop_cover", { entity_id: ids });
-    });
-    box.querySelectorAll("[data-scene]").forEach((b) => b.addEventListener("click", () => {
-      const k = b.dataset.scene;
-      if (k === "vacation") { if (vac.id) this._hass.callService("switch", "toggle", { entity_id: vac.id }); return; }
-      this._hass.callService(DOMAIN, "command", { action: k, area: "all" });
-    }));
+  _controlCss() {
+    if (this.shadowRoot.getElementById("control-css")) return;
+    const st = document.createElement("style");
+    st.id = "control-css";
+    st.textContent = CONTROL_CSS;
+    this.shadowRoot.appendChild(st);
   }
 
   /** Covers Shutter Captain does not automate (and the group devices) as simple control tiles. */
   _renderExtra() {
     const box = this.shadowRoot.getElementById("extra");
     if (!box) return;
-    if (!this.shadowRoot.getElementById("control-css")) {
-      const st = document.createElement("style");
-      st.id = "control-css";
-      st.textContent = CONTROL_CSS;
-      this.shadowRoot.appendChild(st);
-    }
+    this._controlCss();
     const type = this._type || "all";
     const managed = new Set(this._shutterStates().map((s) => s.attributes.cover_entity));
     const map = { groups: "groups", shutters: "shutters", awnings: "awnings", garages: "garage", roofs: "roofs" };
@@ -3101,12 +3213,7 @@ Object.assign(ShutterCaptainPanel.prototype, {
   _renderControl() {
     const main = this.shadowRoot.getElementById("main");
     if (!main || !this._hass) return;
-    if (!this.shadowRoot.getElementById("control-css")) {
-      const st = document.createElement("style");
-      st.id = "control-css";
-      st.textContent = CONTROL_CSS;
-      this.shadowRoot.appendChild(st);
-    }
+    this._controlCss();
     this._ctlFilter = this._ctlFilter || "all";
     const q = (this._ctlSearch || "").toLowerCase();
     const managed = new Set(this._shutterStates().map((s) => s.attributes.cover_entity));

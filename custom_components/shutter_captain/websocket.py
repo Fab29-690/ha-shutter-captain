@@ -267,7 +267,7 @@ def _friendly(hass: HomeAssistant, entity_id: str) -> str:
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/operations",
     vol.Required("entry_id"): str,
-    vol.Required("action"): vol.In(["connect_position", "connect_simulate", "connect_status", "connect_share", "read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position"]),
+    vol.Required("action"): vol.In(["connect_accept", "connect_position", "connect_simulate", "connect_status", "connect_share", "read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position", "room"]),
     vol.Optional("data", default={}): dict,
 })
 @websocket_api.require_admin
@@ -326,6 +326,8 @@ def _restore(hass, hub, b):
 async def _studio(hass, hub, action, data):
     if action == "connect_position":
         return await hub.connect_manager.control(data)
+    if action == "connect_accept":
+        return hub.connect_manager.accept(data)
     if action == "connect_simulate":
         return hub.connect_manager.simulate(data)
     if action == "connect_status":
@@ -339,6 +341,11 @@ async def _studio(hass, hub, action, data):
         return {"ok": True}
     if action == "position":
         return await studio.position(hub, data["sid"], data["level"])
+    if action == "room":
+        covers = data["covers"]
+        if data["action"] not in ("open", "close", "sun_protect") or not isinstance(covers, list):
+            raise ValueError("Invalid room command")
+        return {"count": hub.command_room(data["action"], covers)}
     if action == "dashboard":
         return studio.dashboard(hub)
     if action == "preview":
