@@ -1,6 +1,7 @@
 // Rooms page: one card per Home Assistant room, filled with widgets each user can pick and sort.
 // Captain Connect only names the devices of a room. Values and switching use Home Assistant itself.
-import { coverRoom, roomList, editRoom } from "./rooms.js?v=4.2.0-rooms";
+import { coverRoom, roomList, editRoom } from "./rooms.js?v=4.10.0-r2";
+import { sharing } from "./views.js?v=4.10.0-r2";
 
 const TOGGLES = ["light", "switch", "input_boolean", "fan"];
 const PARTNERS = { heating_captain: "Heating Captain", light_captain: "Light Captain", fab3d: "3D Captain", captain_3d: "3D Captain" };
@@ -212,7 +213,7 @@ export function roomView(panel, esc, { pref, persist, api, say, partners, storag
     const row = w => `<div class="rv-row" data-key="${esc(w.key)}">${grip(`${w.name} · ${t("ziehen", "drag")}`)}
       <label><input type="checkbox" data-show ${w.on ? "checked" : ""}><span>${esc(w.name)}<small>${esc(w.from || (w.added ? w.id : w.kind === "act" ? t("Öffnen, Schließen, Sonnenschutz", "Open, close, sun protection") : panel.t(`type_${w.type}`)))}</small></span></label>
       ${w.kind === "cover" ? button("assign", w.id, `${w.name} · ${t("Raum ändern", "Change room")}`, icon("mdi:home-edit-outline")) : ""}${w.added ? button("drop", w.id, `${w.name} · ${t("entfernen", "remove")}`, icon("mdi:close")) : ""}${arrows(w.name)}</div>`;
-    return `<p class="scdim">${t("Häkchen blenden Bausteine ein. Sortieren per Griff oder Pfeil. Gilt für dich in diesem Browser.", "Tick what to show. Sort with the handle or the arrows. Applies to you in this browser.")}</p>
+    return `<p class="scdim">${t("Häkchen blenden Bausteine ein. Sortieren per Griff oder Pfeil.", "Tick what to show. Sort with the handle or the arrows.")} ${sharing(panel) ? t("Gilt für dich auf allen Geräten, Raumbilder nur in diesem Browser.", "Applies to you on all devices, room pictures only in this browser.") : t("Gilt für dich in diesem Browser.", "Applies to you in this browser.")}</p>
       ${waiting.map(p => `<div class="notice">${PARTNERS[p.plugin_id]}: ${t("Freigabe für Captain Connect fehlt. Sie wird dort eingeschaltet.", "Captain Connect sharing is off. Enable it there.")}</div>`).join("")}
       <datalist id="rv-entities">${Object.values(panel._hass.states).map(s => `<option value="${esc(s.entity_id)}">${esc(s.attributes.friendly_name || "")}</option>`).join("")}</datalist>
       <div class="rv-rooms" data-sort="rooms">${all.filter(r => r.on).map(r => `<article class="rv-room" data-key="${esc(r.id)}" data-room="${esc(r.id)}">

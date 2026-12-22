@@ -44,6 +44,7 @@
           "seasons": "Sommer & Weihnachten",
           "brightness": "Helligkeitssensor",
           "special": "Sonderzeiten",
+          "open_notice": "Meldung „noch offen“",
           "alarms": "Alarme",
           "behaviour": "Verhalten & Handbetrieb",
           "appearance": "Darstellung",
@@ -213,6 +214,23 @@
         "data_description": {
           "late_close_time": "Aussperrschutz und Schließverzögerung bleiben aktiv.",
           "random_offset": "Verschiebt die Fahrzeiten täglich zufällig um bis zu so viele Minuten. 0 = aus."
+        }
+      },
+      "open_notice": {
+        "title": "Meldung „noch offen“",
+        "data": {
+          "open_notice": "Offene Rollläden melden",
+          "open_notice_from": "Melden ab",
+          "open_notice_to": "Melden bis",
+          "open_notice_delay": "Erst melden nach",
+          "open_notice_targets": "Benachrichtigen",
+          "open_notice_contacts": "Auch offene Türen und Fenster melden"
+        },
+        "data_description": {
+          "open_notice": "Meldet jeden Rollladen einmal, wenn er im Zeitraum offen steht. Schließverzögerung, Sommerregel und Alarme werden berücksichtigt.",
+          "open_notice_delay": "So lange muss der Rollladen im Zeitraum offen sein.",
+          "open_notice_targets": "Handys mit der Home-Assistant-App erhalten den Knopf „Jetzt schließen“. Ohne Auswahl erscheint die Meldung in Home Assistant.",
+          "open_notice_contacts": "Meldet offene Kontakte hinter geschlossenen Rollläden. Gekippte Fenster zählen nicht."
         }
       },
       "alarms": {
@@ -603,6 +621,7 @@
             "lamp_entity": "Licht beim Schließen",
             "lamp_brightness": "Helligkeit des Lichts",
             "late_close": "Spät schließen",
+            "open_notice_skip": "Nicht als „noch offen“ melden",
             "summer_no_close": "Im Sommer nicht schließen",
             "xmas": "Weihnachtshöhe verwenden",
             "xmas_level": "Höhe zur Weihnachtszeit",
@@ -615,7 +634,8 @@
             "alarm_frost": "Alarm Frost"
           },
           "data_description": {
-            "lamp_entity": "Wird beim automatischen Schließen eingeschaltet und beim Öffnen wieder aus."
+            "lamp_entity": "Wird beim automatischen Schließen eingeschaltet und beim Öffnen wieder aus.",
+            "open_notice_skip": "Gilt für die Erinnerung unter Einstellungen → Rollläden → Meldung „noch offen“."
           }
         },
         "privacy": {
@@ -1158,6 +1178,10 @@
           "description": "Leer = bis Fortsetzen"
         }
       }
+    },
+    "close_open": {
+      "name": "Gemeldete Rollläden schließen",
+      "description": "Schließt alle Rollläden aus der Meldung „noch offen“. Aussperrschutz und Sperren bleiben aktiv."
     },
     "vent": {
       "name": "Lüften",

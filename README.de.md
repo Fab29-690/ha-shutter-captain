@@ -13,7 +13,7 @@ Inspiriert vom ioBroker-Adapter *shuttercontrol*, nativ für Home Assistant neu 
 
 **Neu in 4.4.0** · Mit der [Schließverzögerung](docs/CLOSE-DELAY.md#deutsch) bleibt der Rollladen zum Beispiel offen, solange die Weihnachtsbeleuchtung an und jemand zu Hause ist. Du bestimmst die späteste Schließzeit und kannst das Wiederöffnen bei Heimkehr aktivieren. Beide Funktionen sind standardmäßig aus und funktionieren ohne Captain Connect.
 
-Der Einrichtungsassistent führt durch Positionen, Fahrzeiten, Kontakte und Sonnenschutz. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
+Der Einrichtungsassistent erklärt jeden Schritt und führt durch Testfahrt, Fahrzeiten, Kontakte und Sonnenschutz. [Einrichtung und Grenzen](docs/CAPTAIN-4.md)
 
 [![Shutter Captain in Aktion](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser-de.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain.mp4)
 
@@ -45,7 +45,10 @@ Der Einrichtungsassistent führt durch Positionen, Fahrzeiten, Kontakte und Sonn
   je Zustand (nur die Lamellen fahren) und **Lamellen erst nach erreichter Höhe** (KNX).
 - **Gerätetypen**: Rollläden/Jalousien, Markisen, Garagentore/Tore und **Dachfenster** (schließen bei
   Regen/Wind, automatisch nach X Minuten und abends, Lüften) – jeweils mit eigenen Einstellungen und Symbol.
-- **Plausibilitäts-Hinweise** im Panel bei widersprüchlichen oder wirkungslosen Einstellungen.
+- **Plausibilitäts-Hinweise** im Panel bei widersprüchlichen oder wirkungslosen Einstellungen. Gewolltes lässt sich bestätigen.
+- **Meldung „noch offen“** am Abend: welche Rollläden offen sind und warum, mit Knopf **Jetzt schließen** auf dem Handy.
+- **Übersicht frei gestalten** unter Einstellungen → Übersicht gestalten: Karten mit der Maus verschieben, in der Größe ziehen, ausblenden, Form und Farbe wählen.
+- **Eigene Ansichten** (Übersicht, Favoriten, Räume, Menü) liegen pro Benutzer in Home Assistant und sind auf allen Geräten gleich.
 - **Kalender**: Workday-Sensor (Feiertage), Arbeitstag morgen, Urlaub, Schulferien je Bereich,
   Sommer (nicht schließen), Weihnachtshöhe, spät schließen, Zwischenposition.
 - **Handbetrieb-Erkennung** mit Rundung auf bekannte Höhen; endet beim nächsten Zeitereignis,
@@ -115,9 +118,12 @@ Hinweises zu Community-Projekten. Ein GitHub-Konto ist nicht nötig.
 
 ## Einrichtung
 
-1. In der Seitenleiste **Shutter Captain** öffnen.
-2. *Einstellungen*: Zeiten der Bereiche prüfen, optional Workday-Sensor, Alarme, Helligkeitssensor.
-3. *Rollläden bearbeiten → Rollladen hinzufügen*.
+1. In der Seitenleiste **Shutter Captain** öffnen. Beim ersten Mal startet der Einrichtungsassistent.
+2. Rollladen auswählen und den Fragen folgen: Fährt er richtig? Wann soll er fahren? Gibt es einen Fensterkontakt? Stört die Sonne? Die vorgeschlagenen Antworten passen für den Anfang.
+3. Zusammenfassung prüfen und speichern. Weitere Rollläden richtest du genauso ein.
+
+Später öffnest du den Assistenten unter *Rollläden → Assistent*. Alle Einstellungen stehen im Editor, wenn du dort einen Rollladen anklickst. Zeiten der Bereiche, Feiertage, Alarme und Helligkeitssensor findest du unter *Einstellungen*.
+Markisen, Garagentore und Dachfenster haben eigene Seiten im Menü. Der Assistent führt dorthin.
 
 > **Positionen** wie in Home Assistant: `100 %` = ganz offen, `0 %` = geschlossen.
 
@@ -174,6 +180,8 @@ data: { entity_id: cover.wohnzimmer, minutes: 120 }
 
 action: shutter_captain.resume
 data: { entity_id: cover.wohnzimmer }
+
+action: shutter_captain.close_open      # schließt, was die Meldung „noch offen“ nennt
 
 action: shutter_captain.privacy         # Sichtschutz (oder: shutter_captain.my_position)
 data: { entity_id: cover.wohnzimmer }   # override_lockout: true nur nach Rückfrage

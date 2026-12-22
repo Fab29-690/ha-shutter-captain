@@ -15,7 +15,7 @@ from homeassistant.helpers.event import (
 )
 
 from .const import DOMAIN, VERSION
-from . import captain_contract, captain_exchange, connect31, connect_compat, facade
+from . import captain_contract, captain_exchange, captains, connect31, connect_compat, facade, studio
 from .coordination import Coordinator
 
 PROTOCOL = "3.0"
@@ -127,10 +127,11 @@ class ConnectManager:
             "homeassistant://shutter-captain", changed=lambda: hub.async_update(),
             accepted=stored.get("accepted") or () if isinstance(stored, dict) else (),
         )
+        self.exchange.follower = connect31.follower(self, stored.get("follow") if isinstance(stored, dict) else None)
 
     def store(self):
         return {"version": 1, "rules": self.rules, "history": self.coordinator.history,
-                "accepted": self.exchange.accepted}
+                "accepted": self.exchange.accepted, "follow": self.exchange.follower.stored}
 
     def identity(self, eid):
         entry = self.entities.async_get(eid)
@@ -294,6 +295,8 @@ class ConnectManager:
         for registry in ("entity", "device", "area", "floor"):
             self.unsubs.append(self.hass.bus.async_listen(registry + "_registry_updated", self.changed))
         self.unsubs.append(self.hass.bus.async_listen(EVENT, self.received))
+        self.unsubs.append(self.hass.bus.async_listen(captains.REQUEST, self.daylight))
+        self.unsubs.append(self.hass.bus.async_listen(captains.FUNCTION, self.function))
         self.unsubs.append(async_track_time_interval(self.hass, self.changed, timedelta(minutes=5)))
         self.exchange.start()
         self.changed()
@@ -361,6 +364,25 @@ class ConnectManager:
             self.last[plugin] = timestamp(now())
             self.exchange.refresh()
 
+    @callback
+    def daylight(self, event):
+        """Light Captain needs daylight. Only shutters released for it react."""
+        if not self.closed:
+            self.hass.async_create_task(captains.daylight(self.hub, event.data))
+
+    @callback
+    def function(self, event):
+        """A TV function of Light Captain started or ended: do not wait for the next minute."""
+        if self.closed or event.data.get("kind") != "tv" or not studio.settings(self.hub)["tv"]:
+            return
+
+        async def check():
+            for ctrl in list(self.hub.shutters.values()):
+                if ctrl.device_type == "shutter":
+                    await ctrl.async_evaluate_sun()
+
+        self.hass.async_create_task(check())
+
     def close(self):
         self.closed = True
         if self.pending:
@@ -378,6 +400,13 @@ class ConnectManager:
         self.exchange.accept(data["signature"], data["accepted"])
         self.hub.async_save()
         return {"ok": True}
+
+    def follow(self, data):
+        """Adopt the house mode of 3D Captain by itself, or stop doing so."""
+        if self.closed or set(data) != {"on", "map"}:
+            raise ValueError("Invalid house mode settings")
+        self.exchange.follower.configure(data["on"], data["map"])
+        return self.exchange.follower.state()
 
     def diagnostics(self, installed=None):
         installed = installed or {}
@@ -451,6 +480,7 @@ class ConnectManager:
         return dict(
             manifest=self.get_manifest(), bindings=bindings, partners=partners, decisions=self.coordinator.log,
             deviations=self.exchange.deviations,
+            follow=self.exchange.follower.state(),
         )
 
     async def control(self, data):

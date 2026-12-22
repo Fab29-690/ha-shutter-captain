@@ -1,5 +1,5 @@
-import {roomList} from "./rooms.js?v=4.2.0-rooms";
-import {deviationsView} from "./captain-deviations.js?v=4.8.0";
+import {roomList} from "./rooms.js?v=4.10.0-r2";
+import {deviationsView,followView} from "./captain-deviations.js?v=4.10.0-r2";
 
 const switches={
   details:["Status, Fensterkontakt, Sperren und Zeitprofil teilen","Share status, contact, locks and schedule"],
@@ -130,6 +130,10 @@ export function connectView(panel, info, esc, {row,group,button,t}) {
   }).join("");
   return group(t("Abweichungen","Differences")+(open?" ("+open+")":""),deviationsView(info.deviations,{self:"shutter_captain",
       hass:panel._hass,en:t("de","en")==="en",esc,button:(signature,accept,label)=>button((accept?"ccaccept:":"ccreport:")+esc(signature),label)}))+
+    (info.follow?group(t("Hausmodus","House mode"),followView(info.follow,{en:t("de","en")==="en",esc,
+      about:t("Umgestellt wird nur der Urlaubsmodus von Shutter Captain. Urlaubsfahrten schaltest du unter Automatik → Regeln ein.","Only the vacation mode of Shutter Captain changes. Switch on vacation moves under Automation → Rules."),
+      actions:[["vacation:on",t("Urlaub einschalten","Switch vacation on")],["vacation:off",t("Urlaub ausschalten","Switch vacation off")]]})+
+      button("ccfollow",t("Hausmodus speichern","Save house mode"),true)):"")+
     group("Captain Connect · Shutter Captain "+esc(info.manifest.plugin_version),
     row(t("Aktive Freigaben","Active sharing"),esc(info.manifest.capabilities.join(", ")||"—"))+
     "<p>"+t("Leserechte, Automatik und Positionsbefehle getrennt freigeben. Die bisherige Heizkopplung bleibt separat.",

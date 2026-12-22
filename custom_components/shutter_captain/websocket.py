@@ -267,7 +267,7 @@ def _friendly(hass: HomeAssistant, entity_id: str) -> str:
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/operations",
     vol.Required("entry_id"): str,
-    vol.Required("action"): vol.In(["connect_accept", "connect_position", "connect_simulate", "connect_status", "connect_share", "read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position", "room"]),
+    vol.Required("action"): vol.In(["connect_accept", "connect_follow", "connect_position", "connect_simulate", "connect_status", "connect_share", "read", "simulate", "pair", "run", "save", "delete", "dashboard", "preview", "configure", "export", "save_backup", "restore", "vacation", "position", "room"]),
     vol.Optional("data", default={}): dict,
 })
 @websocket_api.require_admin
@@ -328,6 +328,8 @@ async def _studio(hass, hub, action, data):
         return await hub.connect_manager.control(data)
     if action == "connect_accept":
         return hub.connect_manager.accept(data)
+    if action == "connect_follow":
+        return hub.connect_manager.follow(data)
     if action == "connect_simulate":
         return hub.connect_manager.simulate(data)
     if action == "connect_status":
@@ -378,6 +380,8 @@ async def _studio(hass, hub, action, data):
                 hass.async_create_task(hub.async_hourly())
         if not cfg["learn"]:
             hub.learning.clear()
+        if not cfg["replay"]:
+            getattr(hub, "trips", {}).clear()
         if sid:
             hub.studio.setdefault("devices", {})[sid] = policy
     else:

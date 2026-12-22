@@ -78,7 +78,6 @@ class ShutterAutoSwitch(ShutterEntity, SwitchEntity):
         super().__init__(ctrl, f"auto_{kind}")
         self.kind = kind
         self._attr_icon = AUTO_ICONS[kind]
-        self._attr_entity_registry_enabled_default = kind not in ("heat", "glare")
 
     @property
     def is_on(self) -> bool:

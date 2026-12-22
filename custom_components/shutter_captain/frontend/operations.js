@@ -1,4 +1,4 @@
-import { roomName } from "./rooms.js?v=4.2.0-rooms";
+import { roomName } from "./rooms.js?v=4.10.0-r2";
 // Standalone panel section. No service is called by the simulator or the house view.
 export async function cockpit(panel, root, esc, reasons, page, initialSid) {
   const de = panel.lang === "de";
@@ -168,7 +168,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       <section><h2>${t("Szenen","Scenes")}</h2><p>${t("Ausführen bewegt echte Rollläden und aktiviert Handbetrieb. Gesperrte und manuell gehaltene Geräte werden übersprungen.","Running a scene moves real shutters into manual mode. Locked and manual devices are skipped.")}</p>
       ${Object.entries(data.scenes).map(([name,map],i)=>line(`<b>${esc(name)}</b><br>${Object.entries(map).map(([id,p])=>esc(rows.find(x=>x.sid===id)?.name||"—")+" "+p+" %").join(" · ")}`,btn("run"+i,t("Ausführen","Run"))+btn("delete"+i,t("Löschen","Delete")))).join("")}</section>`;
     }else if(page===4){
-      html=`<section><h2>Captain Connect</h2><p>${t("Nur für gekoppelte Rollläden. In Heating Captain unter Captain Connect aktivieren und am Rollladen einen Sonnenmodus einschalten. Bei Sonne vor dem Fenster unter 15 °C außen Heizwärme nutzen, ab 1 °C über Soll oder im Kühlbetrieb verschatten. Hitzeschutz hat Vorrang.","Enable under Heating Captain → Captain Connect and select a sun mode on the shutter. In direct sun, use solar gains below 15 °C outdoors and shade at 1 °C above target or during cooling. Heat protection takes priority.")}</p>
+      html=`<section><h2>Captain Connect</h2><p>${t("Nur für gekoppelte Rollläden. In Heating Captain unter Einstellungen → Captain Connect aktivieren und am Rollladen einen Sonnenmodus einschalten. Bei Sonne vor dem Fenster unter 15 °C außen Heizwärme nutzen, ab 1 °C über Soll oder im Kühlbetrieb verschatten. Hitzeschutz hat Vorrang.","Enable under Heating Captain → Settings → Captain Connect and select a sun mode on the shutter. In direct sun, use solar gains below 15 °C outdoors and shade at 1 °C above target or during cooling. Heat protection takes priority.")}</p>
       ${rows.map((x,i)=>line(`<b>${esc(x.name)}</b><br>${x.climate?(x.climate.eco?"Eco · ":"")+x.climate.temp+" °C / "+x.climate.target+" °C · "+({gain:t("Sonnenwärme","Solar gain"),shade:t("Beschattung","Shade")}[x.decision]||t("Bereit","Ready")):x.pair?t("Inaktiv oder gesperrt","Inactive or blocked"):"—"}`,esc(x.pair || t("Nicht gekoppelt","Unpaired")))).join("")}</section>`;
     }else if(page===5){
       html=`<section><h2>${t("Letzte 250 Fahrbefehle und Prüfungen","Last 250 commands and checks")}</h2>${data.events.map(x=>line(stamp(x.at)+" · "+esc(x.name),esc(reasons[x.reason]||x.reason||"—")+" · "+x.target+" % · "+({sent:t("Gesendet","Sent"),retry:t("Wiederholt","Retry"),failed:t("Ziel verfehlt","Missed")}[x.kind]||"—"))).join("")||t("Noch keine Fahrbefehle.","No commands yet.")}</section>`;

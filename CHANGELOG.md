@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.10.0
+
+- **Customise the overview** under **Settings → Customise overview**: drag cards to a new place, drag their edge or corner to resize them, hide them with ×. Click a card to choose its shape, background and accent colour, also your own colours. The text colour follows the background. **Shape and colours for all** gives every card the same look.
+- Put single shutters, awnings, garage doors and groups directly on the overview. **Undo** takes steps back, **Standard** restores the usual overview. The arrangement applies per user on all devices, like favorites and menu, and is part of the JSON export. Alarms always appear.
+- **House mode**: with 3D Captain 1.32.0 or newer the overview shows the mode for the whole house. A tap opens the choice and shows which mode heating, light and shutters are in, with **Adopt** and **Leave it**. A small hint appears when a Captain differs from the house. Without 3D Captain nothing appears.
+- Shutter Captain can adopt the house mode. Under **Captain Connect → House mode** you decide what each mode does: switch vacation on, switch it off or change nothing. Own modes from 3D Captain appear in the list, too. Following is off until you switch it on, and what you change by hand stays, also at the next house mode.
+- Captain Connect: Shutter Captain reports whether vacation mode is on to the house mode. This needs at least one shutter that shares its details. If vacation mode does not suit the house mode, the difference appears under **Captain Connect → Differences**. **Leave it** applies to this choice.
+- **Daylight for Light Captain**: a shutter can open when Light Captain asks for daylight, for example with a wake-up light. Release it per shutter under **Automation**. It only moves by day and between your morning and evening move, and manual mode, shading, open doors and locks come first.
+- **TV mode**: the playback scene can also start when Light Captain reports TV in the room. Only shutters of the scene in that room move.
+- **Recorded moves on vacation**: Shutter Captain can record when your shutters move on ordinary days and repeat these times on vacation, shifted by a few minutes. Without a record the varied times stay.
+- Captain Connect sends the time of the next planned move for shutters that share their details. A move that will not take place by your own settings is not reported, for example with the group automation off, with "do not close in summer" or while a condition holds it back.
+- Captain Connect: the shared files are the same in all four plugins. Update all installed Captains together.
+- After the update the overview looks as before until you change it, apart from the house mode with 3D Captain. New functions that move shutters are off. Existing settings, schedules and shared data are unchanged.
+
+## 4.9.0
+
+- Fixed: the **Shutters** page stayed empty as soon as one shutter used an own condition with an entity.
+- The setup guide now opens on the first visit, on whatever page you start. **Start setup** on the empty overview and **Setup guide** on the Shutters page open it, too. The full editor stays available under **All settings**.
+- Every step explains itself in plain words, recommends a choice and gives a tip. The schedules show their actual times. Rare options moved to **More options**, and the review sums up in sentences what the shutter will do.
+- Try the shutter from the guide with Open, Stop and Close. The guide detects whether a drive stops at partial heights and reports its position, and only offers what fits.
+- The contact step lists window and door contacts, those in the same room first, and suggests a behaviour for windows or patio doors. New contacts on windows no longer open the shutter by default.
+- New shutters get heat and glare protection 2.0 from the guide, if the drive supports it. Existing sun settings stay until you choose something else.
+- The optional switches **Allow heat protection** and **Allow glare protection** are visible right away for newly configured rules. Existing disabled switches keep their state.
+- Homes with only awnings, garage doors or roof windows are no longer told to add a shutter first. The guide leads to the matching editor and asks for the type when Home Assistant does not know it.
+- After saving, the guide shows the next movement and optional next steps. Captain Connect only appears if another Captain is installed. Nothing is shared without your consent.
+- New **"Still open" reminder** under **Settings → Shutters**: from a set time it reports every shutter that is still open, with the reason. Phones with the Home Assistant app get a **Close now** button. It stops at an open door, a lock or frost. The reminder is off until you switch it on, and single shutters can be left out.
+- New action `shutter_captain.close_open` closes the reported shutters, for example from an automation.
+- Favorites, quick actions, rooms, menu entries, chosen contacts and confirmed hints are now stored in Home Assistant per user, so all your devices show the same. The first device you open passes on its current choice. A device with a different choice of its own keeps it until you switch on **Same views on all my devices** there under **Settings → Menu**. Pictures, floor plans, start page and design stay in the browser.
+- More setting hints: a door that leaves its shutter open in the evening, only one direction set to manual, late close before the end of the intermediate position, a missing temperature sensor for sun protection, and a sun position that is not below the open position. Confirm a hint with **This is intended**.
+- Assigning a room works again with newer Home Assistant versions that refuse a room of its own for an unnamed entity. The room dialog then offers the entire device. Existing assignments stay until you change them.
+- The last reason survives a restart, in the panel, the `reason` attribute and Captain Connect. Automatic decisions are unchanged.
+- The daily rules in the shutter editor no longer run off the screen at 320 px width.
+
 ## 4.8.0
 
 - Build your own **Favorites** page: pick any device, group, other cover or display, drag the tiles into order, set one to three columns and make single tiles wide. The former modules and their order carry over.

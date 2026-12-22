@@ -44,6 +44,7 @@
           "seasons": "Summer & Christmas",
           "brightness": "Brightness sensor",
           "special": "Special times",
+          "open_notice": "“Still open” reminder",
           "alarms": "Alarms",
           "behaviour": "Behaviour & manual mode",
           "appearance": "Appearance",
@@ -213,6 +214,23 @@
         "data_description": {
           "late_close_time": "Lockout protection and close delay still apply.",
           "random_offset": "Shifts the times randomly each day by up to this many minutes. 0 = off."
+        }
+      },
+      "open_notice": {
+        "title": "“Still open” reminder",
+        "data": {
+          "open_notice": "Report open shutters",
+          "open_notice_from": "Report from",
+          "open_notice_to": "Report until",
+          "open_notice_delay": "Report after",
+          "open_notice_targets": "Notify",
+          "open_notice_contacts": "Also report open doors and windows"
+        },
+        "data_description": {
+          "open_notice": "Reports each shutter once if it is open during this period. Close Delay, the summer rule and alarms are taken into account.",
+          "open_notice_delay": "The shutter has to be open this long during the period.",
+          "open_notice_targets": "Phones with the Home Assistant app get a “Close now” button. Without a choice the message appears in Home Assistant.",
+          "open_notice_contacts": "Reports open contacts behind closed shutters. Tilted windows do not count."
         }
       },
       "alarms": {
@@ -603,6 +621,7 @@
             "lamp_entity": "Light when closing",
             "lamp_brightness": "Light brightness",
             "late_close": "Late close",
+            "open_notice_skip": "Leave out of the “still open” reminder",
             "summer_no_close": "Do not close in summer",
             "xmas": "Use Christmas position",
             "xmas_level": "Christmas position",
@@ -615,7 +634,8 @@
             "alarm_frost": "Frost alarm"
           },
           "data_description": {
-            "lamp_entity": "Turned on with automatic closing and off again when opening."
+            "lamp_entity": "Turned on with automatic closing and off again when opening.",
+            "open_notice_skip": "Applies to the reminder under Settings → Shutters → “Still open” reminder."
           }
         },
         "privacy": {
@@ -1158,6 +1178,10 @@
           "description": "Empty = until resumed"
         }
       }
+    },
+    "close_open": {
+      "name": "Close reported shutters",
+      "description": "Closes every shutter from the “still open” reminder. Lockout protection and locks still apply."
     },
     "vent": {
       "name": "Vent",

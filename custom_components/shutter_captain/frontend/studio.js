@@ -1,7 +1,9 @@
-import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.8.0-1";
-import { coverRoom, editRoom } from "./rooms.js?v=4.2.0-rooms";
-import { roomView } from "./room-view.js?v=4.7.0";
-import { favorites, storage, preferences } from "./favorites.js?v=4.7.0";
+import { followValues } from "./captain-deviations.js?v=4.10.0-r2";
+import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.10.0-r2";
+import { coverRoom, editRoom } from "./rooms.js?v=4.10.0-r2";
+import { roomView } from "./room-view.js?v=4.10.0-r2";
+import { favorites } from "./favorites.js?v=4.10.0-r2";
+import { storage, preferences, savePreferences, readView, writeView } from "./views.js?v=4.10.0-r2";
 // The dashboard works entirely with Shutter Captain. Partner readings are optional.
 const views = ["Favoriten","Räume","Automatik","Testlauf","Statistik","Wartung","Connect","Sicherung"];
 const clock = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,"0")).join(":");
@@ -18,7 +20,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
   const api=(action,data={})=>panel._hass.callWS({type:"shutter_captain/operations",entry_id:panel._config.entry_id,action,data});
   const pref={floors:["EG","OG"],floor:0,points:{},order:[],hidden:[],modules:[0,1,2,3,4],columns:2,mode:0,tab:0,...preferences(panel)};
   const id=storage(panel);
-  const persist=()=>localStorage.setItem(id,JSON.stringify(pref));
+  const persist=()=>savePreferences(panel,pref);
   let sid=requestedSid || pref.sid,report=[],period=1,data,busy=false,editing=false,dirty=false;
   panel._canLeave = () => !dirty || confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?"));
   root.innerHTML=`<div class="ops sc4"><div class="opbar"></div><div class="opmsg" role="status"></div><div class="scbody"></div></div>`;
@@ -65,14 +67,20 @@ export async function studio(panel,root,esc,page,requestedSid) {
     return grid(group(t("Für alle Rollläden","All shutters"),check("learn",t("Manuelle Positionen lernen · 7 Tage lokal","Learn manual positions · 7 days locally"),g.learn)+
       num("threshold",t("Mindestzahl gleicher Tage","Minimum matching days"),g.threshold,2,7)+
       check("holiday",t("Urlaub · variable Fahrzeiten und optionale Heizkopplung","Vacation · varied times and optional heating link"),g.holiday)+
+      check("replay",t("Im Urlaub die Fahrten der letzten Wochen wiederholen","Repeat the moves of recent weeks on vacation"),g.replay)+
+      `<small>${t("Zeichnet ab dem Einschalten auf, wann deine Rollläden an normalen Tagen fahren. Im Urlaub gelten die Zeiten desselben Wochentags mit ein paar Minuten Abweichung. Ohne Aufzeichnung bleiben die variablen Zeiten.","Records from now on when your shutters move on ordinary days. On vacation the times of the same weekday apply, shifted by a few minutes. Without a record the varied times stay.")} ${t("Aufgezeichnete Tage","Recorded days")}: ${data.recorded??0}</small>`+
       row(t("TV oder Beamer","TV or projector"),select("player",play,g.player))+
       row(t("Szene bei Wiedergabe","Playback scene"),select("cinema",[["","—"],...Object.keys(data.scenes).map(k=>[k,k])],g.cinema))+
+      check("tv",t("Szene auch starten, wenn Light Captain in diesem Raum Fernsehen meldet","Also start the scene when Light Captain reports TV in this room"),g.tv)+
+      `<small>${t("Gilt nur für Rollläden der Szene, die im selben Raum liegen. Wähle dafür oben eine Szene und gib die Lichtzone in Light Captain für Captain Connect frei.","Only counts for shutters of the scene in the same room. Choose a scene above and release the light zone in Light Captain for Captain Connect.")}</small>`+
       check("test",t("Neue Regeln pausieren · bestehende Zeitpläne bleiben aktiv","Pause new rules · existing schedules stay active"),g.test)+
       `<small>${t("Vorrang haben Sperren, dann TV, Urlaub, bestätigte Zeit, Aufwachen und Nacht. Testlauf sendet keine Befehle.","Locks first, then TV, vacation, accepted time, wake and night. Dry runs never send commands.")}</small>`)+
       (p?group(picker(),(a?row(clock(a.at)+" · "+a.level+" % · "+a.days+t(" Tage"," days"),button("accept",t("Übernehmen","Accept"),true)+button("dismiss",t("Ablehnen","Dismiss"))):t("Kein neuer Lernvorschlag","No new suggestion"))+
       check("enabled",t("Tägliche Regel aktiv","Daily rule active"),p.enabled)+
       row(t("Uhrzeit","Time"),`<input aria-label="Time" type="time" required name="at" value="${clock(p.at)}">`)+num("level",t("Öffnung %","Open %"),p.level,0,100)+
       num("wake",t("Sanft öffnen ab Morgenfahrt · Minuten, 0 aus","Gradual opening from morning schedule · minutes, 0 off"),p.wake,0,90)+
+      check("request",t("Für Tageslicht öffnen, wenn Light Captain darum bittet","Open for daylight when Light Captain asks for it"),p.request)+
+      `<small>${t("Nur bei Tag und zwischen deiner Morgen- und Abendfahrt, beim Aufwachlicht auch vorher. Handbetrieb, Sonnenschutz, offene Türen und Sperren haben Vorrang.","Only by day and between your morning and evening move, for a wake-up light also earlier. Manual mode, shading, open doors and locks come first.")}</small>`+
       check("angle",t("Höhe nach Sonnenstand","Height by solar elevation"),p.angle)+check("forecast",t("Vorausschauend verschatten","Forecast shading"),p.forecast)+
       num("heat",t("Tagesmaximum ab °C","Daily maximum from °C"),p.heat,15,50)+
       check("night",t("Mit Heating Captain nachts unter 15 °C schließen","Close at night below 15 °C with Heating Captain"),p.night)+
@@ -131,7 +139,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
       ordered().filter(x=>x.pair&&x.missing?.length).map(x=>row(esc(x.name),esc(x.missing.join(", ")))).join("");
     return connectView(panel,data.connect3,esc,{row,group,button,t})+
       group("Captain Connect 2 · "+(data.partner?t("Partner verfügbar","Partner available"):t("Eigenständiger Betrieb","Standalone mode")),
-      diagnostics+`<p>${t("Optional in Heating Captain unter Captain Connect freigeben. Urlaub muss auf beiden Seiten aktiviert sein. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain → Captain Connect. Vacation sharing needs both switches. Heating Captain controls the heating.")}</p>`+
+      diagnostics+`<p>${t("Optional in Heating Captain unter Einstellungen → Captain Connect freigeben. Urlaub muss auf beiden Seiten aktiviert sein. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain → Settings → Captain Connect. Vacation sharing needs both switches. Heating Captain controls the heating.")}</p>`+
       check("connect_weather",t("Stundenprognose gemeinsam nutzen","Use shared hourly forecast"),g.connect_weather)+
       dimText(t("Gekoppelte Fenster bei Sonne ab 28 °C Prognose früher beschatten, bis 5 °C Wärme nutzen. Heizabsenkung separat in Heating Captain.","Paired windows can shade sooner at forecast highs of 28 °C and capture heat at lows of 5 °C. Enable heating setback separately."))+
       check("connect_match",t("Raumzuordnung vorschlagen","Suggest room pairings"),g.connect_match)+
@@ -239,7 +247,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
         !Array.isArray(p.hidden)||!Array.isArray(p.order)||![1,2,3].includes(p.columns)||![0,1,2,3].includes(p.mode)||!Array.isArray(p.floors)||p.floors.length>12||!p.floors.every(n=>typeof n==="string")||!p.floors[p.floor]||!p.points||typeof p.points!=="object"||Object.hasOwn(p,"__proto__")||!labels[p.tab]||!Number.isInteger(p.tab))throw Error("Invalid layout");
     }
     await api("restore",b?{backup:b}:{});
-    if(b?.display){Object.assign(pref,b.display);persist()}
+    if(b?.display){const {home,...display}=b.display;Object.assign(pref,display);persist();if(Array.isArray(home?.cards))writeView(panel,"home",{cards:home.cards})}
     msg.textContent=t("Wiederhergestellt · Panel neu laden","Restored · reload panel");
   }
   host.onsubmit=e=>e.preventDefault();
@@ -287,6 +295,10 @@ export async function studio(panel,root,esc,page,requestedSid) {
         await api("connect_accept",{signature:arg,accepted:key==="ccaccept"});
         data.connect3=await api("connect_status");render();return;
       }
+      if(key==="ccfollow"){
+        await api("connect_follow",followValues(q(".cc-follow")));
+        data.connect3=await api("connect_status");render();msg.textContent=t("Gespeichert","Saved");return;
+      }
       if(key==="grant"){
         if(dirty&&!confirm(t("Ungespeicherte Eingaben verwerfen?","Discard unsaved changes?")))return;
         grantDialog(panel,data.connect3.bindings[i],api,refresh,t);
@@ -315,7 +327,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
       if(key==="home"){pref.start=get("start");pref.tab=Number(get("startTab"))}
       if(key==="export"){
         const backup=await api("export");
-        const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({...backup,display:pref},null,2)],{type:"application/json"}));
+        const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({...backup,display:{...pref,home:readView(panel,"home")}},null,2)],{type:"application/json"}));
         a.download="shutter-captain-4.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
       }
       if(key==="restore"){await restore();return}

@@ -213,6 +213,10 @@ class ShutterCaptainOptionsFlow(OptionsFlow):
         """Special times."""
         return await self._section("special", user_input)
 
+    async def async_step_open_notice(self, user_input=None) -> ConfigFlowResult:
+        """Reminder of shutters that are still open at night."""
+        return await self._section("open_notice", user_input)
+
     async def async_step_alarms(self, user_input=None) -> ConfigFlowResult:
         """Alarms."""
         return await self._section("alarms", user_input)

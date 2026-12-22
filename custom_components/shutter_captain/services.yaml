@@ -96,3 +96,5 @@ my_position:
       default: false
       selector:
         boolean:
+
+close_open:

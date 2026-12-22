@@ -11,7 +11,13 @@ from typing import TYPE_CHECKING, Any
 
 from astral import Observer, SunDirection, sun as astral_sun
 
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+)
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -37,6 +43,7 @@ from .const import (
     STORAGE_VERSION,
     SUBENTRY_SHUTTER,
 )
+from .open_notice import EVENT_ACTION, OpenNotice
 from .shutter import ShutterController, state_is_on, state_number
 
 if TYPE_CHECKING:
@@ -92,6 +99,7 @@ class ShutterHub:
         self.alerts = stored.get("alerts", {})
         self.daily = stored.get("daily", {})
         self.learning = stored.get("learning", {})
+        self.trips = stored.get("trips", {})
         self.journal = stored.get("journal", [])[:250]
         self.counters = stored.get("counters", {})
         self.scenes = stored.get("scenes", {})
@@ -115,7 +123,7 @@ class ShutterHub:
             self.shutters[subentry_id] = ctrl
 
         valid = {sid for sid, c in self.shutters.items() if c.device_type == "shutter"}
-        for collection in (self.pairs, self.learning, self.daily, self.studio.get("devices", {})):
+        for collection in (self.pairs, self.learning, self.trips, self.daily, self.studio.get("devices", {})):
             for stale in set(collection) - valid:
                 collection.pop(stale)
         self.scenes = {name: {k: v for k, v in targets.items() if k in valid}
@@ -128,6 +136,7 @@ class ShutterHub:
         ))
         self.connect_manager = ConnectManager(self, stored.get("connect_v3"), registries)
         self.captain_connect = CaptainConnect(self.connect_manager)
+        self.open_notice = OpenNotice(self, stored.get("open_notice"))
 
         async def _started(_hass: HomeAssistant) -> None:
             await self._async_start()
@@ -249,6 +258,13 @@ class ShutterHub:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, [weather], self._on_weather_change)
             )
+        self._unsubs.append(self.hass.bus.async_listen(EVENT_ACTION, self.open_notice.on_action))
+
+        async def close_open(_call: ServiceCall) -> None:
+            await self.open_notice.close()
+
+        self.hass.services.async_register(DOMAIN, "close_open", close_open)
+        self._unsubs.append(lambda: self.hass.services.async_remove(DOMAIN, "close_open"))
         # Recover only a persisted evening, after all alarm and emergency listeners are live.
         for ctrl in self.shutters.values():
             await ctrl.async_day_check()
@@ -286,10 +302,11 @@ class ShutterHub:
         return {
             "connect_v3": self.connect_manager.store(),
             "studio": self.studio, "previous": self.previous, "daily": self.daily,
-            "learning": self.learning, "alerts": self.alerts,
+            "learning": self.learning, "trips": self.trips, "alerts": self.alerts,
             "journal": self.journal, "counters": self.counters,
             "scenes": self.scenes, "pairs": self.pairs,
             "flags": self.flags,
+            "open_notice": self.open_notice.sent,
             "shutters": {sid: c.as_store() for sid, c in self.shutters.items()},
         }
 
@@ -549,6 +566,10 @@ class ShutterHub:
             await ctrl.async_evaluate_sun()
             await ctrl.async_check_stages()
             await ctrl.async_check_insect()
+        try:
+            await self.open_notice.tick()
+        except Exception:
+            _LOGGER.exception("Open shutter reminder failed")
 
     @callback
     def _on_weather_change(self, _event: Event[EventStateChangedData]) -> None:
@@ -940,6 +961,7 @@ class ShutterHub:
             "roof_guard": self.roof_guard(),
             "frost_locked": self.frost_locked,
             "frost_temp": self.frost_temperature(),
+            "open_notice": self.open_notice.names(),
         }
 
     # ------------------------------------------------------- master switch

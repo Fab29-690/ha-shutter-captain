@@ -147,7 +147,7 @@ def guards(c, target, age):
         or getattr(c, "_pending_tilt", None) is not None
     ):
         blocks.append("local")
-    if c.day_pending or c.delay_owns_drive or getattr(c, "_studio_mode", "") or getattr(c, "_wake_start", None) or studio.movie(h):
+    if c.day_pending or c.delay_owns_drive or getattr(c, "_studio_mode", "") or getattr(c, "_wake_start", None) or studio.movie(h, c):
         blocks.append("local")
     if not int(c.cfg["close_level"]) <= target <= c._open_level():
         blocks.append("range")

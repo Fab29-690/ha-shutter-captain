@@ -9,7 +9,7 @@ import re
 
 from homeassistant.util import dt as dt_util
 
-from . import connect31, operations, outlook
+from . import captains, connect31, operations, outlook
 from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,10 +26,13 @@ DEFAULT = dict(
     tariff=12,
     cinema="",
     player="",
+    tv=False,
+    replay=False,
     test=False,
 )
 DEVICE = dict(
     wake=0,
+    request=False,
     angle=False,
     forecast=False,
     heat=30,
@@ -271,10 +274,11 @@ def joint(c):
     return None if connect31.paused(c) else linked(c)
 
 
-def movie(hub):
+def movie(hub, c=None):
+    """The chosen player runs, or Light Captain reports TV in the room of this shutter."""
     cfg = settings(hub)
     state = hub.hass.states.get(cfg["player"]) if cfg["player"] else None
-    return bool(state and state.state in ("playing", "on"))
+    return bool(state and state.state in ("playing", "on")) or bool(c and cfg["tv"] and captains.watching(c))
 
 
 def options(c, now, cinema, vacation, altitude, temp=None):
@@ -285,7 +289,13 @@ def options(c, now, cinema, vacation, altitude, temp=None):
     result = []
     if cinema and c.subentry_id in scene:
         result.append(("cinema", scene[c.subentry_id]))
-    if cfg["holiday"] and vacation:
+    moves = captains.replay(c, now.date()) if cfg["holiday"] and vacation and cfg["replay"] else None
+    if moves is not None:
+        for at, level in moves:
+            level = min(c._open_level(), max(int(c.cfg["close_level"]), level))
+            if at == minute and c.position is not None and abs(level - c.position) > c._tolerance():
+                result.append(("away_open" if level > c.position else "away_close", level))
+    elif cfg["holiday"] and vacation:
         # Seed is stable for a given device and day.
         seed = sum(map(ord, c.subentry_id)) + now.toordinal() * 17
         if minute == 420 + seed % 76 and c.position is not None and c.position < c._open_level():
@@ -373,7 +383,7 @@ async def apply_rules(c, *, day_guard=None, closing_only=False):
         return False
     if getattr(c, "_wake_start", None) and (now.timestamp() - c._wake_start) / 60 > device(c)["wake"] + 1:
         c._wake_start = None
-    choices = options(c, now, movie(hub), hub.vacation, hub.sun_position()[1])
+    choices = options(c, now, movie(hub, c), hub.vacation, hub.sun_position()[1])
     if closing_only:
         choices = [(mode, level) for mode, level in choices if mode in ("night", "away_close")]
         if not choices:
@@ -570,6 +580,7 @@ def dashboard(hub):
         settings=settings(hub),
         saved=bool(hub.previous),
         vacation=hub.flags.get("vacation", False),
+        recorded=captains.recorded(hub),
         away=hub.vacation,
         forecast=hub.forecast,
         partner=bool(heating(hub)),

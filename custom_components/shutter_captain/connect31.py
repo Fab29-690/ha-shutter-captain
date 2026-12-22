@@ -79,13 +79,65 @@ def _illuminance(manager, c, b):
     return None
 
 
+VACATION = ("vacation_home", "vacation_away")
+REGULAR = ("home", "away", "guests", "homeoffice")
+
+
+def house(manager, bindings):
+    """Vacation yes or no is all this plugin knows. It is released together with the details of a shutter."""
+    if not any(b["active"] and b["policy"]["details"] for b in bindings):
+        return None
+    return contract.house("vacation" if manager.hub.vacation else "regular", **manager.exchange.follower.report())
+
+
+# --- Following the house mode: this plugin only switches its own vacation mode
+
+ACTIONS = ("vacation:on", "vacation:off")
+
+
+def follower(manager, stored):
+    hub = manager.hub
+
+    async def apply(action, _confirmed):
+        value = action == "vacation:on"
+        if action in ACTIONS and hub.flags["vacation"] is not value:
+            await hub.async_set_flag("vacation", value)
+
+    return captain_exchange.Follower(
+        manager.hass, stored, valid=ACTIONS.__contains__, apply=apply, save=lambda: hub.async_save(),
+        matches=lambda action: hub.vacation is (action == "vacation:on"), fits=lambda: VACATION if hub.vacation else REGULAR,
+        defaults=dict.fromkeys(VACATION, "vacation:on") | dict.fromkeys(REGULAR, "vacation:off"))
+
+
+def resting(c, direction):
+    """This move is planned, but its own settings already say that it will not happen."""
+    cfg, hub = getattr(c, "cfg", None) or {}, c.hub
+    mode = cfg.get("up_mode" if direction == "up" else "down_mode") or ""
+    if mode.endswith("_auto") and not hub.area_auto(mode.removesuffix("_auto")):
+        return True
+    if direction == "down" and cfg.get("summer_no_close") and hub.is_summer():
+        return True
+    return cfg.get("cond_mode") == ("no_open" if direction == "up" else "no_close") and c.conditions_ok()
+
+
+def next_move(c):
+    """The nearer planned move as (field, UTC time). Nothing while the automation of this shutter rests."""
+    if not c.hub.active or c.paused or c.manual_only:
+        return None
+    times = [(when, field) for direction, field in (("up", "shutter.next_open"), ("down", "shutter.next_close"))
+             if getattr(c, "auto_" + direction) and not resting(c, direction) and (when := c.next_event(direction))]
+    if not times:
+        return None
+    when, field = min(times)
+    return field, contract.utc(when)
+
+
 def snapshot(manager, area_id=None):
     hub = manager.hub
-    out = contract.Builder(DOMAIN, hub.entry.entry_id, manager.exchange.accepted)
-    if manager.closed:
-        return out.result()
+    bindings = [] if manager.closed else list(manager.bindings())
+    out = contract.Builder(DOMAIN, hub.entry.entry_id, manager.exchange.accepted, house(manager, bindings))
     once = set()
-    for b in manager.bindings():
+    for b in bindings:
         area, floor = b["area_id"], b["floor_id"]
         if not b["active"] or (area_id is not None and area != area_id):
             continue
@@ -102,6 +154,8 @@ def snapshot(manager, area_id=None):
         if b["policy"]["details"]:
             out.add(area, floor,
                     contract.make("shutter.shading", c.state in ("heat_protect", "sun_protect"), "calculated", **source))
+            if move := next_move(c):
+                out.add(area, floor, contract.make(move[0], move[1], "calculated", **source))
             if "current_tilt_position" in attrs:
                 out.add(area, floor, contract.make(
                     "shutter.tilt", attrs["current_tilt_position"], kind, contract.utc(), **source))

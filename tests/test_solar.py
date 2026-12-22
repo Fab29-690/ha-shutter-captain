@@ -453,3 +453,18 @@ def test_own_condition_with_missing_entity_blocks_both(env):
     env.c.cfg.update(cond_mode="off")
     _, results = env.c._solar_results({"heat": {}, "glare": {}})
     assert all(r["active"] for r in results.values())
+
+
+def test_setup_guide_layer_is_valid():
+    """The layers the setup guide in the panel writes for a new shutter."""
+    view = {"enabled": True, "direction": "window", "facing": 270, "width": 100}
+    layer = {
+        "version": 2,
+        "mode": "v2",
+        "heat": {**view, "target": 20, "outdoor": "weather.home", "outside": 30},
+        "glare": {"enabled": False},
+    }
+    rules = solar.resolve({}, {"solar_shutter": layer}, "living")
+    assert solar.valid_config({}, {"solar_shutter": layer})
+    assert rules["heat"]["enabled"] and not rules["glare"]["enabled"]
+    assert solar.sector(rules["heat"]) == (270, 50)

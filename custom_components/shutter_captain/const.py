@@ -9,7 +9,7 @@ from .close_delay import PRESENCE_DOMAINS
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.8.0"
+VERSION = "4.10.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -261,6 +261,14 @@ GLOBAL_SECTIONS: dict[str, list[Field]] = {
         Field("min_minutes_since_move", "int", 0, min=0, max=600, step=1, unit="min"),
         Field("random_offset", "int", 0, min=0, max=60, step=1, unit="min"),
         Field("random_only_vacation", "bool", True),
+    ],
+    "open_notice": [
+        Field("open_notice", "bool", False),
+        Field("open_notice_from", "time", "22:30:00"),
+        Field("open_notice_to", "time", "05:00:00"),
+        Field("open_notice_delay", "int", 10, min=0, max=240, step=1, unit="min"),
+        Field("open_notice_targets", "entities", (), domains=("notify",), optional=True),
+        Field("open_notice_contacts", "bool", False),
     ],
     "alarms": [
         Field(
@@ -530,6 +538,7 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("lamp_entity", "entity", None, domains=("light", "switch"), optional=True),
         _pct("lamp_brightness", 60),
         Field("late_close", "bool", False),
+        Field("open_notice_skip", "bool", False),
         Field("summer_no_close", "bool", False),
         Field("xmas", "bool", False),
         _pct("xmas_level", 30),

@@ -1,16 +1,12 @@
-// Favourites page and quick actions. Both lists belong to one user in one browser.
-import { roomName } from "./rooms.js?v=4.2.0-rooms";
+// Favourites page and quick actions. Both lists belong to one user, see views.js.
+import { roomName } from "./rooms.js?v=4.10.0-r2";
+import { sharing } from "./views.js?v=4.10.0-r2";
 
 const AREAS = ["living", "sleep", "children"];
 const QUICK = ["cmd:open:all", "cmd:sun_protect:all", "cmd:close:all", "flag:vacation"];
 const INFOS = ["scenes", "connect", "alerts", "history", "trips", "sun", "weather"];
 const LEGACY = [null, "scenes", "connect", "alerts", "history"]; // module numbers up to 4.6
 const LIMIT = 100;
-
-export const storage = panel => "sc4."+panel._config.entry_id+"."+panel._hass.user.id;
-export function preferences(panel) {
-  try {return JSON.parse(localStorage.getItem(storage(panel)))||{}} catch {return {}}
-}
 
 const statusOf = (panel, sid) => panel._shutterStates().find(s => s.attributes.subentry_id === sid);
 const unique = list => [...new Set(list)].slice(0, LIMIT);
@@ -165,7 +161,7 @@ export function favorites(panel, box, esc, {pref, persist, infos, scenes}) {
     cards = new Map();
     drag = null;
     if (editing) {
-      box.innerHTML = toolbar()+`<p class="scdim">${t("Gilt für dich in diesem Browser. Änderungen sind sofort gespeichert.","Applies to you in this browser. Changes are saved at once.")}</p>`+
+      box.innerHTML = toolbar()+`<p class="scdim">${sharing(panel) ? t("Gilt für dich auf allen Geräten. Änderungen sind sofort gespeichert.","Applies to you on all devices. Changes are saved at once.") : t("Gilt für dich in diesem Browser. Änderungen sind sofort gespeichert.","Applies to you in this browser. Changes are saved at once.")}</p>`+
         editor("quick", t("Schnellwahl","Quick actions"), t("Knöpfe für einen Befehl. Sie stehen hier oben und in der Übersicht.","One-tap buttons, shown at the top of this page and on the overview."))+
         editor("favs", t("Favoriten","Favorites"), t("Kacheln in dieser Reihenfolge. Ziehe am Griff oder nutze die Pfeile.","Tiles in this order. Drag the handle or use the arrows."));
       return;

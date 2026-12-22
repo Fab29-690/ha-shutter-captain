@@ -17,7 +17,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import coordination, logic, operations, studio
+from . import captains, coordination, logic, operations, studio
 from .day_runtime import DayMixin
 from .solar_runtime import SolarMixin, SOLAR_STATES
 from .evening import EveningMixin
@@ -139,6 +139,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         # runtime state
         self.state = STATE_NONE
         self.reason = "start"
+        self._reason_before = None
         self.desired_state: str | None = None
         self.desired_level: int | None = None
         self.desired_tilt: int | None = None
@@ -233,6 +234,16 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         assumed = data.get("assumed")
         self._assumed = int(assumed) if isinstance(assumed, (int, float)) else None
         self._restore_solar(data.get("solar"))
+        before = data.get("reason")
+        self._reason_before = before if isinstance(before, str) and before else None
+
+    @property
+    def shown_reason(self) -> str:
+        """Last known reason for display and partners.
+
+        Decisions use `reason`, which stays "start" after a restart until something happens.
+        """
+        return self._reason_before if self.reason == "start" and self._reason_before else self.reason
 
     def as_store(self) -> dict[str, Any]:
         """Data for the hub's Store."""
@@ -260,6 +271,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "privacy_back": list(self._privacy_back) if self._privacy_back else None,
             "lock_pending": self._lock_pending,
             "assumed": self._assumed,
+            "reason": self.shown_reason,
         }
 
     def _changed(self) -> None:
@@ -1386,7 +1398,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 return False
             if (source or "").startswith("studio_") and (
                 self.delay_owns_drive or reached != level or studio.settings(self.hub)["test"] or studio.guards(self, level)
-                or (source == "studio_cinema" and not studio.movie(self.hub))
+                or (source == "studio_cinema" and not studio.movie(self.hub, self))
             ):
                 return False
             if source == "scene" and (
@@ -1580,6 +1592,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 end = new.attributes.get("current_position")
                 self._full_trip = (start, end) in ((0, 100), (100, 0))
             operations.observe_motion(self, old, new)
+            captains.observe(self, old, new)
         if new is not None and self.device_type == "garage":
             if new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 return
@@ -2636,7 +2649,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "sun_mode": self.cfg["sun_mode"],
             "desired_state": self.desired_state,
             "desired_level": self.desired_level,
-            "reason": self.reason,
+            "reason": self.shown_reason,
             "manual": self._manual_active(),
             "paused": self.paused and self._manual_active(),
             "manual_until": _iso(manual_until),

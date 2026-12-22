@@ -318,6 +318,27 @@ if(coverRoom(h,"cover.test")!=="office")fail.push("entity override");
 try{await assignRoom(mock,"cover.test","","living");fail.push("stale write")}catch{}
 await assignRoom(mock,"cover.test","office","");
 if(coverRoom(h,"cover.test")!=="living"||entity.area_id!==null)fail.push("device inheritance");
+{
+ // Newer Home Assistant versions refuse a room of its own for a cover without a name of its own.
+ const plain=mock._hass.callWS,motor=h.devices.motor,tick=()=>new Promise(r=>setTimeout(r,20));
+ mock._friendly=x=>x;
+ mock._hass.callWS=async o=>{
+  if(o.type==="config/entity_registry/update"&&o.area_id)throw {code:"invalid_info",message:"An entity without a name of its own cannot have an area of its own, set the area on its device instead"};
+  if(o.type==="config/device_registry/update"){motor.area_id=o.area_id;return {id:o.device_id,area_id:o.area_id}}
+  return plain(o);
+ };
+ for(const own of [null,"living"]){
+  entity.area_id=own;motor.area_id="living";let done=0;
+  editRoom(mock,"cover.test",()=>done++);
+  const form=s.querySelector(".ha-room form"),room=()=>[...form.querySelectorAll("select")].at(-1);
+  room().value="office";form.requestSubmit();await tick();
+  if(done||motor.area_id!=="living"||form.querySelector("select").value!=="device"||room().value!=="office"||!form.querySelector("[role=alert]").textContent)fail.push(["device room offered",own]);
+  form.requestSubmit();await tick();
+  if(done!==1||motor.area_id!=="office"||entity.area_id||coverRoom(h,"cover.test")!=="office")fail.push(["device room saved",own,motor.area_id,entity.area_id]);
+  s.querySelector(".ha-room")?.remove();
+ }
+ motor.area_id="living";entity.area_id=null;mock._hass.callWS=plain;
+}
 editRoom(mock,null,()=>{});
 const form=s.querySelector(".ha-room form");
 form.querySelector("input").value="Office";form.requestSubmit();
@@ -509,10 +530,203 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   if(kept===null)localStorage.removeItem(key);else localStorage.setItem(key,kept);
  }
 }
+{
+ // Views kept per user in Home Assistant, simulated with two browsers.
+ const mine=Object.keys(localStorage).filter(k=>k.startsWith("shutter-captain-")||k.startsWith("sc4.")).map(k=>[k,localStorage.getItem(k)]);
+ const forget=()=>{for(const k of Object.keys(localStorage))if(k.startsWith("shutter-captain-")||k.startsWith("sc4."))localStorage.removeItem(k)};
+ const ws=h.callWS,call=h.callService,shutter=cfg.shutters[0].data,before={...shutter},options={...cfg.options},toast=p._toast,ask=window.confirm;window.confirm=()=>true;
+ const wait=async()=>{for(let n=0;n<40;n++)await Promise.resolve()};
+ let server={},down=false;const toasts=[],sent=[];
+ h.callWS=async o=>{
+  if(o.type==="frontend/get_user_data"){if(down)throw Error("offline");return {value:server[o.key]??null}}
+  if(o.type==="frontend/set_user_data"){if(down)throw Error("offline");server[o.key]=JSON.parse(JSON.stringify(o.value));return null}
+  return ws(o);
+ };
+ h.callService=async(...a)=>{sent.push(a)};p._toast=(...a)=>toasts.push(a);
+ const view=()=>server["shutter_captain_"+cfg.entry_id],browser=async()=>{forget();p._views=null;p._menu=null;p.hass=h;await p._loadConfig();await wait();p._build();p._setView("menu")};
+ const hidden=()=>[...s.querySelectorAll(".tab")].filter(b=>b.hidden).map(b=>b.dataset.view).join();
+ try{
+  await browser();
+  if(view())fail.push("untouched browser shared its defaults");
+  s.querySelector("[data-menu=garages]").click();await wait();
+  if(JSON.stringify(view()?.menu)!=='{"off":["garages"]}')fail.push(["menu not shared",view()]);
+  await browser();
+  if(hidden()!=="garages")fail.push(["menu on the second device",hidden()]);
+  // Another device changed the rooms meanwhile: both changes stay.
+  view().rooms={show:["office"]};
+  s.querySelector("[data-menu=roofs]").click();await wait();
+  if(view().menu.off.join()!=="garages,roofs"||view().rooms?.show?.[0]!=="office")fail.push(["overwrote another device",view()]);
+  // Unreachable: the choice stays in this browser and the person is told.
+  down=true;s.querySelector("[data-menu=garages]").click();await wait();
+  if(hidden()!=="roofs"||!toasts.length)fail.push(["offline view",hidden(),toasts.length]);
+  down=false;
+  // Switched off on this device: own choice, the shared one is untouched.
+  await browser();const shared=JSON.stringify(view());
+  s.querySelector("#viewshare").click();await wait();
+  p._setView("menu");s.querySelector("[data-menu=rooms]").click();await wait();
+  if(hidden()!=="rooms"||JSON.stringify(view())!==shared)fail.push(["own view of one device",hidden()]);
+  s.querySelector("#viewshare").click();await wait();p._setView("menu");
+  if(hidden()!=="garages,roofs"||!s.querySelector("#viewpush"))fail.push(["back to the shared view",hidden()]);
+  s.querySelector("#viewpush").click();await wait();
+  if(view().menu.off.join()!=="rooms")fail.push(["earlier view everywhere",view().menu]);
+  // Update from 4.8.0: a device with a different choice keeps it, nothing shared is touched.
+  forget();server={["shutter_captain_"+cfg.entry_id]:{menu:{off:["garages"]}}};
+  localStorage.setItem("shutter-captain-menu.test",'{"off":["roofs"]}');
+  localStorage.setItem("sc4.example41.test",'{"columns":3,"roomView":{"show":["office"]}}');
+  const early=JSON.stringify(view());
+  for(let n=0;n<2;n++){p._views=null;p._menu=null;await p._loadConfig();await wait();p._build();p._setView("menu")}
+  if(hidden()!=="roofs"||s.querySelector("#viewshare").checked||JSON.stringify(view())!==early||JSON.parse(localStorage.getItem("sc4.example41.test")).columns!==3)fail.push(["update replaced a view",hidden(),view()]);
+  s.querySelector("#viewshare").click();await wait();p._setView("menu");
+  if(hidden()!=="garages"||!s.querySelector("#viewpush")||!localStorage.getItem("shutter-captain-menu.test").includes("roofs"))fail.push(["join the shared view",hidden()]);
+  for(let n=0;n<2;n++){p._views=null;await p._loadConfig();await wait()}
+  if(hidden()!=="garages")fail.push("joined device left again");
+  // The first device after the update passes on everything it had.
+  forget();server={};localStorage.setItem("shutter-captain-menu.test",'{"off":["roofs"]}');
+  localStorage.setItem("sc4.example41.test",'{"columns":3,"quick":["x"],"mode":2,"roomView":{"show":["office"]}}');
+  p._views=null;p._menu=null;await p._loadConfig();await wait();
+  if(view()?.menu?.off?.[0]!=="roofs"||view().fav?.columns!==3||view().fav.quick[0]!=="x"||view().rooms?.show?.[0]!=="office"||JSON.parse(localStorage.getItem("sc4.example41.test")).mode!==2)fail.push(["first device after the update",view()]);
+  for(const bad of [5,"x",[],{menu:5,fav:[1],rooms:"x",contacts:{},hints:[]}]){
+   server={["shutter_captain_"+cfg.entry_id]:bad};await browser();
+   for(const v of ["overview","favorites","rooms","menu","shutters"]){p._setView(v);await wait()}
+   if(hidden())fail.push(["damaged shared view",bad]);
+  }
+
+  // Hints can be confirmed one by one.
+  server={};Object.assign(shutter,{window_entity:"binary_sensor.door",window_profile:"custom",window_action:"open",drive_after_close:false,down_mode:"sun"});
+  await browser();await p._openEditor("edit",["one"]);await wait();
+  const hint=()=>s.querySelector('[data-hint="h_door_stays"]');
+  if(!hint())fail.push("terrace door hint");
+  hint()?.click();await wait();
+  if(hint()||!JSON.stringify(view()?.hints||{}).includes("h_door_stays"))fail.push(["confirm hint",view()]);
+  s.querySelector('[data-hint=""]')?.click();await wait();
+  if(!hint())fail.push("show confirmed hints");
+  p._editing=null;
+
+  // Reminder about open shutters.
+  states["sensor.hub"].attributes.open_notice=["Terrasse"];p.hass={...h,states:{...states}};p._setView("overview");await wait();
+  const button=s.querySelector("[data-service=close_open]");
+  if(!button||!button.parentElement.textContent.includes("Terrasse"))fail.push("open reminder in the panel");
+  button?.click();await wait();
+  if(sent.at(-1)?.slice(0,2).join()!=="shutter_captain,close_open")fail.push(["close button",sent.at(-1)]);
+ }catch(e){fail.push(["views",e.stack.slice(0,400)])}
+ finally{
+  delete states["sensor.hub"].attributes.open_notice;window.confirm=ask;h.callWS=ws;h.callService=call;p._toast=toast;
+  for(const k of Object.keys(shutter))delete shutter[k];Object.assign(shutter,before);cfg.options=options;
+  forget();for(const [k,v] of mine)localStorage.setItem(k,v);
+  p._views=null;p._menu=null;p._editing=null;p.hass=h;await p._loadConfig();p._build();
+ }
+}
+// Own conditions must not blank the shutter list, and the setup guide must work for a new home.
+{
+ const kept=cfg.shutters, options=cfg.options, labels=cfg.labels, ws=h.callWS, call=h.callService, sent=[], moved=[];
+ const later=()=>new Promise(r=>setTimeout(r,20));
+ const box=()=>[...document.body.children].map(x=>x.shadowRoot?.querySelector("dialog")).find(Boolean);
+ try{
+  frameElement.width=320;p.hass=h;
+  cfg.shutters=[{...kept[0],data:{...kept[0].data,cond_mode:"sun",cond1_entity:"binary_sensor.gone"}}];
+  p._editing=null;p._setView("shutters");await later();
+  if(s.querySelectorAll("tbody tr").length!==1||!s.querySelector(".hint-ico"))fail.push("shutter list with own condition");
+  cfg.shutter_defaults={up_mode:"living",down_mode:"living",area:"auto",open_level:100,close_level:0,sun_mode:"off",sun_level:30,azimuth:180,azimuth_range:50,window_profile:"custom",window_open_level:100,window_tilt_level:30};
+  const times={};for(const g of ["living","sleep","children"])Object.assign(times,{[g+"_mode"]:"sun",[g+"_up_week_min"]:"06:30:00",[g+"_up_week_max"]:"08:00:00",[g+"_down_week"]:"21:00:00",[g+"_up_weekend_min"]:"08:00:00",[g+"_up_weekend_max"]:"09:30:00",[g+"_down_weekend"]:"21:30:00"});
+  cfg.options={...times};
+  states["cover.test"].attributes.supported_features=15;
+  state("weather.guide",{temperature:20},"sunny");state("cover.sail",{device_class:"awning",friendly_name:"Sail"},"closed");
+  h.callService=async(...a)=>{moved.push(a)};
+  h.callWS=async o=>{
+   if(o.type.endsWith("save_shutter")){sent.push(o.data);cfg.shutters=[{title:o.data.name,subentry_id:"new",data:{...cfg.shutter_defaults,...o.data}}];return {}}
+   return o.type.endsWith("get_config")?structuredClone(cfg):ws(o);
+  };
+  for(const lang of ["de","en"]){
+   cfg.shutters=[];sent.length=moved.length=0;p._langPref=lang;p._guideOffered=false;localStorage.removeItem("sc.setup.example41.test");
+   p._build();await p._loadConfig();await later();
+   const ask=name=>box().querySelector('[name="'+name+'"]'), press=c=>{box().querySelector('[data-cmd="'+c+'"]').click();return later()};
+   const pick=(name,v)=>{const el=ask(name);el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(ask(name)?.value!==v)fail.push(["guide choice",name,v])};
+   if(!box()){fail.push(["guide not offered",lang]);continue}
+   if(!box().querySelector("details [data-act]"))fail.push("awning entry");
+   pick("device","cover.test");await press("next");
+   box().querySelector("[data-act]").click();await later();
+   if(moved[0]?.[1]!=="open_cover")fail.push("test movement");
+   await press("next");
+   if(!box().querySelector("[data-live]").textContent.includes("06:30"))fail.push("schedule times");
+   await press("next");pick("window_entity","binary_sensor.door");
+   if(ask("contact").value!=="terrace_door")fail.push("door behaviour");
+   await press("next");pick("shade","both");await press("next");
+   if(!box().querySelector("[role=alert]").textContent)fail.push("direction required");
+   pick("facing","270");
+   if(box().scrollWidth>box().clientWidth+1)fail.push(["guide overflow",lang]);
+   await press("next");
+   if(sent.length)fail.push("guide saved early");
+   await press("save");await later();
+   const d=sent[0], sun=d?.solar_shutter;
+   if(sun?.mode!=="v2"||!sun.heat.enabled||!sun.glare.enabled||sun.heat.facing!==270||sun.heat.outdoor!=="weather.guide"||d.azimuth!==270||d.window_profile!=="terrace_door")fail.push(["guide result",d]);
+   if(box().querySelector("[role=alert]").textContent)fail.push(["guide error",box().querySelector("[role=alert]").textContent]);
+   await press("close");
+   if(box())fail.push("guide stays open");
+  }
+ }catch(e){fail.push(["guide",e.stack.slice(0,300)])}
+ finally{
+  if(box()){box().getRootNode().host.remove();p._guideOpen=false}
+  h.callWS=ws;h.callService=call;cfg.shutters=kept;cfg.options=options;cfg.labels=labels;p._config=cfg;
+  delete states["weather.guide"];delete states["cover.sail"];
+ }
+}
+{
+ const homeKey="shutter-captain-home.example41.test",ws=h.callWS,call=h.callService,ask=window.confirm,off="shutter-captain-views-off.test";
+ const remote={},sent=[],wait=()=>new Promise(r=>setTimeout(r,20));
+ const local=["shutter-captain-views.test","shutter-captain-views-joined.test",off,homeKey],kept=local.map(k=>localStorage.getItem(k));
+ const ids=()=>[...s.querySelectorAll("#ov > .ov-cell")].map(c=>c.dataset.card).join();
+ const cell=id=>s.querySelector(`#ov > [data-card="${id}"]`),saved=()=>remote["shutter_captain_example41"]?.home?.cards;
+ const mouse=(el,type,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,composed:true,cancelable:true,pointerId:7,pointerType:"mouse",button:0,clientX:x,clientY:y}));
+ const drag=(el,x,y,dx,dy)=>{mouse(el,"pointerdown",x,y);mouse(window,"pointermove",x+dx/2,y+dy/2);mouse(window,"pointermove",x+dx,y+dy);mouse(window,"pointerup",x+dx,y+dy)};
+ const press=(what,extra="")=>s.querySelector(`[data-ov="${what}"]${extra}`).click();
+ h.callWS=async o=>o.type==="frontend/get_user_data"?{value:structuredClone(remote[o.key])}:o.type==="frontend/set_user_data"?void(remote[o.key]=structuredClone(o.value)):ws(o);
+ h.callService=async(...a)=>{sent.push(a)};window.confirm=()=>true;
+ const fresh=async()=>{p._views=null;p._forgetViews();await p._loadConfig();await wait()};
+ try{
+  local.forEach(k=>localStorage.removeItem(k));frameElement.width=1300;p._langPref="de";p._build();await fresh();
+  p._setView("overview");
+  if(!s.querySelector("#stats")||s.querySelector("#ov"))fail.push("standard overview changed");
+  p._setView("layout");await wait();
+  if(!ids().startsWith("house,weather,closed")||saved()||[...s.querySelectorAll("#ov .ov-body")].some(b=>!b.inert))fail.push(["overview editor",ids(),saved()]);
+  let a=cell("closed").getBoundingClientRect(),b=cell("weather").getBoundingClientRect();
+  drag(cell("closed"),a.x+50,a.y+50,b.x+20-a.x-50,0);await wait();
+  if(!ids().startsWith("house,closed,weather")||saved()?.[1].id!=="closed")fail.push(["drag a card",ids()]);
+  a=cell("closed").getBoundingClientRect();drag(cell("closed").querySelector(".se"),a.right,a.bottom,a.width/2,120);await wait();
+  if(saved()[1].w!==6||saved()[1].h<200||cell("closed").offsetHeight<200)fail.push(["resize a card",saved()[1]]);
+  a=cell("closed").getBoundingClientRect();mouse(cell("closed"),"pointerdown",a.x+50,a.y+50);mouse(window,"pointerup",a.x+50,a.y+50);
+  press("colour",'[data-key=bg][data-value="#ffffff"]');press("shape","[data-value=round]");await wait();
+  if(saved()[1].bg!=="#ffffff"||saved()[1].shape!=="round"||getComputedStyle(cell("closed").querySelector(".card")).color!=="rgb(31, 35, 40)"||getComputedStyle(cell("closed").querySelector(".card")).borderRadius!=="34px")fail.push(["shape and colour",saved()[1]]);
+  press("hide",'[data-id=sun]');press("add",'[data-id="dev:one"]');press("add",'[data-id="cover:cover.other"]');await wait();
+  if(ids().includes("sun")||!cell("dev:one").querySelector("h3").textContent.includes("Terrasse"))fail.push(["choose cards",ids()]);
+  press("undo");press("undo");if(!ids().includes(",hints")||ids().includes("dev:one"))fail.push("undo");
+  press("add",'[data-id="dev:one"]');await wait();
+  if(sent.length)fail.push(["editor moved something",sent]);
+  const order=ids();await fresh();p._setView("overview");
+  if(ids()!==order||s.querySelector("#stats")||cell("closed").querySelector(".ov-x")||cell("closed").offsetHeight<200)fail.push(["own overview",ids(),order]);
+  cell("dev:one").querySelector("[data-act=open]").click();cell("group").querySelector("[data-cmd=auto]").click();
+  if(sent.map(x=>x[1]).join()!=="open_cover,command")fail.push(["own overview controls",sent]);
+  s.querySelector("#autotile").click();if(!s.querySelector("#autodetails .autodet")||!cell("auto").classList.contains("open"))fail.push("automation details");
+  s.querySelector("#autotile").click();
+  s.querySelector("#areasel").value="room:living";s.querySelector("#areasel").dispatchEvent(new Event("change"));
+  if(cell("group").offsetHeight||cell("quick").offsetHeight)fail.push("whole-home action in a filtered room");
+  p._setView("layout");s.querySelector('[data-card=devices] .ov-x').click();p._setView("overview");
+  if(p._area!=="all"||!cell("group").offsetHeight)fail.push("filter without device list");
+  for(const width of [320,768,1300]){frameElement.width=width;for(const v of ["overview","layout"]){p._setView(v);if(document.documentElement.scrollWidth>width+2)fail.push(["own overview overflow",v,width])}}
+  p._setView("layout");press("reset");await wait();p._setView("overview");
+  if(!s.querySelector("#stats")||saved())fail.push("reset overview");
+  // One browser only, and damaged entries.
+  localStorage.setItem(off,"true");p._views=null;
+  localStorage.setItem(homeKey,JSON.stringify({cards:[null,{id:"nope"},{id:"constructor"},{id:"sun",w:99,h:"x",shape:"<b>",bg:"red;}"},{id:"sun"},{id:"dev:gone",w:4},{id:"weather",w:1,h:-5}]}));
+  p._setView("overview");
+  if(ids()!=="sun,dev:gone,weather"||cell("sun").style.getPropertyValue("--w")!=="12"||cell("sun").style.getPropertyValue("--sp-card")||cell("dev:gone").offsetHeight||cell("weather").style.getPropertyValue("--w")!=="3")fail.push(["damaged overview",ids()]);
+  localStorage.setItem(homeKey,"[");p._setView("overview");if(!s.querySelector("#stats"))fail.push("unreadable overview");
+ }catch(e){fail.push(["overview",e.stack.slice(0,300)])}
+ finally{local.forEach((k,i)=>kept[i]===null?localStorage.removeItem(k):localStorage.setItem(k,kept[i]));p._views=null;p._area="all";h.callWS=ws;h.callService=call;window.confirm=ask;frameElement.width=320;p._forgetViews()}
+}
 cfg.is_admin=false;p._setView("overview");if(s.querySelector(".tab[data-view=analysis]").hidden!==true)fail.push("admin visibility");
 if(!s.querySelector("#subnav").hidden)fail.push("overview pages for non-admins");
 p._setView("menu");
-if([...s.querySelectorAll("#subnav button")].map(b=>b.dataset.destination).join()!=="settings,menu"||s.querySelector("[data-menu=analysis]"))fail.push("menu for non-admins");
+if([...s.querySelectorAll("#subnav button")].map(b=>b.dataset.destination).join()!=="settings,layout,menu"||s.querySelector("[data-menu=analysis]"))fail.push("menu for non-admins");
 parent.postMessage(JSON.stringify({checked:count,startPages:8,failures:fail.length,details:fail.slice(0,4)}),location.origin)
 }
 }catch(e){parent.postMessage(e.stack,location.origin)}

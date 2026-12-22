@@ -36,19 +36,29 @@ export async function assignRoom(panel, id, previous, next) {
   }
 }
 
-async function assignDeviceRoom(panel,id,deviceId,previous,next) {
-  const h=panel._hass;
-  const entry=await h.callWS({type:"config/entity_registry/get",entity_id:id});
-  const device=h.devices?.[deviceId];
+/** Newer Home Assistant versions only accept a room of its own for an entity that also has a name of its own. */
+export const needsDevice = error => /cannot have an area of its own/i.test(error?.message || "");
+
+/** Moves the whole device. A room of its own that this cover still has is removed, otherwise it would win. */
+export async function assignDeviceRoom(panel,id,own,previous,next) {
+  const h=panel._hass, deviceId=h.entities?.[id]?.device_id, device=h.devices?.[deviceId];
+  const read=()=>h.callWS({type:"config/entity_registry/get",entity_id:id});
+  const entry=await read();
   if(!panel._config?.is_admin || !id.startsWith("cover.") || entry.entity_id!==id ||
-      entry.device_id!==deviceId || entry.area_id || !device ||
+      entry.device_id!==deviceId || (entry.area_id||"")!==own || !device ||
       (device.area_id||"")!==previous || (next&&!h.areas?.[next])) {
     throw Error(panel.lang==="de"?"Zuordnung geändert. Bitte neu laden.":"Assignment changed. Reload first.");
   }
-  if(previous===next)return;
-  const updated=await h.callWS({type:"config/device_registry/update",device_id:deviceId,area_id:next||null});
-  if(updated.id!==deviceId || (updated.area_id||"")!==next)
-    throw Error(panel.lang==="de"?"Bitte Gerätezuordnung prüfen.":"Check the device area.");
+  if(previous!==next){
+    const updated=await h.callWS({type:"config/device_registry/update",device_id:deviceId,area_id:next||null});
+    if(updated.id!==deviceId || (updated.area_id||"")!==next)
+      throw Error(panel.lang==="de"?"Bitte Gerätezuordnung prüfen.":"Check the device area.");
+  }
+  if(own){
+    await h.callWS({type:"config/entity_registry/update",entity_id:id,area_id:null});
+    if((await read()).area_id)
+      throw Error(panel.lang==="de"?"Bitte Raumzuordnung prüfen.":"Check the area assignment.");
+  }
 }
 
 export function editRoom(panel, id, done) {
@@ -84,7 +94,7 @@ export function editRoom(panel, id, done) {
   const device=deviceId && panel._hass.devices?.[deviceId];
   const originalDeviceArea=device?.area_id||"";
   let scope;
-  if(device && !previous){
+  if(device){
     const hint=q("small").textContent;
     const label=document.createElement("label");
     label.textContent=t("Zuordnung für","Assign to");
@@ -98,7 +108,7 @@ export function editRoom(panel, id, done) {
       const items=whole?[["",t("Ohne Raum","No room")],...roomList(panel).map(a=>[a.area_id,a.name])]:choices(panel,id);
       field.replaceChildren(...items.map(([key,name])=>new Option(name,key)));
       field.value=whole?originalDeviceArea:previous;
-      q("small").textContent=whole?t("Ändert den Raum für das Gerät und alle Entitäten, die seinen Raum übernehmen. Das Zeitprofil bleibt erhalten.","Changes the device area and all entities inheriting it. The schedule stays unchanged."):hint;
+      q("small").textContent=whole?t("Ändert den Raum für das Gerät und alle Entitäten, die seinen Raum übernehmen. Ein eigener Raum dieses Rollladens entfällt. Das Zeitprofil bleibt erhalten.","Changes the device area and all entities inheriting it. A room of its own for this cover is removed. The schedule stays unchanged."):hint;
       q('[role="alert"]').textContent="";
     };
   }
@@ -113,7 +123,7 @@ export function editRoom(panel, id, done) {
     const value=field.value.trim();
     for(const el of form.querySelectorAll("input,select,button"))el.disabled=true;
     try {
-      if(scope?.value==="device")await assignDeviceRoom(panel,id,deviceId,originalDeviceArea,value);
+      if(scope?.value==="device")await assignDeviceRoom(panel,id,previous,originalDeviceArea,value);
       else if(id)await assignRoom(panel,id,previous,value);
       else {
         if(!value||roomList(panel).some(a=>a.name.trim().localeCompare(value,panel.locale,{sensitivity:"accent"})===0))
@@ -124,9 +134,12 @@ export function editRoom(panel, id, done) {
       panel._toast(t("Raum gespeichert","Room saved"));
       done();
     }catch(error){
-      q('[role="alert"]').textContent=scope && /cannot have an area of its own/i.test(error.message)
-        ?t("Home Assistant benötigt hier die Auswahl „Gesamtes Gerät“.","Home Assistant requires Entire device here.")
-        :error.message||t("Speichern fehlgeschlagen.","Save failed.");
+      if(scope && needsDevice(error)){
+        scope.value="device";
+        scope.onchange();
+        field.value=value;
+        q('[role="alert"]').textContent=t("Home Assistant kann hier nur das gesamte Gerät zuordnen. Zum Bestätigen noch einmal speichern.","Home Assistant can only assign the entire device here. Save again to confirm.");
+      }else q('[role="alert"]').textContent=error.message||t("Speichern fehlgeschlagen.","Save failed.");
     }finally{
       busy=false;
       for(const el of form.querySelectorAll("input,select,button"))el.disabled=false;

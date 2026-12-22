@@ -309,7 +309,7 @@ class EveningMixin:
             self._cycle.target is not None
             and self._cycle.confirmed
             and not operations.blockers(self, "up")
-            and not studio.movie(self.hub)
+            and not studio.movie(self.hub, self)
             and not self.cfg.get("no_position")
             and not state.attributes.get("assumed_state")
             and type(state.attributes.get("current_position")) in (int, float)
@@ -446,7 +446,7 @@ class EveningMixin:
                 "removed": sorted(set(rows) - set(values)) if values else [],
                 "unmapped": [v for v in values if v not in rows],
                 "automation_status": self._delay_status,
-                "reason": self.reason,
+                "reason": self.shown_reason,
                 **self._presence_events.get(eid, {}),
             }
         return result

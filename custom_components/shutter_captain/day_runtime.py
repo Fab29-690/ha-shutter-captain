@@ -110,11 +110,14 @@ class DayMixin:
 
     @property
     def day_pending(self):
-        return any(
-            not c.get("done")
+        return any(self.day_waiting(direction) for direction in self._day_cycles)
+
+    def day_waiting(self, direction):
+        c = self._day_cycles.get(direction)
+        return bool(
+            c and not c.get("done")
             and c.get("armed")
             and (c["regular"] or c["status"] not in ("outside", "regular", "idle"))
-            for c in self._day_cycles.values()
         )
 
     @property

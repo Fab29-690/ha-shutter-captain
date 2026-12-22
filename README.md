@@ -18,7 +18,7 @@ Inspired by the excellent ioBroker adapter *shuttercontrol*, rebuilt natively fo
 
 **New in 4.4.0** · With [Close Delay](docs/CLOSE-DELAY.md#english), a shutter can stay open while the Christmas lights are on and someone is home. Set a closing deadline and optionally reopen on arrival. Both options are off by default and work without Captain Connect.
 
-The setup guide walks you through positions, schedules, sensors and shading. [Setup guide (German)](docs/CAPTAIN-4.md)
+The setup guide explains every step and walks you through a test movement, schedules, contacts and shading. [Setup guide (German)](docs/CAPTAIN-4.md)
 
 [![Shutter Captain in action](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/video/teaser.gif)](https://github.com/Fab29-690/ha-shutter-captain/blob/main/docs/video/shutter-captain-en.mp4)
 
@@ -55,7 +55,10 @@ The setup guide walks you through positions, schedules, sensors and shading. [Se
 - **Explainable**: every shutter exposes a `reason` attribute ("window open – lockout blocks the move").
 - **Brightness control with guard**: darkness only closes in the evening and brightness only opens in the morning, after a minimum duration – passing clouds don't close the house.
 - Manual mode can expire automatically.
-- **Plausibility hints** in the panel point out settings that contradict each other or can never have an effect.
+- **Plausibility hints** in the panel point out settings that contradict each other or can never have an effect. Confirm the ones you want that way.
+- **"Still open" reminder** at night: which shutters are open and why, with a *Close now* button on the phone.
+- **Customise the overview** under Settings → Customise overview: move cards with the mouse, drag them to size, hide them, choose shape and colour.
+- **Your own views** (overview, favorites, rooms, menu) are stored per user in Home Assistant and look the same on all devices.
 - Diagnostics download, German and English translations, light and dark theme.
 
 ## Installation
@@ -95,10 +98,13 @@ Copy `custom_components/shutter_captain` into your `config/custom_components` fo
 
 ## Setup
 
-1. Open **Shutter Captain** in the sidebar.
-2. *Settings*: check the times of the three areas, and optionally pick a workday sensor
-   ([Workday integration](https://www.home-assistant.io/integrations/workday/)), alarms and a brightness sensor.
-3. *Edit shutters → Add shutter*: choose the cover, how it opens and closes, and optionally window contact and sun protection.
+1. Open **Shutter Captain** in the sidebar. The setup guide starts on your first visit.
+2. Pick a shutter and answer the questions: Does it move correctly? When should it move? Is there a window contact? Does the sun bother you? The suggested answers are a good start.
+3. Check the summary and save. Set up more shutters the same way.
+
+Open the guide again under *Shutters → Setup guide*. Click a shutter there to see every setting. Area times, a workday sensor
+([Workday integration](https://www.home-assistant.io/integrations/workday/)), alarms and a brightness sensor are under *Settings*.
+Awnings, garage doors and roof windows have their own pages in the menu. The guide takes you there.
 
 Everything can also be done in *Settings → Devices & services → Shutter Captain* (Configure = global settings, *Add shutter* / ⋮ *Reconfigure* = per shutter).
 
@@ -185,6 +191,8 @@ data: { entity_id: cover.living_room }
 
 action: shutter_captain.vent          # move to the vent position
 data: { entity_id: cover.living_room }
+
+action: shutter_captain.close_open    # close what the "still open" reminder reported
 
 action: shutter_captain.privacy       # privacy position (or: shutter_captain.my_position)
 data: { entity_id: cover.living_room }  # override_lockout: true only after asking the user

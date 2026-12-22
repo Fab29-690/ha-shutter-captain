@@ -29,12 +29,16 @@ SOURCE = ("entity_id", "entity_registry_id", "device_id", "object_id")
 AREA = re.compile(r"[A-Za-z0-9_-]{1,128}")
 ENTITY = re.compile(r"[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}")
 OBJECT = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?\+00:00")
+ACTIVITIES = ("work", "read", "cook", "tv", "dine", "relax", "sleep", "clean", "guests")
 
 # field: (unit, type). A type is a numeric range, a tuple of words, bool or a pattern.
 FIELDS = {
     "room.temperature": ("°C", (-80, 100)),
     "room.humidity": ("%", (0, 100)),
     "room.occupancy": (None, bool),
+    # What a room is used for right now, chosen or detected by Light Captain.
+    "room.activity": (None, ACTIVITIES),
     "room.illuminance": ("lx", (0, 1e6)),
     "room.floor_area": ("m²", (0.01, 1e6)),
     "room.height": ("m", (0.1, 1000)),
@@ -49,6 +53,9 @@ FIELDS = {
     "shutter.tilt": ("%", (0, 100)),
     "shutter.shading": (None, bool),
     "shutter.recommendation": (None, ("open", "close", "shade", "gain", "night", "hold")),
+    # Planned by the schedule, in UTC. Only the nearer of the two is sent.
+    "shutter.next_open": (None, TIME),
+    "shutter.next_close": (None, TIME),
     "window.contact": (None, ("closed", "tilted", "open")),
     "window.area": ("m²", (0.001, 10000)),
     # Geographic: 0 is north, 90 is east. A building rotation is already included.
@@ -58,9 +65,21 @@ FIELDS = {
     "energy.power": ("W", (0, 1e7)),
     "energy.consumption": ("kWh", (0, 1e12)),
     "building.vacation": (None, bool),
+    "building.sleep": (None, bool),
     "device.area": (None, AREA),
     "cover.thermostat": (None, re.compile(r"climate\.[a-z0-9_]{1,190}")),
 }
+
+# House mode. 3D Captain sends the chosen mode, the others report their own. Every mode, also one
+# that somebody added, belongs to one of these types.
+HOUSE = "fab3d"
+BASES = ("home", "away", "vacation_home", "vacation_away", "guests", "homeoffice")
+MODE = re.compile(r"[a-z0-9_]{1,64}")
+MAX_MODES = 60
+# Seconds a plugin that adopts the house mode gets to act before its old mode counts as a difference.
+SETTLE = 120
+# What a plugin does for a mode when it shall leave everything as it is.
+KEEP = "keep"
 
 
 def utc(when=None):
@@ -125,9 +144,9 @@ def make(field, value, kind, at=None, *, entity_id=None, entity_registry_id=None
 class Builder:
     """Collect the released values of one plugin, grouped by room."""
 
-    def __init__(self, plugin, entry_id, accepted=()):
+    def __init__(self, plugin, entry_id, accepted=(), house=None):
         self.head = dict(schema_version=VERSION, plugin_id=plugin, config_entry_id=entry_id,
-                         accepted=sorted(accepted))
+                         accepted=sorted(accepted), **({"house": house} if house else {}))
         self.rooms = {}
 
     def add(self, area_id, floor_id, *values):
@@ -204,6 +223,78 @@ def read(raw, plugin, entry_id):
     return values, issues, accepted
 
 
+def house(mode, *, name=None, base=None, fits=None, since=None, modes=None, follows=None, apply=None):
+    """The house mode of one plugin. It applies to the whole house, so it needs no released room.
+
+    mode: stable key. name: text chosen by the user, None for a mode that every plugin can translate.
+    base: only from 3D Captain, the type of the chosen mode.
+    since: when it was chosen. From the others the choice they have dealt with last, None if there is none.
+    fits: only from the others, the types their current mode is right for. None if that is unknown.
+    modes: only from 3D Captain, every mode that can be chosen, each with id, name and base.
+    follows: only from the others, whether they adopt the chosen mode by themselves.
+    apply: only from 3D Captain, plugin to {signature, at}, the user's "adopt" for exactly this difference.
+    """
+    return dict(mode=mode, name=name, base=base, fits=None if fits is None else sorted(fits), since=since,
+                **({} if modes is None else {"modes": [{k: m[k] for k in ("id", "name", "base")} for m in modes]}),
+                **({} if follows is None else {"follows": follows}),
+                **({"apply": apply} if apply else {}))
+
+
+def _modes(items):
+    """The list of modes a user may assign something to. Wrong entries are left out."""
+    found = {}
+    for item in items if isinstance(items, list) else ():
+        if (isinstance(item, dict) and isinstance(item.get("id"), str) and MODE.fullmatch(item["id"])
+                and item.get("base") in BASES and len(found) < MAX_MODES
+                and (item.get("name") is None or isinstance(item["name"], str) and item["name"].isprintable()
+                     and 0 < len(item["name"].strip()) and len(item["name"]) <= 60)):
+            found.setdefault(item["id"], dict(id=item["id"], name=item.get("name"), base=item["base"]))
+    return list(found.values())
+
+
+def _apply(items):
+    """Which plugins the user asked to adopt the mode. Wrong or old entries are left out."""
+    found = {}
+    for plugin, item in items.items() if isinstance(items, dict) else ():
+        try:
+            if plugin in PLUGINS and isinstance(item["signature"], str) and -60 <= age(item["at"]) < SETTLE:
+                found[plugin] = dict(signature=item["signature"], at=item["at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return found
+
+
+def _since(value):
+    """A hint only: a wrong one must not cost the mode."""
+    try:
+        return value if value is not None and age(value) >= -60 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def read_house(raw, plugin):
+    """The house mode in a snapshot that read() accepted. None if it is missing, ValueError if it is wrong."""
+    item = raw.get("house")
+    if item is None:
+        return None
+    try:
+        mode, name, base, fits, since = (item.get(k) for k in ("mode", "name", "base", "fits", "since"))
+        good = (MODE.fullmatch(mode) and (name is None or 0 < len(name.strip()) and len(name) <= 60)
+                and (name is None or name.isprintable()))
+        if plugin == HOUSE:
+            good = good and base in BASES and age(since) >= -60
+        else:
+            good = good and (fits is None or isinstance(fits, list) and all(f in BASES for f in fits))
+    except (AttributeError, TypeError, ValueError):
+        good = False
+    if not good:
+        raise ValueError("house")
+    return dict(plugin_id=plugin, mode=mode, name=name, base=base, fits=fits, since=_since(since),
+                modes=_modes(item.get("modes")) if plugin == HOUSE else [],
+                apply=_apply(item.get("apply")) if plugin == HOUSE else {},
+                follows=item.get("follows") is True)
+
+
 def usable(item, limit=DISPLAY_AGE):
     """True for a present value that is recent enough. Settings do not age."""
     return item["quality"] == "ok" and (item["kind"] == "configured" or age(item["at"]) <= limit)
@@ -221,6 +312,7 @@ RULES = {
     "window.contact": dict(hold=300, pause=False, repair=False),
     "building.vacation": dict(hold=300, pause=False, repair=False),
     "room.temperature": dict(hold=1800, pause=False, repair=False),
+    "house.mode": dict(hold=0, pause=False, repair=False),
 }
 AZIMUTH_TOLERANCE = 15
 TEMPERATURE_TOLERANCE = 2
@@ -241,13 +333,43 @@ def _differs(field, values):
     return len(set(values)) > 1
 
 
-def compare(values, registry_areas, registry_floors):
+def settling(chosen, item):
+    """True while a plugin that adopts the house mode by itself has not dealt with the latest choice yet."""
+    return item["follows"] and item["since"] != chosen["since"] and age(chosen["since"]) < SETTLE
+
+
+def house_signature(chosen, item):
+    """Names one difference. The answer to it belongs to this choice. Choosing a mode again asks again."""
+    text = json.dumps(["house.mode", item["plugin_id"], chosen["mode"], chosen["since"], item["mode"]])
+    return sha256(text.encode()).hexdigest()[:16]
+
+
+def compare_house(houses):
+    """One difference for every plugin whose mode does not suit the mode chosen in 3D Captain."""
+    chosen = next((h for h in houses if h["plugin_id"] == HOUSE), None)
+    found = []
+    for item in houses if chosen else ():
+        if item is chosen or item["fits"] is None or chosen["base"] in item["fits"] or settling(chosen, item):
+            continue
+        found.append(dict(
+            signature=house_signature(chosen, item), rule="house.mode", subject=item["plugin_id"],
+            entity_id=None, device_id=None, area_id=None, pause=False, repair=False,
+            sides=[dict(plugin_id=h["plugin_id"], value=h["name"] or h["mode"], named=h["name"] is not None)
+                   for h in (chosen, item)],
+        ))
+    return found
+
+
+def compare(values, registry_areas, registry_floors, houses=()):
     """Find the same thing stored or reported differently.
 
     values: released values of all plugins. registry_areas: entity registry ID to
     area in Home Assistant. registry_floors: area to floor in Home Assistant.
+    houses: house modes of all plugins.
     """
     groups = {}
+    # The house mode says more than vacation yes or no. Plugins that report it are not asked twice.
+    asked = {h["plugin_id"] for h in houses if h["fits"] is not None} if any(h["plugin_id"] == HOUSE for h in houses) else set()
 
     def side(field, subject, plugin, value, item=None):
         group = groups.setdefault((field, subject), dict(sides={}, item=item))
@@ -266,7 +388,8 @@ def compare(values, registry_areas, registry_floors):
         if field == "room.temperature":
             side(field, item["area_id"], plugin, item["value"])
         elif field == "building.vacation":
-            side(field, "building", plugin, item["value"])
+            if plugin not in asked:
+                side(field, "building", plugin, item["value"])
         elif subject := _subject(item):
             side(field, subject, plugin, item["value"], item)
     for field, subject in list(groups):
@@ -303,6 +426,7 @@ def compare(values, registry_areas, registry_floors):
             pause=rule["pause"], repair=rule["repair"],
             sides=[dict(plugin_id=p, value=v) for p, v in sorted(sides.items())],
         ))
+    found += compare_house(houses)
     return sorted(found, key=lambda d: (not d["pause"], d["rule"], d["subject"]))
 
 
