@@ -73,6 +73,7 @@ class SolarMixin:
                     self.position is not None
                     and self._expected is not None
                     and abs(self.position - self._expected) > self._tolerance()
+                    and (self._stood is None or abs(self.position - self._stood) > self._tolerance())
                     and self.state in SOLAR_STATES
                     and not self.cfg.get("no_position")
                 ):

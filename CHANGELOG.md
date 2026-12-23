@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.10.2
+
+- Fixed: a shutter that came to rest slightly beside its target, for example at 4 % instead of 0 %, switched to manual mode when it was briefly unavailable or Home Assistant restarted. Shutter Captain now remembers the height before the outage. The same height afterwards is no manual move, and the automation keeps running. A different height still counts as moved by hand.
+
 ## 4.10.1
 
 - Fixed: with **daily control**, manual mode did not end at the next scheduled event, so the shutter stayed closed all morning or open all evening (refs #5). It now ends when daily control releases the move. A pause and a manual mode with a fixed duration stay as they are.

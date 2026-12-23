@@ -154,6 +154,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self.plan_tomorrow = logic.AreaTimes(None, None)
 
         self._expected: int | None = None
+        self._stood: int | None = None  # last height reported at rest, kept through an outage
         self._command_until: datetime | None = None
         self._pending_tilt: int | None = None
         self._sun_flags: dict[str, bool] = {"out_temp": False, "in_temp": False, "light": False}
@@ -233,6 +234,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self._lock_pending = bool(data.get("lock_pending", False))
         assumed = data.get("assumed")
         self._assumed = int(assumed) if isinstance(assumed, (int, float)) else None
+        stood = data.get("stood")
+        self._stood = stood if type(stood) is int else None
         self._restore_solar(data.get("solar"))
         before = data.get("reason")
         self._reason_before = before if isinstance(before, str) and before else None
@@ -264,6 +267,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "state": self.state,
             "last_move": _iso(self.last_move),
             "expected": self._expected,
+            "stood": self._stood,
             "open1_at": _iso(self._open1_at),
             "insect_day": self._insect_day.isoformat() if self._insect_day else None,
             "top_day": self._top_day.isoformat() if self._top_day else None,
@@ -331,6 +335,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         position = self.position
         if self._expected is None:
             self._expected = position
+        if position is not None:
+            self._stood = position
         # Window open and shutter not where the automation wants it: show why.
         if (
             self._last_window != "closed"
@@ -1656,6 +1662,17 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             return
         old = event.data["old_state"]
         old_pos = old.attributes.get("current_position") if old else None
+        if (
+            (old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN))
+            and new.attributes.get("current_position") is None
+            and int(new.attributes.get("supported_features", 0)) & CoverEntityFeature.SET_POSITION
+        ):
+            # Back again, but the height follows later: "open" alone does not mean 100 %.
+            self.hub.async_update()
+            return
+        stood, self._stood = self._stood, pos
+        if stood != pos:
+            self.hub.async_save()
         if self.emergency:
             self.hub.async_update()
             return
@@ -1678,6 +1695,10 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             self.hub.async_update()
             return
         if old_pos is not None and int(old_pos) == pos:
+            return
+        if old_pos is None and stood is not None and abs(pos - stood) <= tol:
+            # Back after an outage or restart, still where it stood: nobody moved it.
+            self.hub.async_update()
             return
 
         self._cancel_day()
