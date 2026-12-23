@@ -299,7 +299,8 @@ def test_replay_replaces_the_random_times(h):
 def test_next_move_field():
     now = datetime.now(UTC)
     c = NS(hub=NS(active=True), paused=False, manual_only=False, auto_up=True, auto_down=True,
-           next_event=lambda d: now + timedelta(hours=8 if d == "up" else 2))
+           next_event=lambda d: now + timedelta(hours=8 if d == "up" else 2),
+           _manual_active=lambda: c.manual, manual=False, manual_until=None, manual_ends_on_event=False, _day_cycles={})
     field, when = connect31.next_move(c)
     assert field == "shutter.next_close" and contract.valid(field, when)
     c.auto_down = False
@@ -313,6 +314,14 @@ def test_next_move_field():
             (dict(cond_mode="no_close"), True, False, "shutter.next_open"), (dict(cond_mode="no_open"), True, False, "shutter.next_close")):
         c.cfg, c.hub.area, c.hub.summer = cfg, area, summer
         assert connect31.next_move(c)[0] == wanted, cfg
+    c.cfg, c.manual = {}, True
+    assert connect31.next_move(c) is None, "manual mode without an end"
+    c.manual_until = now + timedelta(hours=4)
+    assert connect31.next_move(c)[0] == "shutter.next_open", "over before the opening"
+    c.manual_ends_on_event = True
+    assert connect31.next_move(c)[0] == "shutter.next_close"
+    c._day_cycles = {"down": dict(done="cancelled", stop=(now + timedelta(hours=3)).timestamp())}
+    assert connect31.next_move(c)[0] == "shutter.next_open", "today's closing is finished"
     c.paused = True
     assert connect31.next_move(c) is None
 

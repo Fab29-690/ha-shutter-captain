@@ -511,3 +511,128 @@ def test_configured_area_and_sun_guard(env):
         d.send.assert_awaited_once()
 
     asyncio.run(run(env))
+
+
+def manual(c, reset="next_event"):
+    original = c._opt
+    c._opt = lambda key: reset if key == "manual_reset" else original(key)
+    c.manual = True
+
+
+async def permit(d, direction):
+    """Regular trigger and resident permission inside the window."""
+    await d.c.async_day_check()
+    d.now += timedelta(hours=1, minutes=30)
+    await d.c.async_scheduled(direction)
+    await change(d, "Auf" if direction == "up" else "Bett")
+
+
+@pytest.mark.parametrize("direction", day.DIRECTIONS)
+def test_manual_ends_with_the_permitted_move(env, direction):
+    async def run(d):
+        c = setup(d, direction)
+        manual(c)
+        await c.async_day_check()
+        d.now += timedelta(hours=1, minutes=30)
+        await c.async_scheduled(direction)
+        assert c.manual, "nobody is awake or asleep yet"
+        d.send.assert_not_awaited()
+        await change(d, "Auf" if direction == "up" else "Bett")
+        assert not c.manual and c._day_cycles[direction]["done"] == "released"
+        d.send.assert_awaited_once()
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("reset,paused", [("never", False), ("timeout", False), ("next_event", True)])
+@pytest.mark.parametrize("direction", day.DIRECTIONS)
+def test_manual_that_stays_catches_up_on_resume(env, direction, reset, paused):
+    async def run(d):
+        c = setup(d, direction)
+        manual(c, reset)
+        c.paused = paused
+        c.desired_level, c.desired_state = (0, "down") if direction == "up" else (100, "up")
+        await permit(d, direction)
+        d.send.assert_not_awaited()
+        assert c.manual and c._day_cycles[direction]["done"] == "manual"
+        await c.async_resume()
+        assert d.send.await_args.args[2]["position"] == (100 if direction == "up" else 0)
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("paused", [False, True])
+def test_manual_stays_while_the_automation_is_off(env, paused):
+    async def run(d):
+        c = setup(d, "up")
+        manual(c)
+        c.paused = paused
+        c.desired_level, c.desired_state = 0, "down"
+        c.auto_up = False
+        await permit(d, "up")
+        assert c.manual and c._day_cycles["up"]["done"] == "automation"
+        assert c.desired_level == 0, "resuming must not open either"
+        d.send.assert_not_awaited()
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("value", ["unavailable", "unknown"])
+@pytest.mark.parametrize("direction", day.DIRECTIONS)
+def test_missing_contact_opens_but_never_closes(env, direction, value):
+    async def run(d):
+        c = setup(d, direction)
+        d.door.state = value
+        await permit(d, direction)
+        assert d.send.await_count == (direction == "up")
+        if direction == "down":
+            assert c._day_cycles["down"]["status"] == "safety"
+            d.door.state = "off"
+            await c.async_day_check()
+            d.send.assert_awaited_once()
+
+    asyncio.run(run(env))
+
+
+def test_open_contact_holds_even_if_the_other_is_missing(env):
+    async def run(d):
+        c = setup(d, "up")
+        c.cfg["tilt_entity"] = "binary_sensor.tilt"
+        d.states["binary_sensor.tilt"] = NS(state="on")
+        d.door.state = "unavailable"
+        await permit(d, "up")
+        d.send.assert_not_awaited()
+        d.states["binary_sensor.tilt"].state = "unavailable"
+        d.door.state = "on"
+        await c.async_day_check()
+        d.send.assert_not_awaited()
+
+    asyncio.run(run(env))
+
+
+def test_missed_opening_of_issue_5(env):
+    """Manual since the evening, contact offline, resident awake: the opening must still happen."""
+
+    async def run(d):
+        c = setup(d, "up", deadline="force")
+        manual(c)
+        d.door.state = "unavailable"
+        await permit(d, "up")
+        assert not c.manual and d.send.await_args.args[2]["position"] == 100
+
+    asyncio.run(run(env))
+
+
+def test_manual_released_but_open_door_waits(env):
+    async def run(d):
+        c = setup(d, "up")
+        manual(c)
+        d.door.state = "on"
+        await permit(d, "up")
+        assert not c.manual and c._day_cycles["up"]["status"] == "safety"
+        d.send.assert_not_awaited()
+        d.door.state = "off"
+        await c.async_day_check()
+        d.send.assert_awaited_once()
+
+    asyncio.run(run(env))

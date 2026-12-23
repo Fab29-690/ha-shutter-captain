@@ -981,8 +981,13 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self.state = STATE_PRIVACY if kind == "privacy" else STATE_MY
         self._set_reason(f"{kind}_button")
 
+    @property
+    def manual_ends_on_event(self) -> bool:
+        """Manual mode (no pause) that the next scheduled move ends."""
+        return self.manual and not self.paused and self._opt("manual_reset") == "next_event"
+
     def _event_releases_manual(self) -> None:
-        if self.manual and not self.paused and self._opt("manual_reset") == "next_event":
+        if self.manual_ends_on_event:
             self.manual = False
             self.manual_until = None
 
@@ -1548,7 +1553,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 if direction:
                     return (
                         generation == self._verify_generation and not self._delay_stopped
-                        and not self._blocked_for_stages(direction) and not coordination.safety_blocks(self)
+                        and not self._day_unsafe(direction)
                         and self.privacy_target() is None
                     )
                 if getattr(self, "_tilt_from_delay", False):
@@ -2313,11 +2318,11 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
 
     # ------------------------------------------------------------- closing stages
 
-    def _blocked_for_stages(self, direction: str = "down") -> bool:
+    def _blocked_for_stages(self, direction: str = "down", *, contact: bool = True) -> bool:
         return (
             self.emergency or self.alarm is not None or self.fire_latched or self._manual_active()
             or not self.hub.active or not (self.auto_up if direction == "up" else self.auto_down)
-            or self.window_state() != "closed" or self._frost_lock_active()
+            or (contact and self.window_state() != "closed") or self._frost_lock_active()
             or self._insect_back is not None or self._locked()
         )
 

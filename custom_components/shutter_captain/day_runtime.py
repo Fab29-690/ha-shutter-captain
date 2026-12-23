@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from . import coordination, day_control as policy
+from . import coordination, day_control as policy, facade
+from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
 
 
 class DayMixin:
@@ -140,9 +141,44 @@ class DayMixin:
             and c["day"] == policy.window(self._day_config, d, dt_util.now())[0]
         )
 
-    def _day_block(self, d):
+    def _contact_missing(self):
+        """No configured contact reports open, but at least one does not answer."""
+        return self.window_state() in ("closed", "unknown") and facade.contact(self) is None
+
+    def _day_unsafe(self, d):
+        # Going up never locks anybody out, so a contact that does not answer must not hold the
+        # morning back. Downwards the lockout stays strict.
+        absent = d == "up" and self._contact_missing()
+        return self._blocked_for_stages(d, contact=not absent) or [
+            b for b in coordination.safety_blocks(self) if not (absent and b == "door")
+        ]
+
+    def _day_release_manual(self, d, c):
+        """The permitted daily move is the time event that ends manual mode, as without daily control."""
+        block = self._day_block(d, manual=False)
+        if block in ("manual", "automation", "summer", "condition"):
+            return block
+        if not self.manual_ends_on_event:
+            self._day_remember(d, c)
+            return "manual"
+        self._event_releases_manual()
+        return self._day_block(d)
+
+    def _day_remember(self, d, c):
+        """Manual mode outlasts this move: resuming later must not return to the previous target."""
+        if d == "up":
+            level, state = self._open_level(), STATE_UP
+        elif c["full"]:
+            level, state = int(self.cfg["close_level"]), STATE_DOWN
+        elif self.cfg.get("cond_mode") == "half_close" and self.conditions_ok():
+            level, state = int(self.cfg["cond_level"]), STATE_INTERMEDIATE
+        else:
+            level, state = self._close_target()
+        self.desired_level, self.desired_state, self.desired_tilt = level, state, None
+
+    def _day_block(self, d, *, manual=True):
         mode = self.cfg[d + "_mode"]
-        if self._delay_stopped or self._manual_active() or self.paused or self.manual_only:
+        if self._delay_stopped or self.manual_only or (manual and (self._manual_active() or self.paused)):
             return "manual"
         if not self.hub.active or not getattr(self, "auto_" + d):
             return "automation"
@@ -152,7 +188,7 @@ class DayMixin:
             return "summer"
         if self.cfg.get("cond_mode") == ("no_open" if d == "up" else "no_close") and self.conditions_ok():
             return "condition"
-        if self._blocked_for_stages(d) or coordination.safety_blocks(self):
+        if self._day_unsafe(d):
             return "safety"
         if self.privacy_target() is not None or self._privacy_on is not None or self._vent_timer:
             return "privacy"
@@ -246,6 +282,8 @@ class DayMixin:
                 if action not in ("ready", "force"):
                     continue
                 block = self._day_block(d)
+                if block == "manual":
+                    block = self._day_release_manual(d, c)
                 if block:
                     c["status"] = block
                     if block in ("manual", "automation", "summer"):

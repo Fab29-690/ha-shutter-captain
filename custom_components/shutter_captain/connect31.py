@@ -120,12 +120,21 @@ def resting(c, direction):
     return cfg.get("cond_mode") == ("no_open" if direction == "up" else "no_close") and c.conditions_ok()
 
 
+def held(c, direction, when):
+    """Manual mode outlasts this move, or daily control has already finished with it."""
+    if c._manual_active() and not c.manual_ends_on_event and (c.manual_until is None or c.manual_until > when):
+        return True
+    cycle = c._day_cycles.get(direction)
+    return bool(cycle and cycle.get("done") and when.timestamp() < cycle["stop"])
+
+
 def next_move(c):
     """The nearer planned move as (field, UTC time). Nothing while the automation of this shutter rests."""
     if not c.hub.active or c.paused or c.manual_only:
         return None
     times = [(when, field) for direction, field in (("up", "shutter.next_open"), ("down", "shutter.next_close"))
-             if getattr(c, "auto_" + direction) and not resting(c, direction) and (when := c.next_event(direction))]
+             if getattr(c, "auto_" + direction) and not resting(c, direction) and (when := c.next_event(direction))
+             and not held(c, direction, when)]
     if not times:
         return None
     when, field = min(times)

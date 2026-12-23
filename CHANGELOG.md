@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.10.1
+
+- Fixed: with **daily control**, manual mode did not end at the next scheduled event, so the shutter stayed closed all morning or open all evening (refs #5). It now ends when daily control releases the move. A pause and a manual mode with a fixed duration stay as they are.
+- Fixed: resuming the automation after such a missed move went back to the previous target, for example to closed in the morning. It now goes to the position the missed move wanted.
+- **Daily control** opens in the morning even if the door or window contact does not answer. It still does not close then, and an open door still holds the move back.
+- Captain Connect no longer announces a next move that manual mode or a finished daily control holds back.
+
 ## 4.10.0
 
 - **Customise the overview** under **Settings → Customise overview**: drag cards to a new place, drag their edge or corner to resize them, hide them with ×. Click a card to choose its shape, background and accent colour, also your own colours. The text colour follows the background. **Shape and colours for all** gives every card the same look.
