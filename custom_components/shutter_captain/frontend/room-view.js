@@ -1,7 +1,7 @@
 // Rooms page: one card per Home Assistant room, filled with widgets each user can pick and sort.
 // Captain Connect only names the devices of a room. Values and switching use Home Assistant itself.
-import { coverRoom, roomList, editRoom } from "./rooms.js?v=4.10.0-r2";
-import { sharing } from "./views.js?v=4.10.0-r2";
+import { coverRoom, roomList, editRoom } from "./rooms.js?v=4.13.0";
+import { sharing } from "./views.js?v=4.13.0";
 
 const TOGGLES = ["light", "switch", "input_boolean", "fan"];
 const PARTNERS = { heating_captain: "Heating Captain", light_captain: "Light Captain", fab3d: "3D Captain", captain_3d: "3D Captain" };

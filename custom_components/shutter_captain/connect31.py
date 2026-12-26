@@ -79,34 +79,45 @@ def _illuminance(manager, c, b):
     return None
 
 
-VACATION = ("vacation_home", "vacation_away")
 REGULAR = ("home", "away", "guests", "homeoffice")
 
 
+def _vacation(hub):
+    return "vacation_away" if hub.vacation else "vacation_home" if hub.vacation_home else None
+
+
 def house(manager, bindings):
-    """Vacation yes or no is all this plugin knows. It is released together with the details of a shutter."""
+    """Travelling, off work at home, or neither is all this plugin knows. It is released together with the details of a shutter."""
     if not any(b["active"] and b["policy"]["details"] for b in bindings):
         return None
-    return contract.house("vacation" if manager.hub.vacation else "regular", **manager.exchange.follower.report())
+    return contract.house(_vacation(manager.hub) or "regular", **manager.exchange.follower.report())
 
 
-# --- Following the house mode: this plugin only switches its own vacation mode
+# --- Following the house mode: this plugin only switches its own two vacation modes
 
-ACTIONS = ("vacation:on", "vacation:off")
+# "vacation:on" keeps its meaning from before 4.13: the residents are travelling.
+ACTIONS = ("vacation:home", "vacation:on", "vacation:off")
+ACTION = {"vacation_home": "vacation:home", "vacation_away": "vacation:on", None: "vacation:off"}
+FLAG = {"vacation:home": "vacation_home", "vacation:on": "vacation"}
 
 
 def follower(manager, stored):
     hub = manager.hub
 
     async def apply(action, _confirmed):
-        value = action == "vacation:on"
-        if action in ACTIONS and hub.flags["vacation"] is not value:
-            await hub.async_set_flag("vacation", value)
+        if flag := FLAG.get(action):
+            if not hub.flags[flag]:
+                await hub.async_set_flag(flag, True)
+        elif action in ACTIONS:
+            for flag in FLAG.values():
+                if hub.flags[flag]:
+                    await hub.async_set_flag(flag, False)
 
     return captain_exchange.Follower(
         manager.hass, stored, valid=ACTIONS.__contains__, apply=apply, save=lambda: hub.async_save(),
-        matches=lambda action: hub.vacation is (action == "vacation:on"), fits=lambda: VACATION if hub.vacation else REGULAR,
-        defaults=dict.fromkeys(VACATION, "vacation:on") | dict.fromkeys(REGULAR, "vacation:off"))
+        matches=lambda action: ACTION[_vacation(hub)] == action,
+        fits=lambda: (mode,) if (mode := _vacation(hub)) else REGULAR,
+        defaults={"vacation_home": "vacation:home", "vacation_away": "vacation:on"} | dict.fromkeys(REGULAR, "vacation:off"))
 
 
 def resting(c, direction):

@@ -15,7 +15,8 @@ from .entity import HubEntity, ShutterEntity
 
 FLAG_ICONS = {
     "master": "mdi:power",
-    "vacation": "mdi:beach",
+    "vacation_home": "mdi:home-heart",
+    "vacation": "mdi:airplane",
     "school_holiday": "mdi:school-outline",
     "auto_living": "mdi:sofa-outline",
     "auto_sleep": "mdi:bed-outline",

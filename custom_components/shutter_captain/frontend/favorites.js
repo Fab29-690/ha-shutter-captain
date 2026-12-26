@@ -1,9 +1,9 @@
 // Favourites page and quick actions. Both lists belong to one user, see views.js.
-import { roomName } from "./rooms.js?v=4.10.0-r2";
-import { sharing } from "./views.js?v=4.10.0-r2";
+import { roomName } from "./rooms.js?v=4.13.0";
+import { sharing } from "./views.js?v=4.13.0";
 
 const AREAS = ["living", "sleep", "children"];
-const QUICK = ["cmd:open:all", "cmd:sun_protect:all", "cmd:close:all", "flag:vacation"];
+const QUICK = ["cmd:open:all", "cmd:sun_protect:all", "cmd:close:all", "flag:vacation_home", "flag:vacation"];
 const INFOS = ["scenes", "connect", "alerts", "history", "trips", "sun", "weather"];
 const LEGACY = [null, "scenes", "connect", "alerts", "history"]; // module numbers up to 4.6
 const LIMIT = 100;
@@ -11,7 +11,7 @@ const LIMIT = 100;
 const statusOf = (panel, sid) => panel._shutterStates().find(s => s.attributes.subentry_id === sid);
 const unique = list => [...new Set(list)].slice(0, LIMIT);
 
-/** Quick actions of this user. A missing or damaged list falls back to the four standard ones. */
+/** Quick actions of this user. A missing or damaged list falls back to the standard ones. */
 export function quickList(pref) {
   if (!Array.isArray(pref.quick)) return [...QUICK];
   return unique(pref.quick.filter(id => typeof id === "string" && /^(cmd|flag|scene):./.test(id)));
@@ -40,10 +40,10 @@ export function quickInfo(panel, id) {
   const hub = panel._hub();
   if (kind === "scene") return {label: id.slice(6), hint: t("Eigene Szene","Own scene"), icon: "mdi:star", art: "own"};
   if (kind === "flag") {
-    const f = {vacation: ["sc_vacation","mdi:beach","beach"], school_holiday: ["school_holiday","mdi:school-outline","plain"], master: ["master","mdi:power","plain"]}[key];
+    const f = {vacation_home: ["vacation_home","mdi:home-heart","home"], vacation: ["sc_vacation","mdi:airplane","beach"], school_holiday: ["school_holiday","mdi:school-outline","plain"], master: ["master","mdi:power","plain"]}[key];
     if (!f) return null;
     const state = hub ? panel._flagOn(hub, key) : {on: false};
-    return {label: key === "master" ? t("Automatik ein/aus","Automation on/off") : panel.t(f[0]), hint: t("Ein- und ausschalten","Switch on and off"), icon: f[1], art: f[2], on: state.on, entity: state.id};
+    return {label: key === "master" ? t("Automatik ein/aus","Automation on/off") : panel.t(f[0]), hint: {vacation_home: t("Du hast frei und bist da: Zeiten für freie Tage","You are off and at home: day-off times"), vacation: t("Niemand ist zu Hause","Nobody is home")}[key] || t("Ein- und ausschalten","Switch on and off"), icon: f[1], art: f[2], on: state.on, entity: state.id};
   }
   const verb = {open: ["sc_morning","mdi:weather-sunset-up","morning","mdi:arrow-up"], sun_protect: ["sc_sun","mdi:white-balance-sunny","sun","mdi:white-balance-sunny"],
     close: ["sc_evening","mdi:weather-night","night","mdi:arrow-down"], auto: ["auto","mdi:autorenew","plain","mdi:autorenew"], stop: ["stop","mdi:stop","plain","mdi:stop"]}[key];
@@ -114,7 +114,7 @@ export function favorites(panel, box, esc, {pref, persist, infos, scenes}) {
     return {
       quick: [[t("Alle Rollläden","All shutters"), ["open","sun_protect","close","stop","auto"].map(k => "cmd:"+k+":all")],
         [t("Zeitprofile","Schedules"), AREAS.flatMap(a => ["open","sun_protect","close","auto"].map(k => "cmd:"+k+":"+a))],
-        [t("Schalter","Switches"), ["flag:vacation","flag:school_holiday","flag:master"]],
+        [t("Schalter","Switches"), ["flag:vacation_home","flag:vacation","flag:school_holiday","flag:master"]],
         [t("Eigene Szenen","Own scenes"), scenes().map(n => "scene:"+n)]],
       favs: [[t("Geräte","Devices"), panel._shutterStates().filter(s => s.attributes.subentry_id).map(s => "dev:"+s.attributes.subentry_id)],
         [t("Gruppen","Groups"), covers.filter(group).map(id => "cover:"+id)],

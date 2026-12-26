@@ -233,8 +233,10 @@ async def position(hub, sid, level):
     c = hub.shutters[sid]
     if c.device_type != "shutter" or type(level) is not int or not 0 <= level <= 100:
         raise ValueError("Invalid target")
+    stood = c.position
     if not manual_allowed(c, level) or not await c._move(level, reason="dashboard_manual"):
         raise ValueError("Blocked or unsupported position")
+    c._note_manual("dashboard", stood, level)
     c.manual, c.paused, c.manual_until = True, False, None
     c._studio_mode = ""
     c._wake_start = None
@@ -580,8 +582,10 @@ def dashboard(hub):
         settings=settings(hub),
         saved=bool(hub.previous),
         vacation=hub.flags.get("vacation", False),
+        home=hub.flags.get("vacation_home", False),
         recorded=captains.recorded(hub),
         away=hub.vacation,
+        vacation_home=hub.vacation_home,
         forecast=hub.forecast,
         partner=bool(heating(hub)),
         sharing=bool(rooms) or any(row.get("energy") or row.get("climate") for row in result["rows"]),

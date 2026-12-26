@@ -1,9 +1,9 @@
-import { followValues } from "./captain-deviations.js?v=4.10.0-r2";
-import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.10.0-r2";
-import { coverRoom, editRoom } from "./rooms.js?v=4.10.0-r2";
-import { roomView } from "./room-view.js?v=4.10.0-r2";
-import { favorites } from "./favorites.js?v=4.10.0-r2";
-import { storage, preferences, savePreferences, readView, writeView } from "./views.js?v=4.10.0-r2";
+import { followValues } from "./captain-deviations.js?v=4.13.0";
+import { connectView, grantDialog, centralPlan, decision } from "./connect.js?v=4.13.0";
+import { coverRoom, editRoom } from "./rooms.js?v=4.13.0";
+import { roomView } from "./room-view.js?v=4.13.0";
+import { favorites } from "./favorites.js?v=4.13.0";
+import { storage, preferences, savePreferences, readView, writeView } from "./views.js?v=4.13.0";
 // The dashboard works entirely with Shutter Captain. Partner readings are optional.
 const views = ["Favoriten","Räume","Automatik","Testlauf","Statistik","Wartung","Connect","Sicherung"];
 const clock = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,"0")).join(":");
@@ -66,15 +66,16 @@ export async function studio(panel,root,esc,page,requestedSid) {
     const play=entityOpts(/^(media_player|input_boolean|binary_sensor|switch)\./,g.player);
     return grid(group(t("Für alle Rollläden","All shutters"),check("learn",t("Manuelle Positionen lernen · 7 Tage lokal","Learn manual positions · 7 days locally"),g.learn)+
       num("threshold",t("Mindestzahl gleicher Tage","Minimum matching days"),g.threshold,2,7)+
-      check("holiday",t("Urlaub · variable Fahrzeiten und optionale Heizkopplung","Vacation · varied times and optional heating link"),g.holiday)+
-      check("replay",t("Im Urlaub die Fahrten der letzten Wochen wiederholen","Repeat the moves of recent weeks on vacation"),g.replay)+
-      `<small>${t("Zeichnet ab dem Einschalten auf, wann deine Rollläden an normalen Tagen fahren. Im Urlaub gelten die Zeiten desselben Wochentags mit ein paar Minuten Abweichung. Ohne Aufzeichnung bleiben die variablen Zeiten.","Records from now on when your shutters move on ordinary days. On vacation the times of the same weekday apply, shifted by a few minutes. Without a record the varied times stay.")} ${t("Aufgezeichnete Tage","Recorded days")}: ${data.recorded??0}</small>`+
+      check("holiday",t("Verreist · variable Fahrzeiten und optionale Heizkopplung","Travelling · varied times and optional heating link"),g.holiday)+
+      check("replay",t("Verreist · die Fahrten der letzten Wochen wiederholen","Travelling · repeat the moves of recent weeks"),g.replay)+
+      `<small>${t("Zeichnet ab dem Einschalten auf, wann deine Rollläden an normalen Tagen fahren. Bist du verreist, gelten die Zeiten desselben Wochentags mit ein paar Minuten Abweichung. Ohne Aufzeichnung bleiben die variablen Zeiten.","Records from now on when your shutters move on ordinary days. While you are travelling the times of the same weekday apply, shifted by a few minutes. Without a record the varied times stay.")} ${t("Aufgezeichnete Tage","Recorded days")}: ${data.recorded??0}</small>`+
+      `<small>${t("Beides gilt nur, wenn „Verreist“ eingeschaltet ist, damit das Haus bewohnt wirkt. Bei „Urlaub zu Hause“ fahren die Rollläden ganz normal, aber nach den Zeiten für freie Tage.","Both only count while Travelling is on, so the house looks lived in. With Holiday at home the shutters move as usual, but use the times for days off.")}</small>`+
       row(t("TV oder Beamer","TV or projector"),select("player",play,g.player))+
       row(t("Szene bei Wiedergabe","Playback scene"),select("cinema",[["","—"],...Object.keys(data.scenes).map(k=>[k,k])],g.cinema))+
       check("tv",t("Szene auch starten, wenn Light Captain in diesem Raum Fernsehen meldet","Also start the scene when Light Captain reports TV in this room"),g.tv)+
       `<small>${t("Gilt nur für Rollläden der Szene, die im selben Raum liegen. Wähle dafür oben eine Szene und gib die Lichtzone in Light Captain für Captain Connect frei.","Only counts for shutters of the scene in the same room. Choose a scene above and release the light zone in Light Captain for Captain Connect.")}</small>`+
       check("test",t("Neue Regeln pausieren · bestehende Zeitpläne bleiben aktiv","Pause new rules · existing schedules stay active"),g.test)+
-      `<small>${t("Vorrang haben Sperren, dann TV, Urlaub, bestätigte Zeit, Aufwachen und Nacht. Testlauf sendet keine Befehle.","Locks first, then TV, vacation, accepted time, wake and night. Dry runs never send commands.")}</small>`)+
+      `<small>${t("Vorrang haben Sperren, dann TV, Verreist, bestätigte Zeit, Aufwachen und Nacht. Testlauf sendet keine Befehle.","Locks first, then TV, travelling, accepted time, wake and night. Dry runs never send commands.")}</small>`)+
       (p?group(picker(),(a?row(clock(a.at)+" · "+a.level+" % · "+a.days+t(" Tage"," days"),button("accept",t("Übernehmen","Accept"),true)+button("dismiss",t("Ablehnen","Dismiss"))):t("Kein neuer Lernvorschlag","No new suggestion"))+
       check("enabled",t("Tägliche Regel aktiv","Daily rule active"),p.enabled)+
       row(t("Uhrzeit","Time"),`<input aria-label="Time" type="time" required name="at" value="${clock(p.at)}">`)+num("level",t("Öffnung %","Open %"),p.level,0,100)+
@@ -88,7 +89,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
   }
   let inputs={time:"13:00",outside:28,inside:24,lux:30000,movie:false,vacation:false};
   function dry(){
-    return group(t("Simulation für heute · keine Fahrbefehle","Today’s simulation · no commands"),bar(`<input aria-label="Time" required type="time" name="time" value="${inputs.time}">`+check("movie","TV",inputs.movie)+check("vacation",t("Urlaub","Vacation"),inputs.vacation))+
+    return group(t("Simulation für heute · keine Fahrbefehle","Today’s simulation · no commands"),bar(`<input aria-label="Time" required type="time" name="time" value="${inputs.time}">`+check("movie","TV",inputs.movie)+check("vacation",t("Verreist","Travelling"),inputs.vacation))+
       num("outside",t("Außen °C","Outside °C"),inputs.outside,-80,65)+num("inside",t("Innen °C","Inside °C"),inputs.inside,-20,70)+num("lux","Lux",inputs.lux,0,200000)+button("simulate",t("Alle Rollläden prüfen","Check all shutters"),true)+
       report.map(r=>row(esc(data.rows.find(x=>x.sid===r.sid)?.name||"—")+(r.conflict?" · "+t("Konflikt","Conflict"):""),(r.choices.map(([a,v])=>esc(reasons[a]||a)+" "+v+" %").join(" / ")||"—")+" "+esc(r.blocked.map(k=>reasons[k]||k).join(", ")))).join("")+
       `<small>${t("Aktuelle Kontakte und Wetterdaten. Bei Konflikten steht der erste Vorschlag vorn. Zeitplanfahrten werden für die gewählte Minute angezeigt.","Live contacts and weather. Highest priority first. Scheduled moves are shown for the selected minute.")}</small>`);
@@ -139,7 +140,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
       ordered().filter(x=>x.pair&&x.missing?.length).map(x=>row(esc(x.name),esc(x.missing.join(", ")))).join("");
     return connectView(panel,data.connect3,esc,{row,group,button,t})+
       group("Captain Connect 2 · "+(data.partner?t("Partner verfügbar","Partner available"):t("Eigenständiger Betrieb","Standalone mode")),
-      diagnostics+`<p>${t("Optional in Heating Captain unter Einstellungen → Captain Connect freigeben. Urlaub muss auf beiden Seiten aktiviert sein. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain → Settings → Captain Connect. Vacation sharing needs both switches. Heating Captain controls the heating.")}</p>`+
+      diagnostics+`<p>${t("Optional in Heating Captain unter Einstellungen → Captain Connect freigeben. „Verreist“ senkt die Heizung nur ab, wenn der gemeinsame Urlaub auf beiden Seiten aktiviert ist. „Urlaub zu Hause“ senkt nie ab. Die Heizregelung bleibt bei Heating Captain.","Optionally enable in Heating Captain → Settings → Captain Connect. Travelling only lowers the heating if vacation sharing is on in both. Holiday at home never does. Heating Captain controls the heating.")}</p>`+
       check("connect_weather",t("Stundenprognose gemeinsam nutzen","Use shared hourly forecast"),g.connect_weather)+
       dimText(t("Gekoppelte Fenster bei Sonne ab 28 °C Prognose früher beschatten, bis 5 °C Wärme nutzen. Heizabsenkung separat in Heating Captain.","Paired windows can shade sooner at forecast highs of 28 °C and capture heat at lows of 5 °C. Enable heating setback separately."))+
       check("connect_match",t("Raumzuordnung vorschlagen","Suggest room pairings"),g.connect_match)+
@@ -147,8 +148,9 @@ export async function studio(panel,root,esc,page,requestedSid) {
       (g.connect_match?group(t("Gleicher Raum","Same room"),proposed||dimText(t("Keine neuen Treffer. Freigabe und Räume prüfen.","No new matches. Check sharing and rooms."))):"")+
       (x?picker()+(g.connect_weather?row(t("Nächste 3 Stunden","Next 3 hours"),esc(weather)):"")+
       row("Thermostat",select("pair",choices,x.pair))+bar(button("pair",t("Zuordnung speichern","Save pairing"),true)):"")+
-      row(t("Urlaubsschalter","Vacation switch"),button("vacation",data.vacation?t("Ausschalten","Disable"):t("Einschalten","Enable")))+
-      dimText(t("Urlaub effektiv","Effective vacation")+" · "+(data.away?"✓":"—")))+
+      row(t("Urlaub zu Hause","Holiday at home")+"<br>"+dimText(t("Du hast frei und bist da. Es gelten die Zeiten für freie Tage.","You are off and at home. The times for days off apply.")),button("vacation_home",data.home?t("Ausschalten","Disable"):t("Einschalten","Enable")))+
+      row(t("Verreist","Travelling")+"<br>"+dimText(t("Niemand ist zu Hause.","Nobody is home.")),button("vacation",data.vacation?t("Ausschalten","Disable"):t("Einschalten","Enable")))+
+      dimText(t("Gilt gerade","Active now")+" · "+(data.away?t("Verreist","Travelling"):data.vacation_home?t("Urlaub zu Hause","Holiday at home"):"—")))+
       group(t("Raumtemperatur → Soll · Heizlast heute","Room → target · load today"),ordered().map(climate).join(""))+
       group(t("Wärmemodell heute","Today’s thermal model"),row(t("Sonnengewinn","Solar gain"),a+" min")+row(t("Nachtdämmung","Night insulation"),b+" min")+
       `<strong>≈ ${heat.toFixed(2)} kWh · ${(heat*data.settings.tariff/100).toFixed(2)} €</strong>`+
@@ -344,7 +346,10 @@ export async function studio(panel,root,esc,page,requestedSid) {
         await refresh();msg.textContent=t("Gekoppelt","Paired");return;
       }
       if(key==="pair")await api("pair",{sid,entity:get("pair")});
-      if(key==="vacation"&&confirm(t("Urlaubsmodus für diese Installation ändern?","Change vacation mode for this installation?")))await api("vacation",{value:!data.vacation});
+      if(["vacation","vacation_home"].includes(key)&&confirm(t("Urlaub für diese Installation ändern?","Change the holiday mode for this installation?"))){
+        const home=key==="vacation_home";
+        await api("vacation",{home,value:!(home?data.home:data.vacation)});
+      }
       if(key==="backup")await api("save_backup");
       if(key==="scene"){
         const name=Object.keys(data.scenes)[i];
@@ -361,7 +366,7 @@ export async function studio(panel,root,esc,page,requestedSid) {
         await api("configure",{settings:cfg,sid,policy:p});
       }
       persist();
-      if(["refresh","save","pair","accept","dismiss","scene","backup","vacation"].includes(key)){
+      if(["refresh","save","pair","accept","dismiss","scene","backup","vacation","vacation_home"].includes(key)){
         await refresh();if(!msg.textContent)msg.textContent=t("Aktualisiert","Updated");
       }else render();
     }catch(error){msg.textContent=error.message||String(error)}

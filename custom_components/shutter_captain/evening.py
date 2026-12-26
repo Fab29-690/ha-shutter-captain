@@ -10,7 +10,7 @@ from homeassistant.helpers.event import async_track_point_in_time, async_track_s
 from homeassistant.util import dt as dt_util
 
 from . import close_delay as policy, coordination, operations, studio
-from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_UP
+from .const import STATE_DOWN, STATE_INTERMEDIATE, STATE_NONE, STATE_UP
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -234,7 +234,23 @@ class EveningMixin:
             self._stage1_at = None
             self._changed()
 
-    async def _delay_trigger(self, full=False):
+    def _delay_release_manual(self):
+        """The evening close ends manual mode as without a delay: the hold runs, then the shutter closes."""
+        if not self.manual_ends_on_event:
+            return
+        self._event_releases_manual()
+        # Nothing moves yet, so say where the shutter stands instead of "manual".
+        at_top = self.position is not None and abs(self.position - self._open_level()) <= self._tolerance()
+        self.state = STATE_UP if at_top else STATE_NONE
+
+    def _delay_remember(self, c):
+        """A pause or lasting manual mode outlives this close: resuming later catches up on it."""
+        self.desired_level, self.desired_state = self._delay_target(c)
+        self.desired_tilt = None
+        self._cancel_evening()
+        self._set_reason("blocked_manual")
+
+    async def _delay_trigger(self, full=False, *, ends_manual=True):
         """Consume the normal close, including duplicate brightness and stage-one events."""
         if not self.delay_enabled:
             return False
@@ -269,6 +285,8 @@ class EveningMixin:
             self._cycle = policy.Cycle(ts, latest, release=None if self._signals().hold else ts, full=full)
             self._delay_status = "idle"
             self._stage1_at = self._stage2_for = None
+            if ends_manual:
+                self._delay_release_manual()
             self._changed()
         await self.async_check_delay()
         return True
@@ -332,9 +350,9 @@ class EveningMixin:
                 self._cancel_evening()
                 self._set_reason("delay_expired")
             return
+        held = self._manual_active() or self.paused
         if (
-            self._manual_active()
-            or self.paused
+            (held and c.phase != "waiting")
             or not self.auto_down
             or not self.hub.active
             or not self._delay_period(now)
@@ -358,10 +376,15 @@ class EveningMixin:
             self._changed()
         if action in ("hold", "grace"):
             self._arm_delay(c.latest if release is None else release)
+            if held:
+                return
             status = signals.reason if action == "hold" else "grace"
             if self._delay_status != status:
                 self._delay_status = status
                 self._set_reason("delay_" + status)
+            return
+        if held:
+            self._delay_remember(c)
             return
         opening = action == "reopen"
         level, state = (int(self.cfg["delay_level"]), STATE_UP) if opening else self._delay_target(c)

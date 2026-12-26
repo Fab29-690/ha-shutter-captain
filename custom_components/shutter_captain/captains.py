@@ -114,7 +114,7 @@ async def daylight(hub, data):
 def observe(c, old, new):
     """Remember where a shutter came to rest on an ordinary day. Only while the replay is switched on."""
     hub = c.hub
-    if not hasattr(hub, "trips") or not studio.settings(hub)["replay"] or hub.vacation:
+    if not hasattr(hub, "trips") or not studio.settings(hub)["replay"] or hub.vacation or hub.vacation_home:
         return
     if not old or not new or new.state not in ("open", "closed") or old.state not in ("open", "closed", "opening", "closing"):
         return

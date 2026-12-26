@@ -1,4 +1,5 @@
-import { roomName } from "./rooms.js?v=4.10.0-r2";
+import { manualText } from "./hand.js?v=4.13.0";
+import { roomName } from "./rooms.js?v=4.13.0";
 // Standalone panel section. No service is called by the simulator or the house view.
 export async function cockpit(panel, root, esc, reasons, page, initialSid) {
   const de = panel.lang === "de";
@@ -134,7 +135,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
         <small>${esc(roomName(panel,x.cover))}</small>
         <div class="drive-times">${timed("up")}${timed("down")}</div>
         ${report(t("Kontakt","Contact"),contact)}${report(t("Sonnenschutz","Shading"),shade)}
-        ${report(t("Letzter Grund","Last reason"),reasons[x.reason]||x.reason||"—")}
+        ${report(t("Letzter Grund","Last reason"),reasons[x.reason]||x.reason||"—")}${x.manual_info?report(t("Handbetrieb","Manual mode"),manualText(panel,x.manual_info)):""}
         <details ${open?"open":""}><summary>${t("Bedingungen & Einstellungen","Conditions & settings")}</summary>
         ${report(t("Öffnung / Schluss","Open / closed"),pct(d.open_level)+" / "+pct(d.close_level))}
         ${report("↑ "+t("Sperren","Blocks"),text(x.up))}${report("↓ "+t("Sperren","Blocks"),text(x.down))}
@@ -171,7 +172,7 @@ export async function cockpit(panel, root, esc, reasons, page, initialSid) {
       html=`<section><h2>Captain Connect</h2><p>${t("Nur für gekoppelte Rollläden. In Heating Captain unter Einstellungen → Captain Connect aktivieren und am Rollladen einen Sonnenmodus einschalten. Bei Sonne vor dem Fenster unter 15 °C außen Heizwärme nutzen, ab 1 °C über Soll oder im Kühlbetrieb verschatten. Hitzeschutz hat Vorrang.","Enable under Heating Captain → Settings → Captain Connect and select a sun mode on the shutter. In direct sun, use solar gains below 15 °C outdoors and shade at 1 °C above target or during cooling. Heat protection takes priority.")}</p>
       ${rows.map((x,i)=>line(`<b>${esc(x.name)}</b><br>${x.climate?(x.climate.eco?"Eco · ":"")+x.climate.temp+" °C / "+x.climate.target+" °C · "+({gain:t("Sonnenwärme","Solar gain"),shade:t("Beschattung","Shade")}[x.decision]||t("Bereit","Ready")):x.pair?t("Inaktiv oder gesperrt","Inactive or blocked"):"—"}`,esc(x.pair || t("Nicht gekoppelt","Unpaired")))).join("")}</section>`;
     }else if(page===5){
-      html=`<section><h2>${t("Letzte 250 Fahrbefehle und Prüfungen","Last 250 commands and checks")}</h2>${data.events.map(x=>line(stamp(x.at)+" · "+esc(x.name),esc(reasons[x.reason]||x.reason||"—")+" · "+x.target+" % · "+({sent:t("Gesendet","Sent"),retry:t("Wiederholt","Retry"),failed:t("Ziel verfehlt","Missed")}[x.kind]||"—"))).join("")||t("Noch keine Fahrbefehle.","No commands yet.")}</section>`;
+      html=`<section><h2>${t("Letzte 250 Fahrbefehle und Prüfungen","Last 250 commands and checks")}</h2>${data.events.map(x=>line(stamp(x.at)+" · "+esc(x.name),esc(reasons[x.reason]||x.reason||"—")+" · "+x.target+" % · "+({sent:t("Gesendet","Sent"),retry:t("Wiederholt","Retry"),failed:t("Ziel verfehlt","Missed"),manual:t("Von Hand","By hand")}[x.kind]||"—"))).join("")||t("Noch keine Fahrbefehle.","No commands yet.")}</section>`;
     }else{
       html=`<section><h2>${t("Wartung seit Aktivierung","Maintenance since activation")}</h2><p>${t("Befehle sind keine bestätigten Motorfahrten. Fehlversuche setzen die Fahrtprüfung voraus.","Commands are not confirmed motor movements. Failure counts require position verification.")}</p>${rows.map(x=>line(`<b>${esc(x.name)}</b><br>${x.stats.last?stamp(x.stats.last):"—"}`,`${x.stats.sent||0} ${t("Befehle","commands")} · ${x.stats.retry||0} ${t("Wiederholungen","retries")} · ${x.stats.failed||0} ${t("Fehler","failures")}<br>${x.stats.runs||0} ${t("gemeldete Fahrten","reported runs")} · ${((x.stats.seconds||0)/60).toFixed(1)} min`)).join("")}</section>`;
     }

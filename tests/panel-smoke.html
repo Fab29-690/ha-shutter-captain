@@ -407,7 +407,7 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   await open();
   if(tiles()!=="info:history,dev:one,info:scenes,info:alerts")fail.push(["former modules",tiles()]);
   localStorage.removeItem(favKey);await open();
-  const standard="cmd:open:all,cmd:sun_protect:all,cmd:close:all,flag:vacation";
+  const standard="cmd:open:all,cmd:sun_protect:all,cmd:close:all,flag:vacation_home,flag:vacation";
   if(tiles()!=="dev:one,info:scenes,info:connect,info:alerts,info:history"||quick()!==standard)fail.push(["favorite defaults",tiles(),quick()]);
   s.querySelector("[data-tile='dev:one'] [data-act=open]").click();
   if(sent.at(-1)?.[1]!=="open_cover")fail.push("favorite device command");
@@ -417,7 +417,7 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   if(quick()!==standard)fail.push("overview quick actions");
   s.querySelector("#editquick").click();await wait();
   if(p._view!=="favorites"||!s.querySelector("[data-favlist=quick]"))fail.push("customise from overview");
-  add("scene:Film: Abend");add("cmd:close:sleep");act("remove","quick",0);act("up","quick",4);
+  add("scene:Film: Abend");add("cmd:close:sleep");act("remove","quick",0);act("up","quick",5);
   add("cover.tor".replace(/^/,"cover:"));add("info:sun");act("wide","favs",0);act("down","favs",0);
   if(s.querySelector(`[data-fav=add][data-id="info:sun"]`))fail.push("chosen favorite still offered");
   const grip=s.querySelectorAll("[data-favlist=favs] [data-grip]"),point=(el,type,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,composed:true,pointerId:7,clientY:y,clientX:5}));
@@ -428,7 +428,7 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   point(last,"pointerup",first.top-3);
   for(const width of [320,768,1280]){frameElement.width=width;if(document.documentElement.scrollWidth>width+2)fail.push(["favorite editor overflow",width])}
   act("edit");
-  const wantQuick="cmd:sun_protect:all,cmd:close:all,flag:vacation,cmd:close:sleep,scene:Film: Abend";
+  const wantQuick="cmd:sun_protect:all,cmd:close:all,flag:vacation_home,flag:vacation,cmd:close:sleep,scene:Film: Abend";
   const want="info:sun,info:scenes,dev:one,info:connect,info:alerts,info:history,cover:cover.tor";
   if(tiles()!==want||quick()!==wantQuick||!s.querySelector("[data-tile='dev:one'].wide"))fail.push(["chosen favorites",tiles(),quick()]);
   await open();
@@ -444,7 +444,7 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   delete states["cover.tor"];data.scenes={};await open();
   if(tiles().includes("cover.tor")||quick().includes("scene:"))fail.push("removed device or scene");
   act("edit");
-  if(s.querySelectorAll(".favrow").length!==12)fail.push("removed entries stay removable");
+  if(s.querySelectorAll(".favrow").length!==13)fail.push("removed entries stay removable");
   act("reset");act("edit");
   if(tiles()!=="dev:one,info:scenes,info:connect,info:alerts,info:history"||quick()!==standard)fail.push("reset favorites");
   for(const bad of ['{"favs":[null,5,{"id":"x"},{"id":"dev:"}],"quick":[1,"x",null]}','{"favs":"x","quick":{},"columns":"9"}']){
@@ -601,6 +601,27 @@ if(calls.at(-1).type!=="config/area_registry/create"||calls.at(-1).name!=="Test"
   s.querySelector('[data-hint=""]')?.click();await wait();
   if(!hint())fail.push("show confirmed hints");
   p._editing=null;
+
+  // Why a shutter is in manual mode, and the weather warning with suggestions.
+  const one=states["sensor.one"].attributes,had={...one},schema=cfg.global_schema;
+  one.manual_info={kind:"device",since:new Date().toISOString(),from:0,to:50,name:null};
+  states["sensor.hub"].attributes.warning={active:[{text:"Sturm <b>",level:2,kinds:["wind"],start:null,end:null}],coming:[],silent:[],unreadable:["binary_sensor.nina"]};
+  state("sensor.dwd",{warning_count:0,region_name:"Köln",friendly_name:"Warnstufe Köln"},"0");
+  p.hass={...h,states:{...states}};p._setView("overview");await wait();
+  const why=[...s.querySelectorAll(".reason")].map(x=>x.textContent).find(x=>/50 %/.test(x))||"";
+  if(!/von 0 auf 50 %.*Wandschalter|from 0 to 50 %.*wall switch/.test(why))fail.push(["manual reason",why]);
+  cfg.global_schema={...schema,warnings:[{key:"warning_enabled",kind:"bool"},{key:"warning_entities",kind:"entities",domains:["sensor","binary_sensor"],show_if:{key:"warning_enabled",values:[true]}}]};
+  Object.assign(cfg.options,{warning_enabled:false,warning_entities:[]});await p._loadConfig();
+  p._draftGlobal=null;p._settingsGroup="warnings";p._setView("settings");await wait();
+  if(!s.querySelector("[data-warning-box]")||s.querySelector("[data-warning-add]")||!s.querySelector('[data-field="warning_entities"]').hidden)fail.push("warning off");
+  s.querySelector("#f_warning_enabled").click();await wait();
+  const box=()=>s.querySelector("[data-warning-box]");
+  if(!box().textContent.includes("Sturm <b>")||!box().textContent.includes("NINA"))fail.push(["warning status",box().textContent]);
+  s.querySelector("[data-warning-add]")?.click();await wait();
+  if(p._draftGlobal?.data.warning_entities?.join()!=="sensor.dwd"||s.querySelector("[data-warning-add]"))fail.push(["warning suggestion",p._draftGlobal?.data]);
+  for(const width of [320,768]){frameElement.width=width;if(document.documentElement.scrollWidth>width+2)fail.push(["warning overflow",width])}
+  frameElement.width=320;p._draftGlobal=null;p._settingsGroup=null;cfg.global_schema=schema;delete cfg.options.warning_enabled;delete cfg.options.warning_entities;
+  delete states["sensor.dwd"];delete states["sensor.hub"].attributes.warning;delete one.manual_info;await p._loadConfig();
 
   // Reminder about open shutters.
   states["sensor.hub"].attributes.open_notice=["Terrasse"];p.hass={...h,states:{...states}};p._setView("overview");await wait();

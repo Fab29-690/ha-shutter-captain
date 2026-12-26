@@ -35,12 +35,13 @@ The setup guide explains every step and walks you through a test movement, sched
 | **Sun protection** | By sun position (window orientation ± range), outside temperature, inside temperature and/or light sensor, AND-combined, with hysteresis. Ends below a configurable sun elevation. Keep-until-evening, end delay and heat protection. **Slat tilt** for venetian blinds. |
 | **Window & door** | Open/tilt contact, vent positions, move on open/close, *lockout protection* (which direction may move while the door is open), close-then-vent, catch up after closing, delays. |
 | **Alarms** | Fire (latched – escape routes stay open until released), rain, wind 1/2, frost – per shutter selectable, with priorities. Frost also by temperature, with a **frost opening position** and a **frost lock** (no automatic moves when frozen). |
+| **Weather warnings** | Optional: on an official warning (DWD, MeteoAlarm, GeoSphere Austria) awnings retract and roof windows close before the storm arrives. On hail, choose per shutter whether it goes up or down. [How to set it up](docs/STORM-WARNING.md#english) |
 | **Stages** | Closing stage 1 by entity, closing stage 2 (night) by brightness, time and/or entity with AND/OR – only after a full close. **Opening stage 2**: in the morning first a partial position, fully open later. |
 | **Positions** | **Privacy** and **My position** per shutter as buttons, services and in panel and card. **Privacy by entity** (e.g. bathroom light) with a second stage and an own position while the sun is in front of the window. **Insect protection**: once a day briefly fully up and back. |
 | **Drive** | **Lock entity** (window cleaning, actuator lock) with catch-up afterwards, **move check** with retries, drives **without position feedback** (Somfy RTS) and their **My button**, **height unchanged** per state (only the slats move) and **slats only once the height is reached** (KNX). |
 | **Device types** | Shutters/blinds, awnings, garage doors/gates and **roof windows** (rain/wind closing, auto close, vent) – each with its own settings and symbol. |
-| **Calendar** | Workday sensor (holidays), workday tomorrow, vacation switch/entity, school holidays per area, summer period (don't close), Christmas position, late close, intermediate position. |
-| **Manual detection** | Moving a shutter by hand pauses its automation. Moving it to a known position keeps automation active (with rounding). Ends at the next scheduled event, after a timeout or only on resume – your choice. |
+| **Calendar** | Workday sensor (holidays), workday tomorrow, holiday at home and travelling as separate switches/entities, school holidays per area, summer period (don't close), Christmas position, late close, intermediate position. |
+| **Manual detection** | Moving a shutter by hand pauses its automation. Moving it to a known position keeps automation active (with rounding). Ends at the next scheduled event, after a timeout or only on resume – your choice. Panel and Analysis show since when and why. |
 | **Group commands** | Open / close / sun protection / resume for all or per area – as buttons, services and in the panel. |
 | **Group devices** | One device per area plus *All shutters*, each with a cover named like the device – so Alexa, Google and Assist know it as "Living area". Average position, open/close/stop/position/tilt for every member at once. |
 
@@ -125,7 +126,7 @@ Close Delay and reopening are both off by default. Optional reopening needs a ne
 The card is loaded automatically – no resource needed. *Edit dashboard → Add card → Shutter Captain*.
 In its editor pick the shutters and groups (or *all shutters*), arrange them with the mouse and set the
 look: design (like the panel, dark, light or classic), layout (grid, list, compact), shape, accent/background/text colour, font, background image
-(upload or URL, with darkening), status chips and the vacation / automatic / manual buttons. The card
+(upload or URL, with darkening), status chips and the holiday at home / travelling / automatic / manual buttons. The card
 adapts to its width – from phone to large screen.
 
 ![Card editor](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card-editor.png)
@@ -145,7 +146,8 @@ layout: grid          # grid | list | chips
 shape: soft           # rounded | soft | square
 color: teal
 font: rounded
-show_vacation: true
+show_vacation_home: true   # off work, at home
+show_vacation: true        # travelling
 ```
 
 ## Entities
@@ -154,11 +156,13 @@ Hub device *Shutter Captain*
 
 | Entity | Purpose |
 |---|---|
-| `switch.*_vacation`, `switch.*_school_holidays` | Use weekend times |
+| `switch.*_holiday_at_home` | Off work but at home: weekend times, nothing else changes |
+| `switch.*_vacation` (*Travelling*) | Nobody is home: weekend times, plus presence simulation and heating setback if enabled |
+| `switch.*_school_holidays` | Use weekend times |
 | `switch.*_auto_living_area` … | Area auto switch (for "… (auto switch)" modes) |
 | `button.*_all_open` / `_close` / `_sun_protection`, per area | Group commands |
 | `button.*_all_resume_automation` | Leave manual mode everywhere |
-| `sensor.*_status` | Workday/day off/vacation/alarm, with sun and area times as attributes |
+| `sensor.*_status` | Workday/day off/holiday at home/travelling/alarm, with sun and area times as attributes |
 | `sensor.*_next_opening` … per area | Next open/close |
 
 Per shutter: `sensor.<name>_automation_status` (with `reason`, `next_open`, `manual_until`, …),
@@ -204,7 +208,7 @@ data: { entity_id: cover.living_room }  # override_lockout: true only after aski
 |---|---|
 | `control.closeAll` / `openLiving` / `sunProtectSleep` … | Buttons on the hub device, service `shutter_captain.command` |
 | `control.autoAll` | Button *All: resume automation* |
-| `control.Holiday` / `schoolfree` | Switches *Vacation* / *School holidays* |
+| `control.Holiday` / `schoolfree` | Switches *Holiday at home*, *Travelling* / *School holidays* |
 | `control.autoLiving` … | Switches *Auto living area* … |
 | `shutters.autoUp/autoDown/autoSun.<name>` | Per-shutter switches |
 | `shutters.autoState.<name>` | `sensor.<name>_automation_status` |

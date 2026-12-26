@@ -9,7 +9,7 @@ from .close_delay import PRESENCE_DOMAINS
 
 DOMAIN = "shutter_captain"
 NAME = "Shutter Captain"
-VERSION = "4.10.2"
+VERSION = "4.13.0"
 
 SUBENTRY_SHUTTER = "shutter"
 
@@ -22,7 +22,7 @@ STORAGE_VERSION = 1
 AREAS = ("living", "sleep", "children")
 ALARMS = ("fire", "rain", "wind2", "wind1", "frost")
 # Release order after an alarm ends (fire is latched and handled separately).
-ALARM_PRIORITY = ("rain", "wind2", "wind1")
+ALARM_PRIORITY = ("rain", "wind2", "wind1", "hail")
 
 # --- Select option lists -------------------------------------------------
 
@@ -84,6 +84,10 @@ WEATHER_CONDITIONS = (
 PANEL_THEMES = ("dark", "light", "auto")
 ACCENTS = ("ha", "amber", "indigo", "teal", "ocean", "forest", "rose")
 
+# Hail warning per shutter: raise it (slats dent easily) or lower it (protects the glass).
+HAIL_ACTIONS = ("off", "up", "down")
+WARNING_LEVELS = ("1", "2", "3", "4")
+
 MANUAL_RESET_MODES = ("next_event", "timeout", "never")
 
 # --- Shutter states (sensor enum) ----------------------------------------
@@ -125,6 +129,7 @@ SHUTTER_STATES = (
     STATE_FROST_LOCK,
     STATE_BLOCKED,
     *ALARMS,
+    "hail",
 )
 
 SIGNAL_UPDATE = f"{DOMAIN}_update_{{}}"
@@ -227,6 +232,13 @@ GLOBAL_SECTIONS: dict[str, list[Field]] = {
         Field("workday_tomorrow_entity", "entity", None, domains=("binary_sensor",), optional=True),
         Field("saturday_is_workday", "bool", False),
         Field(
+            "vacation_home_entity",
+            "entity",
+            None,
+            domains=("binary_sensor", "input_boolean", "switch", "calendar"),
+            optional=True,
+        ),
+        Field(
             "vacation_entity",
             "entity",
             None,
@@ -297,6 +309,22 @@ GLOBAL_SECTIONS: dict[str, list[Field]] = {
             ),
             _pct(f"alarm_{alarm}_level", _ALARM_DEFAULT_LEVEL[alarm]),
         )
+    ],
+    # Official weather warnings (DWD, MeteoAlarm, GeoSphere Austria or an own entity). Optional.
+    "warnings": [
+        Field("warning_enabled", "bool", False),
+        Field(
+            "warning_entities",
+            "entities",
+            (),
+            domains=("sensor", "binary_sensor", "input_boolean"),
+            optional=True,
+            show_if=("warning_enabled", (True,)),
+        ),
+        Field("warning_level", "select", "2", options=WARNING_LEVELS, show_if=("warning_enabled", (True,))),
+        Field("warning_lead", "int", 30, min=0, max=360, step=5, unit="min", show_if=("warning_enabled", (True,))),
+        Field("warning_awnings", "bool", True, show_if=("warning_enabled", (True,))),
+        Field("warning_roofs", "bool", True, show_if=("warning_enabled", (True,))),
     ],
     "behaviour": [
         Field("wait_time", "int", 60, min=5, max=600, step=1, unit="s"),
@@ -549,6 +577,7 @@ SHUTTER_SECTIONS: dict[str, list[Field]] = {
         Field("alarm_wind1", "bool", False),
         Field("alarm_wind2", "bool", False),
         Field("alarm_frost", "bool", False),
+        Field("hail_action", "select", "off", options=HAIL_ACTIONS),
     ],
     "positions": [
         _pct("privacy_level", 30),
@@ -618,10 +647,12 @@ SHUTTER_DEFAULTS = defaults(SHUTTER_SECTIONS)
 GLOBAL_FIELDS = all_fields(GLOBAL_SECTIONS)
 SHUTTER_FIELDS = all_fields(SHUTTER_SECTIONS)
 
-# Hub-wide switches (persisted runtime flags)
-HUB_FLAGS = ("master", "vacation", "school_holiday", "auto_living", "auto_sleep", "auto_children")
+# Hub-wide switches (persisted runtime flags). "vacation" means nobody is home,
+# "vacation_home" means time off with the residents at home. Only one of them is on.
+HUB_FLAGS = ("master", "vacation_home", "vacation", "school_holiday", "auto_living", "auto_sleep", "auto_children")
 HUB_FLAG_DEFAULTS = {
     "master": True,
+    "vacation_home": False,
     "vacation": False,
     "school_holiday": False,
     "auto_living": True,

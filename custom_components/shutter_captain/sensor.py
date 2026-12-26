@@ -57,6 +57,8 @@ class HubStatusSensor(HubEntity, SensorEntity):
             return "alarm"
         if info["vacation"]:
             return "vacation"
+        if info["vacation_home"]:
+            return "vacation_home"
         return "free_day" if info["free_day"] else "workday"
 
     @property
@@ -123,6 +125,7 @@ class ShutterStatusSensor(ShutterEntity, SensorEntity):
             "rain": "mdi:weather-pouring",
             "wind1": "mdi:weather-windy",
             "wind2": "mdi:weather-windy-variant",
+            "hail": "mdi:weather-hail",
             "frost": "mdi:snowflake-alert",
             "frost_lock": "mdi:snowflake-off",
             "open_partly": "mdi:window-shutter-settings",

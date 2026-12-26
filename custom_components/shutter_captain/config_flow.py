@@ -221,6 +221,10 @@ class ShutterCaptainOptionsFlow(OptionsFlow):
         """Alarms."""
         return await self._section("alarms", user_input)
 
+    async def async_step_warnings(self, user_input=None) -> ConfigFlowResult:
+        """Official weather warnings."""
+        return await self._section("warnings", user_input)
+
     async def async_step_behaviour(self, user_input=None) -> ConfigFlowResult:
         """General behaviour."""
         return await self._section("behaviour", user_input)

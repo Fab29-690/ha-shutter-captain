@@ -1,5 +1,5 @@
-import { roomName, coverRoom, choices as roomChoices, assignRoom, assignDeviceRoom, needsDevice } from "./rooms.js?v=4.10.0-r2";
-import { setupGuide } from "./captain-guide.js?v=4.10.0-r2";
+import { roomName, coverRoom, choices as roomChoices, assignRoom, assignDeviceRoom, needsDevice } from "./rooms.js?v=4.13.0";
+import { setupGuide } from "./captain-guide.js?v=4.13.0";
 import { solarMode } from "./solar.js?v=4.6.3";
 
 const AZIMUTH_MODES=["azimuth","out_temp_azimuth","all"];
@@ -191,7 +191,7 @@ export function shutterSetup(panel) {
           !d.name.trim()?t("Bitte einen Namen eingeben.","Please enter a name."):
           d.open_level<=d.close_level?t("Die Höhe offen muss über der Höhe geschlossen liegen.","The open height must be above the closed height."):""}),
       ()=>({title:t("Wann soll er fahren?","When should it move?"),
-        body:t("Es gibt drei Zeitpläne für Wohnen, Schlafen und Kinder. Rollläden mit demselben Zeitplan fahren gemeinsam.","There are three schedules for living, sleeping and children's rooms. Shutters on the same schedule move together."),
+        body:t("Es gibt drei Zeitpläne für Wohnen, Schlafen und Kinder. Rollläden mit demselben Zeitplan fahren gemeinsam. An freien Tagen gelten eigene Zeiten: am Wochenende und wenn du Urlaub hast.","There are three schedules for living, sleeping and children's rooms. Shutters on the same schedule move together. Days off have their own times: weekends and holidays."),
         live:planHelp,
         tip:d.customTime?t("Diese Uhrzeiten gelten für alle Rollläden mit diesem Zeitplan","These times apply to every shutter on this schedule")+(members(d.plan)?t(`, also auch für ${members(d.plan)} weitere.`,`, including ${members(d.plan)} more.`):".")
           :old?t("Du kannst jederzeit von Hand fahren. Die Automatik macht beim nächsten geplanten Zeitpunkt weiter, wenn du nichts anderes eingestellt hast.","You can always operate it by hand. Automation continues at the next scheduled time unless you changed that setting.")
@@ -365,9 +365,13 @@ export function shutterSetup(panel) {
     if(!opts.weather_entity&&Object.keys(states()).some(x=>x.startsWith("weather.")))
       actions.push({leave:true,label:t("Wetter anzeigen","Show the weather"),run:()=>openSettings("weather","weather_entity")});
     if(!opts.workday_entity)actions.push({leave:true,label:t("Feiertage beachten","Respect public holidays"),run:()=>openSettings("shutters","workday_entity")});
+    if(!opts.warning_enabled)
+      actions.push({leave:true,label:t("Vor Unwetter schützen","Protect against storms"),run:()=>openSettings("warnings","warning_enabled")});
     if(partners.length)actions.push({leave:true,label:t("Mit ","Connect ")+partners.join(", ")+t(" verbinden",""),run:()=>panel._setView("connect")});
     return {actions,
       hint:t("Schau dem Rollladen ein paar Tage zu, bevor du mehr einstellst. In der Übersicht steht immer, warum er zuletzt gefahren ist.","Watch the shutter for a few days before you change more. The overview always shows why it last moved.")+
+        " "+t("Hast du frei und bleibst daheim, schalte „Urlaub zu Hause“ ein: Dann fahren die Rollläden wie am Wochenende. „Verreist“ ist für die Zeit, in der niemand da ist. Dann kann Shutter Captain auf Wunsch so fahren, als wärt ihr zu Hause. Beide Schalter findest du in den Schnellaktionen.",
+          "If you are off work and stay at home, switch on Holiday at home: the shutters then move as on a weekend. Travelling is for the time when nobody is there. Shutter Captain can then move them as if you were home, if you like. You find both switches in the quick actions.")+
         (partners.length?" "+t("Captain Connect teilt Daten zwischen deinen Captains. Freigegeben wird nur, was du dort einschaltest.","Captain Connect shares data between your Captains. Only what you enable there is shared."):""),
       live:()=>{
         const a=Object.values(states()).find(s=>s.attributes?.shutter_captain==="shutter"&&s.attributes.cover_entity===id)?.attributes;

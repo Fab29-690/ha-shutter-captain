@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.13.0
+
+- **Time off is not always a trip**: the former switch *Vacation* is now two switches.
+  - **Holiday at home** (new): you are off work but at home. Every day uses the times for days off. Nothing else changes: no simulated presence, no replayed moves, no lowered heating.
+  - **Travelling** (the former *Vacation*): nobody is home. Times for days off, plus presence simulation, recorded moves and shared heating setback if you use them.
+- Turning one on turns the other off. The former switch keeps its entity ID, its state and everything it does, so existing automations keep working. **If *Vacation* is on during the update although you are at home, switch to *Holiday at home* afterwards.**
+- New optional entity for *Holiday at home* under **Settings → Shutters → Workdays, holidays, vacation**, for example a calendar. An entity you already chose there keeps counting as *Travelling*. If both are on, *Travelling* counts.
+- The setup guide, the quick actions and the dashboard card explain and offer both. For the card there is the new option `show_vacation_home`.
+- The status sensor has the new state `vacation_home`. `vacation` keeps its meaning. The summary sensor has the new attribute `vacation_home`.
+- Captain Connect: Shutter Captain now reports `vacation_home` or `vacation_away` to the house mode instead of only `vacation`, and adopts both separately. Assignments you chose yourself stay as they are. `building.vacation` is only true while you are travelling, so the other Captains no longer lower the heating or treat the house as empty when you are just off work. The shared files are unchanged, and the other Captains do not need an update.
+
+## 4.12.0
+
+- **Vacation with return**: with 3D Captain 1.40.0 or newer the house mode shows when you come back, and you can enter or change day and time there. If Shutter Captain follows the house mode, vacation ends by itself at that time.
+- Shutter Captain plans the days after your return as ordinary days again, so the next moves are announced at the right time.
+- The return time is available as the attribute `vacation_until` of the summary sensor.
+- Captain Connect: new field `until` in the house mode. The shared files are the same in all four plugins. Update all installed Captains together.
+
+## 4.11.0
+
+- **Weather warnings**: under **Settings → Storms** Shutter Captain can react to official warnings before your own sensors do. Awnings retract and roof windows close once when a warning begins, also in manual mode. Supported sources are Deutscher Wetterdienst (DWD), MeteoAlarm, GeoSphere Austria and a helper or hail sensor of your own. NINA does not tell the kind of warning and cannot be used. All of this is off until you switch it on.
+- **Hail**: choose per shutter under **Extras & alarms** whether a hail warning raises it, lowers it or does nothing. Doing nothing is the default. This also applies at night and in manual mode. Your own open or close command wins.
+- **Why is it in manual mode?** The shutter card in the panel and **Analysis** show since when and why, for example moved in Home Assistant, by a named automation, at the wall button or remote, or by a pause. The journal lists these moves.
+- **Changed**: with **Close Delay**, the evening close now ends manual mode, as it does without a delay. The shutter waits for the delay and closes at the latest closing time. This applies if manual mode ends **At the next scheduled event**. If you want a shutter open overnight, tap **Manual**: that pause does not end by itself. If you move the shutter while the delay is already running, it stays where you put it.
+- Fixed: **Manual** tapped before the morning opening or the evening close cancelled daily control for that day. **Automatic** now catches up on the missed move. This also applies to **Resume** for a whole group.
+- Heights reported in the first moments after a restart or an outage no longer switch to manual mode at once. Shutter Captain waits up to 90 seconds for the value to settle. A height that stays different still counts as moved by hand.
+- Captain Connect: no changes to the shared data. A hail warning appears in the alarms of the shutters that react to it. The other Captains do not need an update.
+
 ## 4.10.2
 
 - Fixed: a shutter that came to rest slightly beside its target, for example at 4 % instead of 0 %, switched to manual mode when it was briefly unavailable or Home Assistant restarted. Shutter Captain now remembers the height before the outage. The same height afterwards is no manual move, and the automation keeps running. A different height still counts as moved by hand.

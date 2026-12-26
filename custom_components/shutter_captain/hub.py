@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from astral import Observer, SunDirection, sun as astral_sun
 
+from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -30,7 +31,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import close_delay, logic, operations, outlook, solar, studio
+from . import by_hand, close_delay, logic, operations, outlook, solar, storm, studio
 from .connect import CaptainConnect, ConnectManager
 from .const import (
     ALARMS,
@@ -75,6 +76,7 @@ class ShutterHub:
         # One queue for every cover command: keeps a minimum gap between radio commands.
         self._cmd_lock = asyncio.Lock()
         self._last_cmd = 0.0
+        self._own_call = False
         self.forecast: dict[str, Any] = {"max": None, "condition": None}
         self.emergency_active = False
         self.awning_retracted_on: date | None = None
@@ -137,6 +139,7 @@ class ShutterHub:
         self.connect_manager = ConnectManager(self, stored.get("connect_v3"), registries)
         self.captain_connect = CaptainConnect(self.connect_manager)
         self.open_notice = OpenNotice(self, stored.get("open_notice"))
+        self.storm = storm.StormWatch(self, stored.get("storm"))
 
         async def _started(_hass: HomeAssistant) -> None:
             await self._async_start()
@@ -150,8 +153,11 @@ class ShutterHub:
         self.connect_manager.start()
         self._update_frost_temp()
         self._read_alarms()
+        # As before the restart; what changed meanwhile follows at the end of the start.
+        self.alarms_active["hail"] = self.storm.hail_since is not None
         for ctrl in self.shutters.values():
             ctrl.async_start()
+        self._unsubs.append(self.hass.bus.async_listen(EVENT_CALL_SERVICE, self._on_service_call))
         self._schedule_day()
         awning_entities = [
             e for e in (
@@ -242,6 +248,7 @@ class ShutterHub:
         watched = [
             e
             for e in (
+                self.options.get("vacation_home_entity"),
                 self.options.get("vacation_entity"),
                 self.options.get("school_holiday_entity"),
                 self.options.get("workday_entity"),
@@ -270,6 +277,8 @@ class ShutterHub:
             await ctrl.async_day_check()
             if ctrl.delay_pending:
                 await ctrl.async_check_delay()
+        self.storm.start()
+        self.storm.update()
         self.async_update()
 
     async def async_unload(self) -> None:
@@ -307,6 +316,7 @@ class ShutterHub:
             "scenes": self.scenes, "pairs": self.pairs,
             "flags": self.flags,
             "open_notice": self.open_notice.sent,
+            "storm": self.storm.store(),
             "shutters": {sid: c.as_store() for sid, c in self.shutters.items()},
         }
 
@@ -342,8 +352,20 @@ class ShutterHub:
 
     @property
     def vacation(self) -> bool:
-        """Vacation/holiday mode active (switch or entity)."""
+        """The residents are travelling, so nobody is home (switch or entity)."""
         return self.flags["vacation"] or self._entity_on("vacation_entity")
+
+    @property
+    def vacation_home(self) -> bool:
+        """Time off spent at home (switch or entity). It only makes every day a free day. Travelling wins."""
+        return not self.vacation and (self.flags["vacation_home"] or self._entity_on("vacation_home_entity"))
+
+    @property
+    def vacation_until(self) -> datetime | None:
+        """When the residents are back, as entered in 3D Captain, while its vacation counts here."""
+        follower = getattr(getattr(getattr(self, "connect_manager", None), "exchange", None), "follower", None)
+        until = follower.until if follower and self.vacation else None
+        return dt_util.as_local(datetime.fromisoformat(until)) if until else None
 
     @property
     def school_holiday(self) -> bool:
@@ -351,8 +373,8 @@ class ShutterHub:
         return self.flags["school_holiday"] or self._entity_on("school_holiday_entity")
 
     def is_free_day(self, day: date) -> bool:
-        """Weekend, public holiday or vacation."""
-        if self.vacation:
+        """Weekend, public holiday or vacation, at home or away. After the day of the return the usual times count again."""
+        if self.vacation_home or self.vacation and not ((back := self.vacation_until) and day > back.date()):
             return True
         today = dt_util.now().date()
         if day == today and (off := self._entity_off("workday_entity")) is not None:
@@ -552,6 +574,10 @@ class ShutterHub:
             await studio.tick(self)
         except Exception:
             _LOGGER.exception("Maintenance update failed")
+        try:
+            self.storm.update()
+        except Exception:
+            _LOGGER.exception("Weather warnings could not be read")
         self._check_brightness(now)
         for ctrl in self.shutters.values():
             if ctrl.device_type == "garage":
@@ -857,6 +883,10 @@ class ShutterHub:
         self._on_awning_emergency()
         self._on_garage_emergency()
 
+    def alarms_for(self, ctrl: ShutterController) -> list[str]:
+        """Active alarms of the house. A hail warning only counts for covers that react to it."""
+        return [a for a, on in self.alarms_active.items() if on and (a != "hail" or ctrl.alarm == "hail")]
+
     def alarm_level(self, alarm: str) -> int:
         """Configured target level for an alarm."""
         return int(self.options[f"alarm_{alarm}_level"])
@@ -904,12 +934,14 @@ class ShutterHub:
     async def async_set_flag(self, flag: str, value: bool) -> None:
         """Hub switches."""
         self.flags[flag] = value
+        if value and flag in ("vacation", "vacation_home"):
+            self.flags["vacation_home" if flag == "vacation" else "vacation"] = False
         if flag == "master" and not value:
             for ctrl in self.shutters.values():
                 ctrl._cancel_day()
                 ctrl._cancel_evening()
         self.async_save()
-        if flag in ("vacation", "school_holiday"):
+        if flag in ("vacation", "vacation_home", "school_holiday"):
             self._schedule_day()
         self.async_update()
 
@@ -935,6 +967,8 @@ class ShutterHub:
             "free_day": self.is_free_day(today),
             "free_tomorrow": self.is_free_day(today + timedelta(days=1)),
             "vacation": self.vacation,
+            "vacation_home": self.vacation_home,
+            "vacation_until": _iso(self.vacation_until),
             "school_holiday": self.school_holiday,
             "summer": self.is_summer(),
             "xmas": self.is_xmas(),
@@ -959,6 +993,7 @@ class ShutterHub:
             "emergency": self.emergency_active,
             "awning_guard": self.awning_guard(),
             "roof_guard": self.roof_guard(),
+            "warning": self.storm.info(),
             "frost_locked": self.frost_locked,
             "frost_temp": self.frost_temperature(),
             "open_notice": self.open_notice.names(),
@@ -1015,11 +1050,29 @@ class ShutterHub:
                 if ctrl is not None and target is not None:
                     # Drives without position feedback only know where they are from our commands.
                     ctrl.note_external_move(int(target))
-            await self.hass.services.async_call(domain, service, data, blocking=False)
+                    ctrl.note_origin("group")
+            self._own_call = True
+            try:
+                await self.hass.services.async_call(domain, service, data, blocking=False)
+            finally:
+                self._own_call = False
             self._last_cmd = time.monotonic()
             if not checked and ctrl is not None and target is not None:
                 operations.record(self, ctrl, "sent", target, "group")
             return True
+
+    @callback
+    def _on_service_call(self, event: Event) -> None:
+        """Remember who else commands a managed cover: explains manual mode later."""
+        if self._own_call or event.data.get("domain") != "cover":
+            return
+        ids = (event.data.get("service_data") or {}).get("entity_id") or ()
+        ids = {ids} if isinstance(ids, str) else set(ids)
+        hit = [c for c in self.shutters.values() if c.cover_entity in ids]
+        if hit:
+            cause = by_hand.origin(self.hass, event.context)
+            for ctrl in hit:
+                ctrl.note_origin(*cause)
 
     # ------------------------------------------------------- weather forecast
 

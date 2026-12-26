@@ -362,7 +362,7 @@ async def _studio(hass, hub, action, data):
     elif action == "vacation":
         if type(data["value"]) is not bool:
             raise ValueError("Invalid vacation")
-        await hub.async_set_flag("vacation", data["value"])
+        await hub.async_set_flag("vacation_home" if data.get("home") is True else "vacation", data["value"])
     elif action == "configure":
         cfg = studio.validate(data["settings"], studio.DEFAULT)
         sid = data.get("sid")

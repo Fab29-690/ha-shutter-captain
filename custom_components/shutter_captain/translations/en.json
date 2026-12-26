@@ -46,6 +46,7 @@
           "special": "Special times",
           "open_notice": "“Still open” reminder",
           "alarms": "Alarms",
+          "warnings": "Weather warning",
           "behaviour": "Behaviour & manual mode",
           "appearance": "Appearance",
           "awnings": "Awnings",
@@ -167,13 +168,15 @@
           "workday_entity": "Workday sensor (today)",
           "workday_tomorrow_entity": "Workday sensor (tomorrow)",
           "saturday_is_workday": "Saturday is a workday",
-          "vacation_entity": "Vacation (entity)",
+          "vacation_home_entity": "Holiday at home (entity)",
+          "vacation_entity": "Travelling (entity)",
           "school_holiday_entity": "School holidays (entity)"
         },
         "data_description": {
           "workday_entity": "E.g. the Workday integration – detects public holidays. Empty = only Sat/Sun free.",
           "workday_tomorrow_entity": "Workday with day offset 1 – closes later before holidays.",
-          "vacation_entity": "When on: weekend times. There is also a 'Vacation' switch.",
+          "vacation_home_entity": "For days off that you spend at home, e.g. a calendar. When on: times for days off, everything else stays as usual. Without an entity use the 'Holiday at home' switch.",
+          "vacation_entity": "For days when nobody is home. When on: times for days off and, if enabled, presence simulation and heating setback. Without an entity use the 'Travelling' switch. If both are on, 'Travelling' counts.",
           "school_holiday_entity": "Calendar or switch; enables weekend opening for areas with the school-holiday option."
         }
       },
@@ -209,7 +212,7 @@
           "intermediate_close_time": "Close intermediate position at",
           "min_minutes_since_move": "Open only if last move older than",
           "random_offset": "Presence simulation ±",
-          "random_only_vacation": "Simulation only on vacation"
+          "random_only_vacation": "Simulation only while travelling"
         },
         "data_description": {
           "late_close_time": "Lockout protection and close delay still apply.",
@@ -279,6 +282,25 @@
           "roof_window_auto_close_minutes": "When a roof window has been open this long. 0 = off.",
           "roof_window_close_time": "Closes open roof windows at this time. 00:00 = off.",
           "roof_window_wait_time": "At least the travel time of the roof window."
+        }
+      },
+      "warnings": {
+        "title": "Weather warning",
+        "data": {
+          "warning_enabled": "React to official weather warnings",
+          "warning_entities": "Where do the warnings come from?",
+          "warning_level": "React from",
+          "warning_lead": "This long before",
+          "warning_awnings": "Retract awnings",
+          "warning_roofs": "Close roof windows"
+        },
+        "data_description": {
+          "warning_enabled": "Retracts awnings and closes roof windows before a storm, thunderstorm, hail or heavy rain arrives. Nothing changes while this is off.",
+          "warning_entities": "Sensors of Deutscher Wetterdienst (DWD), MeteoAlarm or GeoSphere Austria. A helper or hail sensor of your own works too: on counts as a warning of everything. NINA does not tell the kind of warning and is therefore ignored.",
+          "warning_level": "Level 2 suits most homes: from here on the weather service warns of gales and strong thunderstorms. Level 1 often reacts to mere gusts.",
+          "warning_lead": "Minutes before the announced start. If the warning starts at once, the move starts at once.",
+          "warning_awnings": "Once when the warning begins, also in manual mode. The automation does not extend them again until it ends.",
+          "warning_roofs": "Once when the warning begins, also in manual mode. Afterwards you open them again yourself."
         }
       },
       "behaviour": {
@@ -544,7 +566,7 @@
             "delay_level": "Opening on arrival"
           },
           "data_description": {
-            "delay_enabled": "Hold the current position from the regular closing trigger. Safety and manual control take priority.",
+            "delay_enabled": "Hold the current position from the regular closing trigger. A shutter in manual mode waits as well and then closes, too, if manual mode ends at the next scheduled event. Tap “Manual” to leave it open overnight. Safety takes priority.",
             "delay_entity": "For example, the Christmas lights. Unknown states do not count as active.",
             "delay_people": "Select people, trackers, groups, zones, occupancy sensors or multiple dropdowns (input_select, select).",
             "delay_mapping": "Assign each option individually. Ignored and new options are unknown and cannot trigger an arrival.",
@@ -631,11 +653,13 @@
             "alarm_rain": "Rain alarm",
             "alarm_wind1": "Wind level 1 alarm",
             "alarm_wind2": "Wind level 2 alarm",
-            "alarm_frost": "Frost alarm"
+            "alarm_frost": "Frost alarm",
+            "hail_action": "On a hail warning"
           },
           "data_description": {
             "lamp_entity": "Turned on with automatic closing and off again when opening.",
-            "open_notice_skip": "Applies to the reminder under Settings → Shutters → “Still open” reminder."
+            "open_notice_skip": "Applies to the reminder under Settings → Shutters → “Still open” reminder.",
+            "hail_action": "Raising protects the shutter, because slats dent easily. Lowering protects the glass. If in doubt, follow the manufacturer. Also applies at night and in manual mode; your own open or close command wins. Needs the warnings under Settings → Storms."
           }
         },
         "privacy": {
@@ -926,6 +950,21 @@
         "summer": "Summer only"
       }
     },
+    "warning_level": {
+      "options": {
+        "1": "Level 1: every warning",
+        "2": "Level 2: significant weather (recommended)",
+        "3": "Level 3: severe weather",
+        "4": "Level 4: extreme weather"
+      }
+    },
+    "hail_action": {
+      "options": {
+        "off": "Do nothing",
+        "up": "Raise (protects the shutter)",
+        "down": "Lower (protects the glass)"
+      }
+    },
     "close2_logic": {
       "options": {
         "and": "All met (AND)",
@@ -993,7 +1032,8 @@
         "state": {
           "workday": "Workday",
           "free_day": "Day off",
-          "vacation": "Vacation",
+          "vacation_home": "Holiday at home",
+          "vacation": "Travelling",
           "alarm": "Alarm"
         }
       },
@@ -1016,6 +1056,7 @@
           "wind1": "Wind alarm 1",
           "wind2": "Wind alarm 2",
           "frost": "Frost protection",
+          "hail": "Hail warning",
           "open_partly": "Partly open",
           "insect": "Insect protection",
           "privacy": "Privacy",
@@ -1053,8 +1094,11 @@
       "master": {
         "name": "Automation (all)"
       },
+      "vacation_home": {
+        "name": "Holiday at home"
+      },
       "vacation": {
-        "name": "Vacation"
+        "name": "Travelling"
       },
       "school_holiday": {
         "name": "School holidays"

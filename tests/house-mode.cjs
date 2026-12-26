@@ -3,9 +3,9 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {join}=require('node:path')
 const root=join(__dirname,'../custom_components/shutter_captain/frontend')
-const modes=[['home','a'],['away','b'],['vacation_home','c'],['vacation_away','c'],['guests','a'],['homeoffice','a']]
+const modes=[['home','a'],['away','b'],['vacation_home','d'],['vacation_away','c'],['guests','a'],['homeoffice','a']]
 const follow=(home,away,vacation)=>({on:false,map:{},last:null,chosen:{mode:'mode_1',name:'<b>Putztag</b>',base:'away',since:'2026-12-01T10:00:00+00:00'},
-  modes:[...modes.map(([id,k])=>({id,name:null,base:id,default:{a:home,b:away,c:vacation}[k]})),{id:'mode_1',name:'<b>Putztag</b>',base:'away',default:away}]})
+  modes:[...modes.map(([id,k])=>({id,name:null,base:id,default:{a:home,b:away,c:vacation,d:'vacation:home'}[k]})),{id:'mode_1',name:'<b>Putztag</b>',base:'away',default:away}]})
 ;(async()=>{
   const b=await chromium.launch({executablePath:process.env.CHROME_PATH})
   try{
@@ -38,7 +38,8 @@ const follow=(home,away,vacation)=>({on:false,map:{},last:null,chosen:{mode:'mod
     await box.waitFor()
     assert.equal(await box.getByRole('checkbox').isChecked(),false,'off at first')
     await box.locator('summary').click()
-    assert.equal(await box.locator('select[data-follow=vacation_away] option').first().innerText(),'Vorschlag: Urlaub einschalten')
+    assert.equal(await box.locator('select[data-follow=vacation_away] option').first().innerText(),'Vorschlag: Verreist einschalten')
+    assert.equal(await box.locator('select[data-follow=vacation_home] option').first().innerText(),'Vorschlag: Urlaub zu Hause einschalten')
     assert.ok((await box.innerText()).includes('<b>Putztag</b>'))
     if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+'/follow-shutter.png'})
     await box.getByRole('checkbox').check()

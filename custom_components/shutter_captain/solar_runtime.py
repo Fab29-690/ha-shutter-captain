@@ -77,7 +77,10 @@ class SolarMixin:
                     and self.state in SOLAR_STATES
                     and not self.cfg.get("no_position")
                 ):
+                    # Undone if this height turns out to be a slip of the drive after the restart.
+                    self._solar_held = (session, self.desired_state, self.desired_level, self.desired_tilt)
                     self._solar_session = None
+                    self._note_manual("outage", self._stood, self.position)
                     self.manual = True
                     self.manual_until = None
             if saved.get("rules") == self.solar_rules:

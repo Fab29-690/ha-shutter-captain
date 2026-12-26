@@ -1,5 +1,5 @@
-import {roomList} from "./rooms.js?v=4.10.0-r2";
-import {deviationsView,followView} from "./captain-deviations.js?v=4.10.0-r2";
+import {roomList} from "./rooms.js?v=4.13.0";
+import {deviationsView,followView} from "./captain-deviations.js?v=4.13.0";
 
 const switches={
   details:["Status, Fensterkontakt, Sperren und Zeitprofil teilen","Share status, contact, locks and schedule"],
@@ -18,7 +18,7 @@ function words(t){
     light_open:t("Licht · öffnen","Light · open"),light_close:t("Licht · schließen","Light · close"),
     light_shade:t("Licht · beschatten","Light · shade"),light_hold:t("Licht · halten","Light · hold"),
     shadow:t("Gebäudeschatten","Building shadow"),idle:t("Keine Anforderung","No request"),
-    away_open:t("Urlaub · öffnen","Vacation · open"),away_close:t("Urlaub · schließen","Vacation · close"),
+    away_open:t("Verreist · öffnen","Travelling · open"),away_close:t("Verreist · schließen","Travelling · close"),
     local:t("Lokale Regel","Local rule"),heat:t("Hitzeschutz","Heat protection"),disabled:t("Automatik aus","Automatic disabled"),
     feedback:t("Keine sichere Position","No reliable feedback"),permission:t("Freigabe fehlt","Permission required"),
     blocked:t("Gesperrt","Blocked"),cancelled:t("Verworfen","Cancelled"),delay:t("Verzögert","Delayed"),
@@ -32,7 +32,7 @@ function words(t){
     deviation:t("Abweichung zwischen den Plugins","Difference between the plugins"),paused:t("Heating Captain gibt gerade nichts frei","Heating Captain is holding"),
     area:t("Gruppenautomatik","Group automation"),condition:t("Bedingung","Condition"),summer:t("Sommersperre","Summer lock"),
     temperature:t("Ist","Actual"),target:t("Soll","Target"),demand:t("Heizen","Heating"),cooling:t("Kühlen","Cooling"),
-    outdoor:t("Außen","Outside"),vacation:t("Urlaub","Vacation"),mode:t("Betrieb","Mode"),action:t("Anforderung","Request"),
+    outdoor:t("Außen","Outside"),vacation:t("Verreist","Travelling"),mode:t("Betrieb","Mode"),action:t("Anforderung","Request"),
     level:t("Öffnung","Opening"),scene:t("Szene","Scene"),width:t("Breite","Width"),height:t("Höhe","Height"),
     area_size:t("Fläche","Area"),overhang:t("Überstand","Overhang"),obstruction:t("Verdeckung","Occlusion"),
     building_azimuth:t("Gebäudedrehung","Building rotation"),floor_area:t("Raumfläche","Floor area"),window_id:t("Fenster","Window")};
@@ -131,8 +131,8 @@ export function connectView(panel, info, esc, {row,group,button,t}) {
   return group(t("Abweichungen","Differences")+(open?" ("+open+")":""),deviationsView(info.deviations,{self:"shutter_captain",
       hass:panel._hass,en:t("de","en")==="en",esc,button:(signature,accept,label)=>button((accept?"ccaccept:":"ccreport:")+esc(signature),label)}))+
     (info.follow?group(t("Hausmodus","House mode"),followView(info.follow,{en:t("de","en")==="en",esc,
-      about:t("Umgestellt wird nur der Urlaubsmodus von Shutter Captain. Urlaubsfahrten schaltest du unter Automatik → Regeln ein.","Only the vacation mode of Shutter Captain changes. Switch on vacation moves under Automation → Rules."),
-      actions:[["vacation:on",t("Urlaub einschalten","Switch vacation on")],["vacation:off",t("Urlaub ausschalten","Switch vacation off")]]})+
+      about:t("Umgestellt werden nur die beiden Urlaubsschalter von Shutter Captain. „Urlaub zu Hause“: Du bist da, die Rollläden fahren nach den Zeiten für freie Tage. „Verreist“: Niemand ist da. Dann gelten zusätzlich die Urlaubsfahrten, wenn du sie unter Automatik → Regeln eingeschaltet hast.","Only the two holiday switches of Shutter Captain change. Holiday at home: you are there and the shutters use the times for days off. Travelling: nobody is there. Vacation moves then run as well if you switched them on under Automation → Rules."),
+      actions:[["vacation:home",t("Urlaub zu Hause einschalten","Switch holiday at home on")],["vacation:on",t("Verreist einschalten","Switch travelling on")],["vacation:off",t("Beides ausschalten","Switch both off")]]})+
       button("ccfollow",t("Hausmodus speichern","Save house mode"),true)):"")+
     group("Captain Connect · Shutter Captain "+esc(info.manifest.plugin_version),
     row(t("Aktive Freigaben","Active sharing"),esc(info.manifest.capabilities.join(", ")||"—"))+

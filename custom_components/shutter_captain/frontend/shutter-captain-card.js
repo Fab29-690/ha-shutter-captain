@@ -15,7 +15,7 @@ import { appearance, observeAppearance } from "./captain-appearance.js";
  *   font: rounded           # theme | system | rounded | serif | mono | condensed
  *   background_image: /local/garten.jpg   image_dim: 30
  *   show_status_chips, show_header_controls, show_times, show_automation, show_slider, show_positions,
- *   show_vacation, show_auto_mode, show_manual_mode: true/false
+ *   show_vacation_home, show_vacation, show_auto_mode, show_manual_mode: true/false
  *
  * The card adapts to its own width (container queries), so it fits any column, phone or tablet.
  * Loaded automatically by the integration – no dashboard resource needed.
@@ -31,7 +31,7 @@ const CARD_DEFAULTS = {
   title: "", layout: "grid", entities: [], all_shutters: false, design: "auto", shape: "rounded", color: "", background: "",
   text_color: "", font: "theme", background_image: "", image_dim: 30,
   show_status_chips: true, show_header_controls: true, show_times: true, show_automation: true, show_slider: true, show_positions: true,
-  show_vacation: false, show_auto_mode: false, show_manual_mode: false,
+  show_vacation_home: false, show_vacation: false, show_auto_mode: false, show_manual_mode: false,
 };
 
 const TXT = {
@@ -46,7 +46,7 @@ const TXT = {
     window_open: "Fenster offen", window_tilted: "gekippt",
     st_open: "{n} offen", st_closed: "{n} zu", st_sun: "{n} Sonnenschutz", st_window: "{n} Fenster offen",
     st_manual: "{n} manuell", st_alarm: "{n} Alarm",
-    m_vacation: "Urlaub", m_auto: "Automatik", m_manual: "Manuell",
+    m_vacation_home: "Urlaub zu Hause", m_vacation: "Verreist", m_auto: "Automatik", m_manual: "Manuell",
     auto_chip: "Automatik",
     st_extended: "Ausgefahren", st_retracted: "Eingefahren", lbl_open: "Offen", lbl_closed: "Geschlossen",
     privacy: "Sichtschutz", my_position: "My-Position",
@@ -68,7 +68,7 @@ const TXT = {
     window_open: "Window open", window_tilted: "tilted",
     st_open: "{n} open", st_closed: "{n} closed", st_sun: "{n} sun protection", st_window: "{n} window open",
     st_manual: "{n} manual", st_alarm: "{n} alarm",
-    m_vacation: "Vacation", m_auto: "Automatic", m_manual: "Manual",
+    m_vacation_home: "Holiday at home", m_vacation: "Travelling", m_auto: "Automatic", m_manual: "Manual",
     auto_chip: "Automatic",
     st_extended: "Extended", st_retracted: "Retracted", lbl_open: "Open", lbl_closed: "Closed",
     privacy: "Privacy", my_position: "My position",
@@ -84,7 +84,7 @@ const TXT = {
 const STATE_COLOR = {
   up: "#f2a900", down: "#5c6bc0", intermediate: "#7986cb", sun_protect: "#ff8f00", heat_protect: "#e65100",
   manual: "#8e24aa", paused: "#78909c", window_open: "#00897b", window_locked: "#00695c",
-  emergency: "#b71c1c", fire: "#d32f2f", rain: "#1e88e5", wind1: "#26a69a", wind2: "#00796b", frost: "#29b6f6", none: "#9e9e9e",
+  emergency: "#b71c1c", fire: "#d32f2f", rain: "#1e88e5", wind1: "#26a69a", wind2: "#00796b", hail: "#5e7ce2", frost: "#29b6f6", none: "#9e9e9e",
   frost_lock: "#0277bd", open_partly: "#ffca28", insect: "#7cb342", privacy: "#6d4c41", my_position: "#ab47bc", blocked: "#546e7a",
 };
 
@@ -441,7 +441,7 @@ class ShutterCaptainCard extends HTMLElement {
     const hub = hubState(this._hass);
     const members = this._members(cfg.entities);
     const sig = JSON.stringify(cfg) + cfg.entities.concat(members).map((id) => `${this._hass.states[id]?.last_updated}|${status[id]?.last_updated}`).join(",")
-      + this._hass.language + (hub?.last_updated || "") + (this._hass.themes?.darkMode ? "d" : "l") + (this._vacationId() ? this._hass.states[this._vacationId()]?.state : "");
+      + this._hass.language + (hub?.last_updated || "") + (this._hass.themes?.darkMode ? "d" : "l") + ["vacation_home", "vacation"].map((key) => this._hass.states[this._flagId(key)]?.state || "").join();
     if (sig === this._sig && this._built) return;
     const layoutChanged = !this._config || this._config.layout !== cfg.layout;
     this._sig = sig;
@@ -465,8 +465,8 @@ class ShutterCaptainCard extends HTMLElement {
     return [...set];
   }
 
-  _vacationId() {
-    return Object.values(this._hass?.entities || {}).find((e) => e.platform === DOMAIN && e.translation_key === "vacation")?.entity_id;
+  _flagId(key) {
+    return Object.values(this._hass?.entities || {}).find((e) => e.platform === DOMAIN && e.translation_key === key)?.entity_id;
   }
 
   _build() {
@@ -496,8 +496,8 @@ class ShutterCaptainCard extends HTMLElement {
       const b = ev.target.closest("[data-mode]");
       if (!b) return;
       const members = this._members(this._config.entities).filter((id) => statusByCover(this._hass)[id]);
-      if (b.dataset.mode === "vacation") {
-        const id = this._vacationId();
+      if (["vacation", "vacation_home"].includes(b.dataset.mode)) {
+        const id = this._flagId(b.dataset.mode);
         if (id) this._hass.callService("switch", "toggle", { entity_id: id });
       } else if (members.length) {
         this._hass.callService(DOMAIN, b.dataset.mode === "auto" ? "resume" : "pause", { entity_id: members });
@@ -584,10 +584,11 @@ class ShutterCaptainCard extends HTMLElement {
 
     const modes = this.shadowRoot.getElementById("modes");
     const parts = [];
-    if (c.show_vacation) {
-      const id = this._vacationId();
+    for (const [key, icon] of [["vacation_home", "mdi:home-heart"], ["vacation", "mdi:airplane"]]) {
+      if (!c["show_" + key]) continue;
+      const id = this._flagId(key);
       const on = id && this._hass.states[id]?.state === "on";
-      parts.push(`<button class="mode ${on ? "on" : ""}" data-mode="vacation"><ha-icon icon="mdi:beach"></ha-icon>${esc(tr(this._hass, "m_vacation"))}</button>`);
+      parts.push(`<button class="mode ${on ? "on" : ""}" data-mode="${key}"><ha-icon icon="${icon}"></ha-icon>${esc(tr(this._hass, "m_" + key))}</button>`);
     }
     if (c.show_auto_mode) parts.push(`<button class="mode ${states.length && !manual ? "on" : ""}" data-mode="auto"><ha-icon icon="mdi:autorenew"></ha-icon>${esc(tr(this._hass, "m_auto"))}</button>`);
     if (c.show_manual_mode) parts.push(`<button class="mode ${manual ? "on" : ""}" data-mode="manual"><ha-icon icon="mdi:hand-back-right-outline"></ha-icon>${esc(tr(this._hass, "m_manual"))}${manual ? ` · ${manual}` : ""}</button>`);
@@ -602,7 +603,7 @@ class ShutterCaptainCard extends HTMLElement {
       ["st_sun", "mdi:weather-sunny", "#ff8f00", (s) => ["sun_protect", "heat_protect"].includes(s.state)],
       ["st_window", "mdi:window-open-variant", "#00897b", (s) => (s.attributes.window || "closed") !== "closed"],
       ["st_manual", "mdi:hand-back-right", "#8e24aa", (s) => ["manual", "paused"].includes(s.state)],
-      ["st_alarm", "mdi:alert", "#d32f2f", (s) => ["emergency", "fire", "rain", "wind1", "wind2", "frost", "frost_lock"].includes(s.state)],
+      ["st_alarm", "mdi:alert", "#d32f2f", (s) => ["emergency", "fire", "rain", "wind1", "wind2", "hail", "frost", "frost_lock"].includes(s.state)],
     ];
     const html = defs.map(([key, icon, color, fn]) => {
       const n = count(fn);
@@ -876,7 +877,7 @@ const ED_TXT = {
     uploading: "Lade hoch …",
     show_status_chips: "Status-Chips (z. B. „3 offen“)", show_header_controls: "Auf/Stopp/Ab für alle",
     show_times: "Nächste Zeiten", show_automation: "Automatik-Schalter je Rollladen", show_slider: "Schieberegler", show_positions: "Knöpfe Sichtschutz / My-Position",
-    show_vacation: "Urlaub", show_auto_mode: "Automatik (alle fortsetzen)", show_manual_mode: "Manuell (alle pausieren)",
+    show_vacation_home: "Urlaub zu Hause (frei, aber da)", show_vacation: "Verreist (niemand da)", show_auto_mode: "Automatik (alle fortsetzen)", show_manual_mode: "Manuell (alle pausieren)",
   },
   en: {
     sec_shutters: "Shutters", sec_look: "Look", sec_show: "Show", sec_modes: "Mode switches",
@@ -895,7 +896,7 @@ const ED_TXT = {
     uploading: "Uploading …",
     show_status_chips: "Status chips (e.g. “3 open”)", show_header_controls: "Up/stop/down for all",
     show_times: "Next times", show_automation: "Automation switches per shutter", show_slider: "Slider", show_positions: "Privacy / My position buttons",
-    show_vacation: "Vacation", show_auto_mode: "Automatic (resume all)", show_manual_mode: "Manual (pause all)",
+    show_vacation_home: "Holiday at home (off work)", show_vacation: "Travelling (nobody home)", show_auto_mode: "Automatic (resume all)", show_manual_mode: "Manual (pause all)",
   },
 };
 
@@ -1077,7 +1078,7 @@ class ShutterCaptainCardEditor extends HTMLElement {
       ${sec("shutters", "mdi:window-shutter", this._t("sec_shutters"), shuttersBody)}
       ${sec("look", "mdi:palette-outline", this._t("sec_look"), lookBody)}
       ${sec("show", "mdi:eye-outline", this._t("sec_show"), ["show_status_chips", "show_header_controls", "show_times", "show_automation", "show_slider", "show_positions"].map(toggle).join(""))}
-      ${sec("modes", "mdi:toggle-switch-outline", this._t("sec_modes"), ["show_vacation", "show_auto_mode", "show_manual_mode"].map(toggle).join(""))}
+      ${sec("modes", "mdi:toggle-switch-outline", this._t("sec_modes"), ["show_vacation_home", "show_vacation", "show_auto_mode", "show_manual_mode"].map(toggle).join(""))}
     </div>`;
     this._wire();
   }

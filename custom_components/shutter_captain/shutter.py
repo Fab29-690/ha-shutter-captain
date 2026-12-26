@@ -17,7 +17,8 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import captains, coordination, logic, operations, studio
+from . import by_hand, captains, coordination, logic, operations, studio
+from .by_hand import HandMixin
 from .day_runtime import DayMixin
 from .solar_runtime import SolarMixin, SOLAR_STATES
 from .evening import EveningMixin
@@ -57,7 +58,7 @@ DAY_STATES = (STATE_UP, STATE_SUN, STATE_HEAT)
 _LOCK_EXEMPT = {
     "emergency", "alarm_fire", "resumed", "vent_button", "privacy_button", "my_button",
     # awnings retract on wind, rain and frost in any case (damage)
-    "awning_wind", "awning_rain", "awning_frost",
+    "awning_wind", "awning_rain", "awning_frost", "awning_warning",
 }
 # The My button of a drive is used when the target is at most this far from the My position.
 MY_BUTTON_RANGE = 15
@@ -114,7 +115,7 @@ def state_number(state: State | None) -> float | None:
         return None
 
 
-class ShutterController(EveningMixin, DayMixin, SolarMixin):
+class ShutterController(HandMixin, EveningMixin, DayMixin, SolarMixin):
     """Everything one shutter does on its own."""
 
     def __init__(self, hub: ShutterHub, subentry_id: str, title: str, cfg: dict[str, Any]) -> None:
@@ -127,6 +128,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self.cover_entity: str = cfg["cover_entity"]
         self.name: str = cfg.get("name") or title
 
+        self._init_hand()
         self._init_delay()
         self._init_day()
         self._init_solar()
@@ -180,6 +182,9 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self._light_off: Callable[[], None] | None = None
         self._sun_checks: dict[str, Any] = {}
         self._last_window = "closed"
+        # weather warning this awning or roof window has taken cover from, and hail the user overruled
+        self._warned: float | None = None
+        self._hail_ignored: float | None = None
         self._brightness_day: dict[str, date] = {}
         self._unsubs: list[Callable[[], None]] = []
         self._window_timer: Callable[[], None] | None = None
@@ -236,6 +241,9 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         self._assumed = int(assumed) if isinstance(assumed, (int, float)) else None
         stood = data.get("stood")
         self._stood = stood if type(stood) is int else None
+        self._manual_info = by_hand.load(data.get("manual_info"))
+        self._warned = _stamp(data.get("warned"))
+        self._hail_ignored = _stamp(data.get("hail_ignored"))
         self._restore_solar(data.get("solar"))
         before = data.get("reason")
         self._reason_before = before if isinstance(before, str) and before else None
@@ -260,6 +268,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "manual": self.manual,
             "paused": self.paused,
             "manual_until": _iso(self.manual_until),
+            "manual_info": self.manual_info,
             "fire_latched": self.fire_latched,
             "desired_state": self.desired_state,
             "desired_level": self.desired_level,
@@ -267,6 +276,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "state": self.state,
             "last_move": _iso(self.last_move),
             "expected": self._expected,
+            "warned": self._warned,
+            "hail_ignored": self._hail_ignored,
             "stood": self._stood,
             "open1_at": _iso(self._open1_at),
             "insect_day": self._insect_day.isoformat() if self._insect_day else None,
@@ -327,7 +338,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             # The lock ended while Home Assistant was down: catch up a little after the start.
             self._lock_timer = async_call_later(self.hass, 30, self._lock_release_cb)
 
-        active = {a for a in ALARM_PRIORITY if self.hub.alarms_active[a] and self._alarm_enabled(a)}
+        active = {a for a in ALARM_PRIORITY if self.hub.alarms_active.get(a) and self._alarm_enabled(a)}
         self.alarm = next((a for a in ALARM_PRIORITY if a in active), None)
 
         if self.desired_state is None:
@@ -335,7 +346,10 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         position = self.position
         if self._expected is None:
             self._expected = position
-        if position is not None:
+        if not self.cfg.get("no_position"):
+            # The first heights after a restart may be wrong: remember where it stood until they last.
+            self._start_settle(position)
+        if position is not None and (self._stood is None or self._as_known(position)):
             self._stood = position
         # Window open and shutter not where the automation wants it: show why.
         if (
@@ -371,6 +385,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             self._solar_timer()
             self._solar_timer = None
         self._stop_delay_timer()
+        self._stop_settle()
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -501,7 +516,20 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         # garage doors their emergency opener – the shutter alarms do not apply to them.
         if self.device_type in ("awning", "garage", "roof_window"):
             return False
+        if alarm == "hail":
+            ignored = self._hail_ignored is not None and self._hail_ignored == self.hub.storm.hail_since
+            return self.hail_action != "off" and not ignored
         return bool(self.cfg.get(f"alarm_{alarm}"))
+
+    @property
+    def hail_action(self) -> str:
+        """What a hail warning does with this shutter: off, up or down."""
+        return self.cfg.get("hail_action", "off") if self.device_type == "shutter" else "off"
+
+    def _alarm_level(self, alarm: str) -> int:
+        if alarm == "hail":
+            return self._open_level() if self.hail_action == "up" else int(self.cfg["close_level"])
+        return self.hub.alarm_level(alarm)
 
     def _frost_lock_active(self) -> bool:
         """Frost lock: below the lock temperature this shutter is not moved automatically (frozen)."""
@@ -671,7 +699,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             return
         if self.alarm:
             # An alarm that started during the lock: move to its position now.
-            level = int(self.cfg["close_level"]) if self.device_type == "awning" else self.hub.alarm_level(self.alarm)
+            level = int(self.cfg["close_level"]) if self.device_type == "awning" else self._alarm_level(self.alarm)
             if not pending or await self._move(level, force=True, reason=f"alarm_{self.alarm}"):
                 self.state = self.alarm
                 self._set_reason(f"alarm_{self.alarm}")
@@ -907,7 +935,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             return
         if self.desired_state != STATE_INTERMEDIATE or not self.hub.active:
             return
-        if await self._delay_trigger(full=True):
+        if await self._delay_trigger(full=True, ends_manual=False):
             return
         await self._apply(
             int(self.cfg["close_level"]),
@@ -958,6 +986,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             await self.async_roof_vent()
             return
         level = int(self.cfg.get("vent_level", 30))
+        self._note_manual("vent", self.position, level)
         self.manual = True
         self.paused = False
         self.manual_until = None
@@ -976,6 +1005,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             self.state = STATE_LOCKED
             self._set_reason("window_lockout")
             return
+        self._note_manual(kind, self.position, level)
         self.manual = True
         self.paused = False
         self.manual_until = None
@@ -1001,11 +1031,16 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
 
     async def async_command(self, action: str) -> None:
         """Group/panel command: open | close | sun_protect | auto."""
-        self._cancel_day()
-        self._cancel_evening()
         if action == "auto":
+            # Back to the automation: today's planned moves are still wanted.
             await self.async_resume()
             return
+        self._cancel_day()
+        self._cancel_evening()
+        if self.alarm == "hail":
+            # A warning can last for hours and is no measured danger: whoever moves it by command decides.
+            self._hail_ignored = self.hub.storm.hail_since
+            self.alarm = None
         if self.device_type == "garage":
             # Explicit command: ignores the open/close conditions, never overrides the emergency opener.
             if self.garage_emergency:
@@ -1061,8 +1096,11 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
 
     async def async_pause(self, minutes: int | None) -> None:
         """Hold the shutter where it is (minutes=None: until resumed)."""
-        self._cancel_day()
-        self._cancel_evening()
+        # Daily control and a waiting close keep running. They do not move a paused shutter, but
+        # remember what they wanted, so resuming catches up on it.
+        if not self.delay_pending:
+            self._cancel_evening()
+        self._note_manual("pause", None, self.position)
         self.manual = True
         self.paused = True
         self._cancel_verify()
@@ -1593,6 +1631,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
     @callback
     def _on_cover_change(self, event: Event[EventStateChangedData]) -> None:
         new = event.data["new_state"]
+        untrusted = self.device_type in ("shutter", "awning") and self._watch_outage(event.data.get("old_state"), new)
         if self.device_type == "shutter":
             old = event.data.get("old_state")
             self._observe_evening_motion(old, new)
@@ -1603,7 +1642,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 end = new.attributes.get("current_position")
                 self._full_trip = (start, end) in ((0, 100), (100, 0))
             operations.observe_motion(self, old, new)
-            captains.observe(self, old, new)
+            if not untrusted:
+                captains.observe(self, old, new)
         if new is not None and self.device_type == "garage":
             if new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 return
@@ -1646,6 +1686,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 self.hass.async_create_task(self.async_check_roof())
             self.hub.async_update()
             return
+        if new is not None:
+            self._read_origin(new)
         if new is None or new.state in ("opening", "closing"):
             return
         if self._pending_tilt is not None and self._tilt_ready():
@@ -1653,10 +1695,8 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         pos = self.position
         if pos is None:
             return
-        if pos >= 100 - self._tolerance():
-            # Fully up today: the insect protection run is not needed any more.
-            self._top_day = dt_util.now().date()
         if self.cfg.get("no_position"):
+            self._note_top(pos)
             # No position feedback: we cannot tell a manual move from our own one.
             self.hub.async_update()
             return
@@ -1670,6 +1710,24 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             # Back again, but the height follows later: "open" alone does not mean 100 %.
             self.hub.async_update()
             return
+        own_move = self._command_until and dt_util.utcnow() < self._command_until or self._verify_target is not None
+        if self.settling and not own_move and not self._fresh_origin():
+            # Just back after an outage or restart: a wrong height corrects itself, a real one stays.
+            if not self._as_known(pos):
+                self.hub.async_update()
+                return
+            old_pos = None
+        self._height_reported(old, old_pos)
+
+    def _note_top(self, pos: int) -> None:
+        if pos >= 100 - self._tolerance():
+            # Fully up today: the insect protection run is not needed any more.
+            self._top_day = dt_util.now().date()
+
+    def _height_reported(self, old: State | None, old_pos: Any, *, cause: str | None = None) -> None:
+        """A height at rest that counts: reached by our own command or moved by hand."""
+        pos = self.position
+        self._note_top(pos)
         stood, self._stood = self._stood, pos
         if stood != pos:
             self.hub.async_save()
@@ -1701,6 +1759,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             self.hub.async_update()
             return
 
+        kind, name = self._hand_cause(pos, stood, cause)
         self._cancel_day()
         self._cancel_evening()
         if old is not None and old.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN) and not self.alarm:
@@ -1732,6 +1791,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 self._set_reason("moved_to_known_level")
                 return
 
+        self._note_manual(kind, stood, pos, name)
         self.manual = True
         self.paused = False
         reset = self._opt("manual_reset")
@@ -2070,7 +2130,11 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
         if self.emergency or self.fire_latched or self.alarm or self._manual_active() or not self.hub.active:
             return
         retracted = int(self.cfg["close_level"])
-        guard = self.hub.awning_guard() or ("evening" if self.hub.awnings_retracted_today else None)
+        guard = (
+            self.hub.awning_guard()
+            or ("warning" if self.hub.storm.guards(self) else None)
+            or ("evening" if self.hub.awnings_retracted_today else None)
+        )
         if guard:
             position = self.position
             if position is not None and abs(position - retracted) > self._tolerance():
@@ -2552,6 +2616,36 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             # Privacy started during the short run: apply it now.
             await self._privacy_enter(first=True)
 
+    # ---------------------------------------------------------- weather warning
+
+    async def async_warning(self) -> None:
+        """Retract the awning / close the roof window once when a warning begins, also in manual mode."""
+        since = self.hub.storm.guards(self)
+        if since == self._warned:
+            return
+        if since is None:
+            self._warned = None
+            self._changed()
+            return
+        cover = self.hass.states.get(self.cover_entity)
+        if self.emergency or self.position is None or cover is None:
+            return
+        closed = int(self.cfg["close_level"])
+        if self.position > closed + self._tolerance() or cover.state == "opening":
+            # Remembered before the queue, so the minute tick does not send it twice.
+            before, self._warned = self._warned, since
+            reason = "roof_warning" if self.device_type == "roof_window" else "awning_warning"
+            if not await self._move(closed, force=True, reason=reason):
+                self._warned = before
+                return
+            self.desired_state, self.desired_level = STATE_DOWN, closed
+            self.state = STATE_DOWN
+            if self.device_type == "roof_window":
+                self._open_since = None
+            self._set_reason(reason)
+        self._warned = since
+        self._changed()
+
     # ------------------------------------------------------------- roof windows
 
     async def async_check_roof(self) -> None:
@@ -2627,8 +2721,11 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
                 await self._apply(level, state, reason="frost_cleared")
             return
 
+        if alarm == "hail" and active and self.alarm:
+            # A sensor of the house already protects this shutter; hail follows when that ends.
+            return
         active_set = {
-            a for a in ALARM_PRIORITY if self.hub.alarms_active[a] and self._alarm_enabled(a)
+            a for a in ALARM_PRIORITY if self.hub.alarms_active.get(a) and self._alarm_enabled(a)
         }
         new = logic.next_alarm(self.alarm, active_set, alarm, active, ALARM_PRIORITY)
         if new == self.alarm and not active:
@@ -2643,7 +2740,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             self._set_reason(f"alarm_{new}_frost_lock")
         elif new:
             # Awnings retract (closed position) on wind and rain instead of the shutter level.
-            level = int(self.cfg["close_level"]) if self.cfg.get("device_type") == "awning" else self.hub.alarm_level(new)
+            level = int(self.cfg["close_level"]) if self.cfg.get("device_type") == "awning" else self._alarm_level(new)
             if await self._move(level, force=True, reason=f"alarm_{new}"):
                 self.state = new
                 self._set_reason(f"alarm_{new}")
@@ -2679,6 +2776,7 @@ class ShutterController(EveningMixin, DayMixin, SolarMixin):
             "manual": self._manual_active(),
             "paused": self.paused and self._manual_active(),
             "manual_until": _iso(manual_until),
+            "manual_info": self.manual_info,
             "alarm": "fire" if self.fire_latched else self.alarm,
             "window": self.window_state(),
             "pending": self.pending,
@@ -2722,6 +2820,10 @@ def _number(hass, entity_id: str | None) -> float | None:
     if not entity_id:
         return None
     return state_number(hass.states.get(entity_id))
+
+
+def _stamp(value: Any) -> float | None:
+    return value if type(value) is float else None
 
 
 def _iso(moment: datetime | None) -> str | None:

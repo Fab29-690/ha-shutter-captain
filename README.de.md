@@ -35,6 +35,9 @@ Der Einrichtungsassistent erklärt jeden Schritt und führt durch Testfahrt, Fah
   erst schließen und dann auf Lüftungshöhe, Nachfahren nach dem Schließen, Verzögerungen.
 - **Alarme**: Feuer (bleibt verriegelt, bis „Alle öffnen/schließen“ gedrückt wird), Regen, Wind 1/2, Frost.
   Frost auch per Temperatur – mit **Frost-Öffnungshöhe** und **Frostsperre** (festgefroren: keine automatische Fahrt).
+- **Unwetterwarnung** (optional): Bei einer amtlichen Warnung (DWD, MeteoAlarm, GeoSphere Austria) fahren Markisen ein und
+  Dachfenster schließen, bevor das Wetter da ist. Bei Hagel wählst du je Rollladen hoch oder runter.
+  [So richtest du es ein](docs/STORM-WARNING.md#deutsch)
 - **Stufen**: Schließstufe 1 per Entität, Schließstufe 2 (Nacht) per Helligkeit, Uhrzeit und/oder Entität
   mit UND/ODER – nur nach vollständigem Schließen. **Öffnungsstufe 2**: morgens erst Teilhöhe, später ganz.
 - **Sichtschutz** und **My-Position** je Rollladen als Knopf, Dienst und in Panel und Karte;
@@ -49,10 +52,10 @@ Der Einrichtungsassistent erklärt jeden Schritt und führt durch Testfahrt, Fah
 - **Meldung „noch offen“** am Abend: welche Rollläden offen sind und warum, mit Knopf **Jetzt schließen** auf dem Handy.
 - **Übersicht frei gestalten** unter Einstellungen → Übersicht gestalten: Karten mit der Maus verschieben, in der Größe ziehen, ausblenden, Form und Farbe wählen.
 - **Eigene Ansichten** (Übersicht, Favoriten, Räume, Menü) liegen pro Benutzer in Home Assistant und sind auf allen Geräten gleich.
-- **Kalender**: Workday-Sensor (Feiertage), Arbeitstag morgen, Urlaub, Schulferien je Bereich,
+- **Kalender**: Workday-Sensor (Feiertage), Arbeitstag morgen, Urlaub zu Hause und Verreist getrennt, Schulferien je Bereich,
   Sommer (nicht schließen), Weihnachtshöhe, spät schließen, Zwischenposition.
 - **Handbetrieb-Erkennung** mit Rundung auf bekannte Höhen; endet beim nächsten Zeitereignis,
-  nach einer Dauer oder erst bei „Fortsetzen“.
+  nach einer Dauer oder erst bei „Fortsetzen“. Panel und Analyse zeigen, seit wann und warum.
 
 ### Weitere Funktionen
 
@@ -150,7 +153,7 @@ Die Karte wird automatisch geladen – keine Ressource nötig. *Dashboard bearbe
 Shutter Captain*. Im Editor wählst du die Rollläden und Gruppen (oder „Alle Rollläden“), ordnest sie per
 Maus an und stellst das Aussehen ein: Design (wie Panel, dunkel, hell oder klassisch), Darstellung (Raster, Liste, Kompakt), Form, Akzent-, Hintergrund-
 und Schriftfarbe, Schriftart, Hintergrundbild (hochladen oder Adresse, mit Abdunkeln), Status-Chips und
-die Schalter Urlaub / Automatik / Manuell. Die Karte passt sich ihrer Breite an – vom Handy bis zum
+die Schalter Urlaub zu Hause / Verreist / Automatik / Manuell. Die Karte passt sich ihrer Breite an – vom Handy bis zum
 großen Bildschirm.
 
 ![Karten-Editor](https://raw.githubusercontent.com/Fab29-690/ha-shutter-captain/main/docs/images/card-editor.png)

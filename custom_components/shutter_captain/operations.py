@@ -15,14 +15,15 @@ from . import connect31, studio
 def record(hub, ctrl, kind, target, reason):
     if not hasattr(hub, "journal"):
         return
-    studio.account(ctrl, kind)
     sid = ctrl.subentry_id
-    counter = hub.counters.setdefault(sid, {})
-    if kind == "failed":
-        counter["fail_streak"] = counter.get("fail_streak", 0) + 1
-    counter[kind] = counter.get(kind, 0) + 1
     now = dt_util.now().isoformat()
-    counter["last"] = now
+    if kind != "manual":
+        studio.account(ctrl, kind)
+        counter = hub.counters.setdefault(sid, {})
+        if kind == "failed":
+            counter["fail_streak"] = counter.get("fail_streak", 0) + 1
+        counter[kind] = counter.get(kind, 0) + 1
+        counter["last"] = now
     hub.journal.insert(
         0, {"at": now, "name": ctrl.name, "sid": sid, "kind": kind, "target": target, "reason": reason}
     )
@@ -173,6 +174,7 @@ def snapshot(hub):
                 "physical_area": hub.connect_manager.identity(c.cover_entity)["area_id"] if hasattr(hub,"connect_manager") else None,
                 "group": c.area(),
                 "reason": c.reason,
+                "manual_info": c.manual_info,
                 "window": c.window_state(),
                 "up": blockers(c, "up"),
                 "down": blockers(c, "down"),
@@ -273,8 +275,10 @@ async def operate(hub, action, data):
                 if not c or blockers(c) or c.lockout_blocks(target) or c.privacy_target() is not None:
                     result.append({"name": c.name if c else sid, "sent": False})
                     continue
+                stood = c.position
                 ok = await c._move(target, reason="scene")
                 if ok:
+                    c._note_manual("scene", stood, target, name)
                     c.manual, c.paused, c.manual_until = True, False, None
                     c._set_reason("scene")
                 result.append({"name": c.name, "sent": ok})

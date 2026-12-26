@@ -79,7 +79,7 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         h.previous = None
         h.entry = SimpleNamespace(options={}, subentries={"a": SimpleNamespace(data=self.c.cfg)})
         h.alerts, h.studio, h.daily, h.learning = {}, {}, {}, {}
-        h.flags["vacation"] = False
+        h.flags.update(vacation=False, vacation_home=False)
         h.alarms_active = {}
         h.hass.config_entries.async_loaded_entries.return_value = []
         self.c.cfg["heat_protection"] = False
@@ -175,6 +175,9 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         h.studio["settings"] = {"holiday": True}
         self.assertTrue(h.captain_vacation({"climate.room"}))
         self.assertFalse(h.captain_vacation({"climate.other"}))
+        h.flags.update(vacation=False, vacation_home=True)
+        self.assertFalse(h.captain_vacation({"climate.room"}), "nobody left, so nothing is lowered")
+        h.flags.update(vacation=True, vacation_home=False)
         h.studio["settings"]["test"] = True
         self.assertFalse(h.captain_vacation({"climate.room"}))
 

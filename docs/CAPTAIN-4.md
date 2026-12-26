@@ -68,11 +68,23 @@ Nicht gemeldet werden Rollläden, die absichtlich offen sind: Sichtschutz, Lüft
 
 Alle neuen Fahrregeln sind anfangs ausgeschaltet. Pro Rollladen gibt es eine tägliche Regel. Der Lernassistent wertet höchstens sieben Tage aus. Er gruppiert gemeldete Eingriffe in Viertelstunden und Fünf-Prozent-Schritte. Fremde Automatisierungen können wie manuelle Bewegungen aussehen. Erst die Bestätigung aktiviert eine Regel. Lernfunktion abschalten löscht die Beobachtungen. Eine bestätigte Regel lässt sich separat deaktivieren.
 
-Sanftes Öffnen nutzt vier Stufen ab der normalen Morgenfahrt. Es setzt einen positionsfähigen Antrieb voraus. Bestehende zweite Öffnungsstufen haben Vorrang. Der adaptive Sonnenstand nutzt ein vereinfachtes Modell mit halber Fensterhöhe als Überstand. Wetterprognosen benötigen eine Wetterquelle mit Tagesvorhersage und Celsius. Die Urlaubsautomatik ergänzt variable Fahrzeiten morgens und abends. Vorhandene Zeitpläne bleiben aktiv.
+Sanftes Öffnen nutzt vier Stufen ab der normalen Morgenfahrt. Es setzt einen positionsfähigen Antrieb voraus. Bestehende zweite Öffnungsstufen haben Vorrang. Der adaptive Sonnenstand nutzt ein vereinfachtes Modell mit halber Fensterhöhe als Überstand. Wetterprognosen benötigen eine Wetterquelle mit Tagesvorhersage und Celsius. Die Urlaubsautomatik ergänzt variable Fahrzeiten morgens und abends, solange **Verreist** eingeschaltet ist. Vorhandene Zeitpläne bleiben aktiv.
 
 Szenen unter **Automatik → Szenen** speichern. Für die Kinoautomatik unter **Automatik → Regeln** einen Player und eine Szene auswählen. Die Prüfung erfolgt im Minutentakt. Bei beendeter Wiedergabe wird die vorherige Position bei freier Fahrt wieder angefordert. Manuelle Bedienung und Schutzfunktionen haben Vorrang.
 
 Testlauf berechnet die gewählte Minute ohne Fahrbefehl. Er nutzt aktuelle Sperren, Kontakte, Wetter und die gespeicherten Regeln. Er simuliert keine künftigen Sensormeldungen oder den gesamten Tagesverlauf. Bestehende HA-Automatisierungen laufen weiter. Eine reale Szenenausführung oder direkte Bedienung versetzt übernommene Antriebe in Handbetrieb.
+
+## Urlaub zu Hause und Verreist (ab 4.13.0)
+
+| | Urlaub zu Hause | Verreist |
+| --- | --- | --- |
+| Gemeint ist | Du hast frei und bist da | Niemand ist zu Hause |
+| Zeiten für freie Tage | ja | ja |
+| Variable Fahrzeiten, wiederholte Fahrten, Zufallsversatz „nur, wenn verreist“ | nein | ja, wenn eingeschaltet |
+| Gemeinsamer Urlaub mit Heating Captain (Absenkung) | nein | ja, wenn auf beiden Seiten eingeschaltet |
+| Hausmodus in Captain Connect | `vacation_home` | `vacation_away` |
+
+Es ist immer nur einer der beiden Schalter an. Der frühere Schalter **Urlaub** heißt jetzt **Verreist** und behält Entität, Zustand und Wirkung. Zu beiden lässt sich unter **Einstellungen → Rollläden → Arbeitstage, Feiertage, Urlaub** eine Entität wählen. Sind beide Entitäten an, gilt **Verreist**.
 
 ## Statistik und Wartung
 
@@ -82,7 +94,7 @@ Die Auswertung beginnt mit Installation und umfasst heute sowie rollierende 7, 3
 
 Shutter Captain und Heating Captain starten unabhängig. Für den optionalen Austausch auf derselben Instanz unter Heating Captain → Einstellungen → Captain Connect die Verbindung freigeben. In Shutter Captain unter **Einstellungen → Captain Connect** die vorgeschlagene Zuordnung prüfen und speichern. Für solare Regelung Sonnenmodus und Sonnenautomatik einschalten. Heating Captain behält die Verantwortung für seine Sollwerte. Fehlt die Freigabe, läuft die normale lokale Automatik.
 
-Heating Captain 1.3.1 ergänzt Heizlast, Außentemperatur und gemeinsamen Urlaub. Für Nachtdämmung je Rollladen die Nachtoption einschalten und in Heating Captain einen Außensensor hinterlegen. Für gemeinsamen Urlaub die Urlaubsautomatik und den Urlaubsschalter in Shutter Captain sowie Gemeinsamer Urlaub in Heating Captain aktivieren. Dann betrifft Abwesenheit alle dafür vorgesehenen Heizräume. Der Wärmebetrag ist ein vereinfachtes Modell, keine gemessene Einsparung.
+Heating Captain 1.3.1 ergänzt Heizlast, Außentemperatur und gemeinsamen Urlaub. Für Nachtdämmung je Rollladen die Nachtoption einschalten und in Heating Captain einen Außensensor hinterlegen. Für gemeinsamen Urlaub die Urlaubsautomatik und den Schalter **Verreist** in Shutter Captain sowie Gemeinsamer Urlaub in Heating Captain aktivieren. Dann betrifft Abwesenheit alle dafür vorgesehenen Heizräume. Der Wärmebetrag ist ein vereinfachtes Modell, keine gemessene Einsparung.
 
 ## Analyse
 

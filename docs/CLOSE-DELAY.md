@@ -14,7 +14,18 @@ Unter **Rollläden → Bearbeiten → Schließverzögerung** lässt sich ein ein
 
 **Beispiel mit Weihnachtsbeleuchtung.** Bei Sonnenuntergang um 16:30 Uhr ist das Licht an und eine Person zu Hause. Mit UND bleibt der Rollladen oben. Geht die letzte Person um 20:00 Uhr, fährt er bei fünf Minuten Nachlauf um 20:05 Uhr. Kehrt jemand um 21:00 Uhr bei eingeschaltetem Licht zurück, kann er nach bestätigter automatischer Schließung erneut öffnen. Um 22:30 Uhr endet der Aufschub auch bei eingeschaltetem Licht.
 
-**Sicherheit und Neustart.** Automatische Wiederöffnung erfordert eine neue, eindeutige Heimkehr bei Sonnenhöhe unter 0°. Unbekannte Zustände gelten nicht als aktive Quelle. Eine Rückkehr aus „nicht verfügbar“ zählt nicht als Heimkehr. Ein manueller Eingriff beendet die Wiederöffnungsfreigabe. Die Zeit allein übersteuert weder Kontakt und Aussperrschutz noch Frost, Alarme, Notfall, Sichtschutz, Sperren, Handbetrieb oder Automatikschalter.
+**Sicherheit und Neustart.** Automatische Wiederöffnung erfordert eine neue, eindeutige Heimkehr bei Sonnenhöhe unter 0°. Unbekannte Zustände gelten nicht als aktive Quelle. Eine Rückkehr aus „nicht verfügbar“ zählt nicht als Heimkehr. Ein manueller Eingriff beendet die Wiederöffnungsfreigabe. Die Zeit allein übersteuert weder Kontakt und Aussperrschutz noch Frost, Alarme, Notfall, Sichtschutz, Sperren oder Automatikschalter.
+
+**Handbetrieb (ab 4.11.0).** Hast du den Rollladen vor der Schließzeit von Hand gefahren, hält ihn das nicht mehr die ganze Nacht offen. Der abendliche Schließimpuls beendet den Handbetrieb wie ohne Verzögerung. Der Rollladen wartet die Verzögerung ab und schließt danach, spätestens zur eingestellten Uhrzeit.
+
+| Situation | Was passiert |
+| --- | --- |
+| **Handbetrieb endet** steht auf **Beim nächsten Zeitereignis** | Der Rollladen wartet mit und schließt. |
+| **Handbetrieb endet** steht auf einer festen Dauer oder auf „nie“ | Deine Einstellung gilt weiter. Endet der Handbetrieb später, holt die Automatik das Schließen nach. |
+| Du hast auf **Manuell** getippt (Pause) | Der Rollladen bleibt stehen, bis du auf **Automatik** tippst. |
+| Du fährst den Rollladen von Hand, während die Verzögerung schon läuft | Er bleibt an diesem Abend, wie du ihn gestellt hast. |
+
+**Tipp:** Soll ein Rollladen über Nacht offen bleiben, tippe auf **Manuell**. Nur von Hand hochfahren reicht vor der Schließzeit nicht mehr.
 
 Ein Abend reicht von Mittag bis zum nächsten Mittag. Uhrzeiten vor 12 Uhr beziehen sich auf den Folgemorgen. Eine nicht existierende Uhrzeit wird auf die erste gültige Minute verschoben. Bei einer doppelt vorkommenden Uhrzeit zählt der erste Durchlauf. Ein gespeicherter Aufschub oder Nachlauf übersteht den Neustart. Eine verpasste Frist lässt sich bei freier Fahrt bis zu 90 Minuten nachholen, höchstens bis zum nächsten Mittag oder zur morgendlichen Öffnung. Danach entfällt der Auftrag. Ohne gespeicherten Schließimpuls entsteht beim Start keine neue Fahrt. Eine vor einem Neustart ausgeführte Schließung berechtigt danach nicht mehr zum Wiederöffnen.
 
@@ -67,12 +78,25 @@ Choose **Entity AND presence**, select the Christmas lights as the entity and ad
 
 New, ignored or unavailable options mean unknown. Removed mappings remain saved for the same option name. If a dropdown leaves the result undecided, closing waits for a decision or the deadline. A definite result such as lights off in AND mode takes precedence. An unknown-to-home transition cannot trigger reopening. Home-to-home and away-to-away transitions do not count as arrivals or departures. Downloaded diagnostics include the mappings and last transition since startup. Check for private labels before sharing.
 
+### Manual mode (since 4.11.0)
+
+The evening close ends manual mode as it does without a delay. A shutter you moved by hand earlier waits for the delay and then closes, at the latest closing time at the latest.
+
+| Situation | Result |
+| --- | --- |
+| Manual mode ends **At the next scheduled event** | The shutter waits for the delay and closes. |
+| Manual mode ends after a fixed time or never | Your setting still applies. When manual mode ends later, the automation catches up on the close. |
+| You tapped **Manual** (pause) | The shutter stays until you tap **Automatic**. |
+| You move the shutter while the delay is already running | It stays where you put it that evening. |
+
+**Tip:** To leave a shutter open overnight, tap **Manual**. Moving it by hand before the closing time is no longer enough.
+
 ### Timing and recovery
 
 - A scheduled close, brightness event, stage-one entity or late close starts an evening. The shutter keeps its current position during the hold. The limit caps a triggered hold and does not create an independent daily closing schedule. Time and stagger offsets are retained. For event-based closing the actual time becomes known at the trigger.
 - An evening runs from local noon to the following noon. A deadline before noon belongs to the following morning. In a spring gap use the first valid minute. During a repeated hour use the first occurrence. Elapsed delays use absolute seconds.
 - Stage two waits for the delayed first stage and motor travel. A late or intermediate full close during a hold upgrades the pending target. A later full close ends arrival eligibility. The original close target still respects partial, conditional and seasonal positions. Window restoration cannot replay a postponed close during the hold. Studio comfort decisions and Captain Connect requests defer while the delayed action owns the drive.
-- All delayed moves require closed contacts and an idle, available drive. Emergency, alarm, frost, privacy, locks, test mode, manual override and automation switches take priority. A missed close is rechecked on the existing minute tick for up to 90 minutes past the deadline or later initial trigger, bounded by the next noon and morning opening. A cancelled evening is not restarted by repeated triggers. No historical close is inferred on a fresh startup.
+- All delayed moves require closed contacts and an idle, available drive. Emergency, alarm, frost, privacy, locks, test mode and automation switches take priority. A missed close is rechecked on the existing minute tick for up to 90 minutes past the deadline or later initial trigger, bounded by the next noon and morning opening. A cancelled evening is not restarted by repeated triggers. No historical close is inferred on a fresh startup.
 - A saved hold or countdown resumes after reload. Changes to the cover, triggering mode or delay settings invalidate that saved cycle. There is no migration of old installations. After an interruption previous motion ownership cannot be proven, so a saved closure cannot authorize reopening.
 - Reopening requires exact, non-assumed position feedback within the motor wait interval for a close issued by this cycle. A shutter already down at the trigger, interrupted feedback, later movement or manual intervention cannot authorize it. A blocked arrival is not queued for later. The hold starts again after a successful reopening.
 - The device status attribute `close_delay` contains `status`, `hold`, `presence`, `entity`, `regular`, `latest` and `release`. Times use ISO 8601 with local offset. An accepted command does not prove motor travel. Read the actual cover position for confirmation.

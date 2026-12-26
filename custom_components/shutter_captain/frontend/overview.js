@@ -1,6 +1,6 @@
 // The overview as each user arranges it: which cards, their order, size, shape and colours.
 // Without a choice of one's own the standard overview stays exactly as it is. See views.js for storage.
-import { readView, writeView, sharing } from "./views.js?v=4.10.0-r2";
+import { readView, writeView, sharing } from "./views.js?v=4.13.0";
 
 const LIMIT = 60, COLUMNS = 12, GAP = 16, STEP = 10, MAX_HEIGHT = 1200;
 const SHAPES = ["", "square", "soft", "round", "bare"];

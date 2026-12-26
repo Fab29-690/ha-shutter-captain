@@ -636,3 +636,67 @@ def test_manual_released_but_open_door_waits(env):
         d.send.assert_awaited_once()
 
     asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("action", ["resume", "group"])
+@pytest.mark.parametrize("direction", day.DIRECTIONS)
+def test_pause_inside_the_window_keeps_the_day_alive(env, direction, action):
+    """Held by hand before the daily move, released later: the automation catches up on it."""
+
+    async def run(d):
+        c = setup(d, direction)
+        c.desired_level, c.desired_state = (0, "down") if direction == "up" else (100, "up")
+        await c.async_day_check()
+        d.now += timedelta(minutes=30)
+        await c.async_pause(None)
+        assert not c._day_cycles[direction].get("done")
+        d.now += timedelta(hours=1)
+        await c.async_scheduled(direction)
+        await change(d, "Auf" if direction == "up" else "Bett")
+        d.send.assert_not_awaited()
+        assert c.paused and c._day_cycles[direction]["done"] == "manual"
+        d.now += timedelta(hours=5)
+        await (c.async_resume() if action == "resume" else c.async_command("auto"))
+        assert d.send.await_args.args[2]["position"] == (100 if direction == "up" else 0)
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("action", ["resume", "group"])
+def test_resume_before_the_opening_still_opens(env, action):
+    async def run(d):
+        c = setup(d, "up")
+        c.desired_level, c.desired_state = 0, "down"
+        await c.async_day_check()
+        d.now += timedelta(minutes=30)
+        await c.async_pause(None)
+        await (c.async_resume() if action == "resume" else c.async_command("auto"))
+        d.send.reset_mock()
+        d.now += timedelta(hours=1)
+        await c.async_scheduled("up")
+        await change(d, "Auf")
+        assert d.send.await_args.args[2]["position"] == 100
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("paused", [False, True])
+def test_evening_with_close_delay_and_day_control(env, paused):
+    """Daily control hands over to the close delay: manual mode ends, a pause stays."""
+
+    async def run(d):
+        c = setup(d, "down")
+        c.cfg.update(delay_enabled=True)
+        manual(c)
+        c.paused = paused
+        await permit(d, "down")
+        d.send.assert_not_awaited()
+        assert c.manual is paused
+        d.now = d.now.replace(hour=22, minute=30)
+        await c.async_check_delay()
+        assert d.send.await_count == (not paused)
+        if paused:
+            await c.async_resume()
+        assert d.send.await_args.args[2]["position"] == 0
+
+    asyncio.run(run(env))

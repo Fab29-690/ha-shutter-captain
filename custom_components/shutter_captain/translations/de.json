@@ -46,6 +46,7 @@
           "special": "Sonderzeiten",
           "open_notice": "Meldung „noch offen“",
           "alarms": "Alarme",
+          "warnings": "Unwetterwarnung",
           "behaviour": "Verhalten & Handbetrieb",
           "appearance": "Darstellung",
           "awnings": "Markisen",
@@ -167,13 +168,15 @@
           "workday_entity": "Arbeitstag-Sensor (heute)",
           "workday_tomorrow_entity": "Arbeitstag-Sensor (morgen)",
           "saturday_is_workday": "Samstag ist Arbeitstag",
-          "vacation_entity": "Urlaub (Entität)",
+          "vacation_home_entity": "Urlaub zu Hause (Entität)",
+          "vacation_entity": "Verreist (Entität)",
           "school_holiday_entity": "Schulferien (Entität)"
         },
         "data_description": {
           "workday_entity": "Z. B. die Workday-Integration – erkennt Feiertage. Leer = nur Sa/So frei.",
           "workday_tomorrow_entity": "Workday mit Tagesversatz 1 – damit vor Feiertagen später geschlossen wird.",
-          "vacation_entity": "Wenn an: Wochenendzeiten. Zusätzlich gibt es den Schalter „Urlaub“.",
+          "vacation_home_entity": "Für freie Tage, an denen du da bist, z. B. ein Kalender. Wenn an: Zeiten für freie Tage, sonst fährt alles wie gewohnt. Ohne Entität nimmst du den Schalter „Urlaub zu Hause“.",
+          "vacation_entity": "Für Tage, an denen niemand da ist. Wenn an: Zeiten für freie Tage und, falls eingeschaltet, Anwesenheitssimulation und Heizungsabsenkung. Ohne Entität nimmst du den Schalter „Verreist“. Sind beide an, gilt „Verreist“.",
           "school_holiday_entity": "Kalender oder Schalter; aktiviert Wochenend-Öffnung für Bereiche mit Schulferien-Option."
         }
       },
@@ -209,7 +212,7 @@
           "intermediate_close_time": "Zwischenposition komplett schließen um",
           "min_minutes_since_move": "Öffnen nur, wenn letzte Fahrt älter als",
           "random_offset": "Anwesenheitssimulation ±",
-          "random_only_vacation": "Simulation nur im Urlaub"
+          "random_only_vacation": "Simulation nur, wenn verreist"
         },
         "data_description": {
           "late_close_time": "Aussperrschutz und Schließverzögerung bleiben aktiv.",
@@ -279,6 +282,25 @@
           "roof_window_auto_close_minutes": "Wenn ein Dachfenster so lange offen ist. 0 = aus.",
           "roof_window_close_time": "Schließt offene Dachfenster zu dieser Uhrzeit. 00:00 = aus.",
           "roof_window_wait_time": "Mindestens die Fahrzeit des Dachfensters."
+        }
+      },
+      "warnings": {
+        "title": "Unwetterwarnung",
+        "data": {
+          "warning_enabled": "Auf amtliche Unwetterwarnungen reagieren",
+          "warning_entities": "Woher kommen die Warnungen?",
+          "warning_level": "Reagieren ab",
+          "warning_lead": "So lange vorher",
+          "warning_awnings": "Markisen einfahren",
+          "warning_roofs": "Dachfenster schließen"
+        },
+        "data_description": {
+          "warning_enabled": "Fährt Markisen ein und schließt Dachfenster, bevor Sturm, Gewitter, Hagel oder Starkregen da sind. Ausgeschaltet ändert sich nichts.",
+          "warning_entities": "Sensoren von Deutscher Wetterdienst (DWD), MeteoAlarm oder GeoSphere Austria. Auch ein eigener Schalter oder Hagelsensor geht: Ist er an, gilt das als Warnung vor allem. NINA nennt die Art der Warnung nicht und wird deshalb nicht beachtet.",
+          "warning_level": "Stufe 2 passt für die meisten: Ab hier warnt der Wetterdienst vor Sturmböen und starkem Gewitter. Stufe 1 löst oft schon bei Windböen aus.",
+          "warning_lead": "Minuten vor dem gemeldeten Beginn. Beginnt die Warnung sofort, wird sofort gefahren.",
+          "warning_awnings": "Einmal zu Beginn der Warnung, auch im Handbetrieb. Bis zum Ende fährt die Automatik sie nicht wieder aus.",
+          "warning_roofs": "Einmal zu Beginn der Warnung, auch im Handbetrieb. Danach öffnest du sie wieder selbst."
         }
       },
       "behaviour": {
@@ -544,7 +566,7 @@
             "delay_level": "Öffnung bei Heimkehr"
           },
           "data_description": {
-            "delay_enabled": "Hält die aktuelle Position ab dem regulären Schließimpuls. Sicherheit und Handbetrieb haben Vorrang.",
+            "delay_enabled": "Hält die aktuelle Position ab dem regulären Schließimpuls. Ein Rollladen im Handbetrieb wartet mit und schließt danach auch, wenn der Handbetrieb beim nächsten Zeitereignis endet. Soll er über Nacht offen bleiben, tippe auf „Manuell“. Sicherheit hat Vorrang.",
             "delay_entity": "Zum Beispiel die Weihnachtsbeleuchtung. Ein unbekannter Zustand zählt nicht als aktiv.",
             "delay_people": "Personen, Tracker, Gruppen, Zonen, Belegungssensoren oder mehrere Auswahllisten (input_select, select) wählen.",
             "delay_mapping": "Jede Option einzeln zuordnen. Ignorierte und neue Optionen zählen als unbekannt und lösen keine Heimkehr aus.",
@@ -631,11 +653,13 @@
             "alarm_rain": "Alarm Regen",
             "alarm_wind1": "Alarm Wind Stufe 1",
             "alarm_wind2": "Alarm Wind Stufe 2",
-            "alarm_frost": "Alarm Frost"
+            "alarm_frost": "Alarm Frost",
+            "hail_action": "Bei Hagelwarnung"
           },
           "data_description": {
             "lamp_entity": "Wird beim automatischen Schließen eingeschaltet und beim Öffnen wieder aus.",
-            "open_notice_skip": "Gilt für die Erinnerung unter Einstellungen → Rollläden → Meldung „noch offen“."
+            "open_notice_skip": "Gilt für die Erinnerung unter Einstellungen → Rollläden → Meldung „noch offen“.",
+            "hail_action": "Hochfahren schont den Rollladen, weil Lamellen leicht verbeulen. Herunterfahren schützt das Glas. Im Zweifel gilt die Empfehlung des Herstellers. Gilt auch nachts und im Handbetrieb; Öffnen oder Schließen von dir hat Vorrang. Braucht die Warnungen unter Einstellungen → Unwetter."
           }
         },
         "privacy": {
@@ -926,6 +950,21 @@
         "summer": "Nur Sommer"
       }
     },
+    "warning_level": {
+      "options": {
+        "1": "Stufe 1: jede Warnung",
+        "2": "Stufe 2: markantes Wetter (empfohlen)",
+        "3": "Stufe 3: Unwetter",
+        "4": "Stufe 4: extremes Unwetter"
+      }
+    },
+    "hail_action": {
+      "options": {
+        "off": "Nichts tun",
+        "up": "Hochfahren (schützt den Rollladen)",
+        "down": "Herunterfahren (schützt das Glas)"
+      }
+    },
     "close2_logic": {
       "options": {
         "and": "Alle erfüllt (UND)",
@@ -993,7 +1032,8 @@
         "state": {
           "workday": "Arbeitstag",
           "free_day": "Freier Tag",
-          "vacation": "Urlaub",
+          "vacation_home": "Urlaub zu Hause",
+          "vacation": "Verreist",
           "alarm": "Alarm"
         }
       },
@@ -1016,6 +1056,7 @@
           "wind1": "Windalarm 1",
           "wind2": "Windalarm 2",
           "frost": "Frostschutz",
+          "hail": "Hagelwarnung",
           "open_partly": "Teilweise geöffnet",
           "insect": "Insektenschutz",
           "privacy": "Sichtschutz",
@@ -1053,8 +1094,11 @@
       "master": {
         "name": "Automatik (gesamt)"
       },
+      "vacation_home": {
+        "name": "Urlaub zu Hause"
+      },
       "vacation": {
-        "name": "Urlaub"
+        "name": "Verreist"
       },
       "school_holiday": {
         "name": "Schulferien"

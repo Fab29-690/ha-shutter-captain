@@ -1,14 +1,15 @@
-import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.10.0-r2";
-import { shutterSetup } from "./setup.js?v=4.10.0-r2";
-import { studio, startPage } from "./studio.js?v=4.10.0-r2";
-import { quickList, quickButtons, runQuick } from "./favorites.js?v=4.10.0-r2";
-import { preferences, loadViews, readView, writeView, sharing, setSharing, hasOwnView, shareOwnView } from "./views.js?v=4.10.0-r2";
-import { homeCards, buildOverview, fillDevices, wireOverview, homeEditor, OVERVIEW_CSS } from "./overview.js?v=4.10.0-r2";
-import { cockpit } from "./operations.js?v=4.6.0";
+import { coverRoom, roomName, roomList, editRoom } from "./rooms.js?v=4.13.0";
+import { shutterSetup } from "./setup.js?v=4.13.0";
+import { studio, startPage } from "./studio.js?v=4.13.0";
+import { quickList, quickButtons, runQuick } from "./favorites.js?v=4.13.0";
+import { preferences, loadViews, readView, writeView, sharing, setSharing, hasOwnView, shareOwnView } from "./views.js?v=4.13.0";
+import { homeCards, buildOverview, fillDevices, wireOverview, homeEditor, OVERVIEW_CSS } from "./overview.js?v=4.13.0";
+import { cockpit } from "./operations.js?v=4.13.0";
 import { wireSolar, solarRows, solarSummary, solarMode, solarList, conditionHint } from "./solar.js?v=4.6.3";
 import { dayRows, daySummary, wireDay, dayError } from "./day-control.js?v=4.5.0";
 import { appearance, observeAppearance } from "./captain-appearance.js";
-import { placeHouse } from "./captain-deviations.js?v=4.10.0-r2";
+import { manualText, warningText, warningBox, JOURNAL } from "./hand.js?v=4.13.0";
+import { placeHouse } from "./captain-deviations.js?v=4.13.0";
 
 const isDropdown = eid => /^(input_select|select)\./.test(eid);
 
@@ -48,7 +49,8 @@ const T = {
     free_day: "Freier Tag",
     tomorrow_free: "morgen frei",
     tomorrow_work: "morgen Arbeitstag",
-    vacation: "Urlaub",
+    vacation_home: "Urlaub zu Hause",
+    vacation: "Verreist",
     school_holiday: "Schulferien",
     am_auto: "Automatik",
     am_manual: "Manuell",
@@ -97,7 +99,7 @@ const T = {
     unsaved: "Ungespeicherte Änderungen",
     why: "Grund",
     position: "Position",
-    alarms: { fire: "Feuer", rain: "Regen", wind1: "Wind 1", wind2: "Wind 2", frost: "Frost" },
+    alarms: { fire: "Feuer", rain: "Regen", wind1: "Wind 1", wind2: "Wind 2", frost: "Frost", hail: "Hagelwarnung" },
   },
   en: {
     title: "Shutter Captain",
@@ -123,7 +125,8 @@ const T = {
     free_day: "Day off",
     tomorrow_free: "tomorrow off",
     tomorrow_work: "tomorrow workday",
-    vacation: "Vacation",
+    vacation_home: "Holiday at home",
+    vacation: "Travelling",
     school_holiday: "School holidays",
     am_auto: "Automatic",
     am_manual: "Manual",
@@ -172,7 +175,7 @@ const T = {
     unsaved: "Unsaved changes",
     why: "Reason",
     position: "Position",
-    alarms: { fire: "Fire", rain: "Rain", wind1: "Wind 1", wind2: "Wind 2", frost: "Frost" },
+    alarms: { fire: "Fire", rain: "Rain", wind1: "Wind 1", wind2: "Wind 2", frost: "Frost", hail: "Hail warning" },
   },
 };
 
@@ -186,8 +189,8 @@ const REASONS = {
     cc3_gain:"Sonnenwärme nutzen", cc3_shade:"Thermische Beschattung", cc3_night:"Nachtdämmung",
     cc3_shadow:"Gebäudeschatten", cc3_geometry:"Beschattung nach Fenstergeometrie",
     cc3_light_open:"Tageslicht hereinlassen", cc3_light_close:"Lichtszene schließen", cc3_light_shade:"Lichtszene beschatten",
-    cc3_away_open:"Urlaub · öffnen", cc3_away_close:"Urlaub · schließen", cc3_control:"Captain Connect · Positionsbefehl",
-    dashboard_manual:"Handbetrieb", studio_cinema:"Kino",studio_return:"Kino beendet",studio_night:"Nachtdämmung",studio_away_open:"Urlaub",studio_away_close:"Urlaub",studio_learned:"Lernregel",studio_wake:"Aufwachen",studio_light:"Tageslicht für Light Captain",scene: "Szene", connect_gain: "Sonnenwärme nutzen", connect_shade: "Hitzeschutz",
+    cc3_away_open:"Verreist · öffnen", cc3_away_close:"Verreist · schließen", cc3_control:"Captain Connect · Positionsbefehl",
+    dashboard_manual:"Handbetrieb", studio_cinema:"Kino",studio_return:"Kino beendet",studio_night:"Nachtdämmung",studio_away_open:"Verreist",studio_away_close:"Verreist",studio_learned:"Lernregel",studio_wake:"Aufwachen",studio_light:"Tageslicht für Light Captain",scene: "Szene", connect_gain: "Sonnenwärme nutzen", connect_shade: "Hitzeschutz",
     start: "Gestartet",
     scheduled_open: "Zeitplan: geöffnet",
     scheduled_close: "Zeitplan: geschlossen",
@@ -212,7 +215,7 @@ const REASONS = {
     emergency_cleared: "Notfall beendet – zurück zur Automatik",
     blocked_emergency: "Notfall aktiv – Automatik gesperrt",
     stage2: "Zweite Schließstufe (Nacht)",
-    awning_wind: "Wind – Markise eingefahren", awning_rain: "Regen – Markise eingefahren", awning_frost: "Frost – Markise eingefahren",
+    awning_wind: "Wind – Markise eingefahren", awning_rain: "Regen – Markise eingefahren", awning_frost: "Frost – Markise eingefahren", awning_warning: "Unwetterwarnung – Markise eingefahren", roof_warning: "Unwetterwarnung – Dachfenster geschlossen",
     awning_evening: "Abends eingefahren", awning_extend: "Sonne – Markise ausgefahren", awning_retract: "Keine Sonne – Markise eingefahren",
     garage_auto_close: "Stand zu lange offen – geschlossen", garage_close_time: "Abends geschlossen", garage_presence: "Alle weg – geschlossen",
     condition_no_open: "Eigene Bedingung: nicht geöffnet",
@@ -238,6 +241,7 @@ const REASONS = {
     alarm_wind1: "Windalarm 1",
     alarm_wind2: "Windalarm 2",
     alarm_frost: "Frostschutz",
+    alarm_hail: "Hagelwarnung – Schutzhöhe", blocked_alarm_hail: "Hagelwarnung – Automatik wartet bis zum Ende", alarm_hail_frost_lock: "Hagelwarnung – wegen Frostsperre nicht gefahren",
     alarm_cleared: "Alarm beendet",
     frost_cleared: "Frost vorbei",
     blocked_alarm_fire: "Feueralarm blockiert",
@@ -265,8 +269,8 @@ const REASONS = {
     cc3_gain:"Solar gain", cc3_shade:"Thermal shading", cc3_night:"Night insulation",
     cc3_shadow:"Building shadow", cc3_geometry:"Shading based on window geometry",
     cc3_light_open:"Let daylight in", cc3_light_close:"Light scene · close", cc3_light_shade:"Light scene · shade",
-    cc3_away_open:"Vacation · open", cc3_away_close:"Vacation · close", cc3_control:"Captain Connect · position command",
-    dashboard_manual:"Manual", studio_cinema:"Cinema",studio_return:"Cinema ended",studio_night:"Night insulation",studio_away_open:"Vacation",studio_away_close:"Vacation",studio_learned:"Learned rule",studio_wake:"Wake up",studio_light:"Daylight for Light Captain",scene: "Scene", connect_gain: "Solar gain", connect_shade: "Heat protection",
+    cc3_away_open:"Travelling · open", cc3_away_close:"Travelling · close", cc3_control:"Captain Connect · position command",
+    dashboard_manual:"Manual", studio_cinema:"Cinema",studio_return:"Cinema ended",studio_night:"Night insulation",studio_away_open:"Travelling",studio_away_close:"Travelling",studio_learned:"Learned rule",studio_wake:"Wake up",studio_light:"Daylight for Light Captain",scene: "Scene", connect_gain: "Solar gain", connect_shade: "Heat protection",
     start: "Started",
     scheduled_open: "Schedule: opened",
     scheduled_close: "Schedule: closed",
@@ -291,7 +295,7 @@ const REASONS = {
     emergency_cleared: "Emergency over – back to automation",
     blocked_emergency: "Emergency active – automation blocked",
     stage2: "Second closing stage (night)",
-    awning_wind: "Wind – awning retracted", awning_rain: "Rain – awning retracted", awning_frost: "Frost – awning retracted",
+    awning_wind: "Wind – awning retracted", awning_rain: "Rain – awning retracted", awning_frost: "Frost – awning retracted", awning_warning: "Weather warning – awning retracted", roof_warning: "Weather warning – roof window closed",
     awning_evening: "Retracted for the evening", awning_extend: "Sun – awning extended", awning_retract: "No sun – awning retracted",
     garage_auto_close: "Open too long – closed", garage_close_time: "Closed in the evening", garage_presence: "Everyone left – closed",
     condition_no_open: "Own condition: not opened",
@@ -317,6 +321,7 @@ const REASONS = {
     alarm_wind1: "Wind alarm 1",
     alarm_wind2: "Wind alarm 2",
     alarm_frost: "Frost protection",
+    alarm_hail: "Hail warning – protective position", blocked_alarm_hail: "Hail warning – automation waits until it ends", alarm_hail_frost_lock: "Hail warning – not moved because of the frost lock",
     alarm_cleared: "Alarm ended",
     frost_cleared: "Frost over",
     blocked_alarm_fire: "Blocked by fire alarm",
@@ -351,6 +356,7 @@ const STATE_STYLE = {
   fire: { color: "#d32f2f", icon: "mdi:fire-alert" },
   rain: { color: "#1e88e5", icon: "mdi:weather-pouring" },
   wind1: { color: "#26a69a", icon: "mdi:weather-windy" },
+  hail: { color: "#5e7ce2", icon: "mdi:weather-hail" },
   wind2: { color: "#00796b", icon: "mdi:weather-windy-variant" },
   frost: { color: "#29b6f6", icon: "mdi:snowflake-alert" },
   frost_lock: { color: "#0277bd", icon: "mdi:snowflake-off" },
@@ -882,6 +888,8 @@ button.wide:hover { border-color: rgba(245,158,11,.55); box-shadow: var(--sp-glo
 .scene.s-night ha-icon { color: #dfe7ff; }
 .scene.s-beach { background: linear-gradient(180deg, #4fb7e8 0%, #8fe0e8 50%, #e9cf8f 78%, #c99b52 100%); }
 .scene.s-beach ha-icon { color: #ffffff; }
+.scene.s-home { background: linear-gradient(180deg, #f2b8a0 0%, #c96f5a 50%, #4a2230 100%); }
+.scene.s-home ha-icon { color: #fff1e6; }
 .scene.s-plain { background: linear-gradient(180deg, #5d6470 0%, #3c414a 55%, #22252b 100%); }
 .scene.s-own { background: linear-gradient(180deg, #8a5fb8 0%, #5a3d86 50%, #281b40 100%); }
 .scene.s-own ha-icon { color: #ffe3a3; }
@@ -1340,6 +1348,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (a.emergency) out.push(["bad", "mdi:alarm-light", this.t("emergency_active")]);
     for (const x of a.alarms || []) out.push(["bad", "mdi:alert", `${this.t("alarm_active")}: ${this.t("alarms")[x] || x}`]);
     if (a.frost_locked) out.push(["warn", "mdi:snowflake-off", this.t("n_frost_lock")]);
+    for (const w of a.warning?.active || []) out.push(["warn", "mdi:weather-lightning", warningText(this, w)]);
     if (a.awning_guard) out.push(["warn", "mdi:awning-outline", `${this.t("c_awnings")}: ${this.t("g_" + a.awning_guard)}`]);
     if (a.roof_guard) out.push(["warn", "mdi:window-closed-variant", `${this.t("c_roofs")}: ${this.t("g_" + a.roof_guard)}`]);
     return out;
@@ -1494,7 +1503,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (view === "overview" || view === "layout") this._renderOverview();
     else if (renderer && !this._config) main.textContent = this._configError ? this.t("not_setup") : "…";
     else if (renderer === "studio") studio(this, main, esc, page, sid);
-    else if (renderer === "operations") cockpit(this, main, esc, REASONS[this.lang], page, sid || this._analysisSid);
+    else if (renderer === "operations") cockpit(this, main, esc, { ...JOURNAL[this.lang === "de" ? 0 : 1], ...REASONS[this.lang] }, page, sid || this._analysisSid);
     else if (["shutters", "awnings", "garages", "roofs"].includes(view)) { this._editType = { shutters: "shutter", awnings: "awning", garages: "garage", roofs: "roof_window" }[view]; this._renderShutterList(); }
     else if (view === "menu") this._renderMenu();
     else this._renderSettings();
@@ -1880,7 +1889,7 @@ class ShutterCaptainPanel extends HTMLElement {
         <div><div class="eyebrow"><ha-icon icon="mdi:calendar-today"></ha-icon>${esc(this.t("today"))}</div>
           <div class="big">${esc(this.t(a.free_day ? "free_day" : "workday"))}</div>
           <div class="entity-name">${esc(this.t(a.free_tomorrow ? "tomorrow_free" : "tomorrow_work"))}</div>
-          <div class="chips">${flagChip("master", "mdi:power")}${flagChip("vacation", "mdi:beach")}${flagChip("school_holiday", "mdi:school-outline")}
+          <div class="chips">${flagChip("master", "mdi:power")}${flagChip("vacation_home", "mdi:home-heart")}${flagChip("vacation", "mdi:airplane")}${flagChip("school_holiday", "mdi:school-outline")}
             ${a.summer ? `<span class="chip"><ha-icon icon="mdi:white-balance-sunny"></ha-icon>${esc(this.t("summer"))}</span>` : ""}
             ${a.xmas ? `<span class="chip"><ha-icon icon="mdi:pine-tree"></ha-icon>${esc(this.t("xmas"))}</span>` : ""}</div></div>
         <div><div class="eyebrow"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(this.t("auto"))}</div><div class="areas">${areaRows}</div></div>
@@ -2292,7 +2301,7 @@ class ShutterCaptainPanel extends HTMLElement {
     if (a.manual_until) label += ` · ${this.t("until")} ${new Date(a.manual_until).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" })}`;
     if (motion) { label = this.t("in_motion"); statusIcon.setAttribute("icon", "mdi:play"); }
     card.querySelector(".status span").textContent = label;
-    card.querySelector(".reason").textContent = daySummary(this,a.day_control) || solarSummary(this,a.solar) || REASONS[this.lang][a.reason] || "";
+    card.querySelector(".reason").textContent = manualText(this,a.manual_info) || daySummary(this,a.day_control) || solarSummary(this,a.solar) || REASONS[this.lang][a.reason] || "";
     card.querySelector(".to").innerHTML = this._fmtTime(a.next_open);
     card.querySelector(".tc").innerHTML = this._fmtTime(a.next_close);
 
@@ -2607,7 +2616,7 @@ class ShutterCaptainPanel extends HTMLElement {
       weather: "mdi:weather-partly-cloudy",
       solar_defaults:"mdi:compass-outline", day_control:"mdi:weather-sunset-up", area_living: "mdi:sofa-outline", area_sleep: "mdi:bed-outline", area_children: "mdi:teddy-bear", astro: "mdi:weather-sunset",
       days: "mdi:calendar-star", seasons: "mdi:pine-tree", brightness: "mdi:brightness-6", special: "mdi:clock-star-four-points-outline", open_notice: "mdi:bell-ring-outline",
-      alarms: "mdi:alarm-light-outline", behaviour: "mdi:hand-back-right-outline", appearance: "mdi:palette-outline", awnings: "mdi:awning-outline", garages: "mdi:garage-variant", roof_windows: "mdi:window-open-variant",
+      warnings: "mdi:weather-lightning", alarms: "mdi:alarm-light-outline", behaviour: "mdi:hand-back-right-outline", appearance: "mdi:palette-outline", awnings: "mdi:awning-outline", garages: "mdi:garage-variant", roof_windows: "mdi:window-open-variant",
     };
     main.innerHTML = `
       ${cfg.is_admin ? "" : `<div class="notice">${esc(this.t("readonly"))}</div>`}
@@ -2618,6 +2627,7 @@ class ShutterCaptainPanel extends HTMLElement {
         <details class="card section" ${i < 1 ? "open" : ""}>
           <summary><span class="ico"><ha-icon icon="${icons[section] || "mdi:cog"}"></ha-icon></span>${esc(labels[section]?.title || section)}<ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary>
           ${labels[section]?.description ? `<div class="fields"><div class="field wide"><div class="help">${esc(labels[section].description)}</div></div></div>` : ""}
+          ${section === "warnings" ? `<div class="fields"><div class="field wide" data-warning-box></div></div>` : ""}
           <div class="fields">${fields.map((f) => this._fieldHtml(f, draft.data[f.key], labels[section])).join("")}</div>
         </details>`).join("")}</div>`;
     main.querySelectorAll("[data-sg]").forEach((b) => b.addEventListener("click", () => { this._settingsGroup = b.dataset.sg; this._renderSettings(); }));
@@ -2803,6 +2813,7 @@ class ShutterCaptainPanel extends HTMLElement {
       this._applyShowIf(root, data, schema);
       this._showSavebar(true);
     };
+    this._addEntity = (key, id) => { if (!(data[key] || []).includes(id)) setEnts(key, [...(data[key] || []), id]); };
     const wireEnts = (box) => {
       const key = box.dataset.entsKey;
       this._wireCombo(box.querySelector("[data-combo]"), () => data[key] || []);
@@ -2933,6 +2944,11 @@ class ShutterCaptainPanel extends HTMLElement {
     root.querySelectorAll("[data-section]").forEach((sec) => { sec.hidden = hiddenSections.includes(sec.dataset.section) || (["solar","daily","close_delay"].includes(sec.dataset.section) && (data.device_type||"shutter")!=="shutter"); });
     const legacy=root.querySelector('[data-section="sun"]');
     if(legacy&&(data.device_type||"shutter")==="shutter")legacy.hidden=solarMode(data,this._config.options)==="v2";
+    const box = root.querySelector("[data-warning-box]");
+    if (box) {
+      box.innerHTML = warningBox(this, esc, data, this._hub()?.attributes.warning, this._hass.states);
+      box.querySelectorAll("[data-warning-add]").forEach((b) => b.addEventListener("click", () => this._addEntity?.("warning_entities", b.dataset.warningAdd)));
+    }
     this._renderHints(root, data);
     if (!this._editing && this._view === "settings") this._applyTheme(data.panel_theme);
   }
@@ -3020,6 +3036,7 @@ const SETTINGS_GROUPS = {
   awnings: ["awnings"],
   garages: ["garages"],
   roof_windows: ["roof_windows"],
+  warnings: ["warnings"],
   weather: ["weather"],
   appearance: ["appearance"],
 };
@@ -3029,7 +3046,7 @@ const TYPE_HIDDEN_SECTIONS = {
   roof_window: ["window", "sun", "conditions", "stages", "extra", "positions", "privacy", "drive"],
 };
 const TYPE_HIDDEN_FIELDS = {
-  awning: ["open_tilt", "close_tilt", "elevation", "keep_sun", "heat_protection", "heat_temp", "sun_tilt", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost",
+  awning: ["open_tilt", "close_tilt", "elevation", "keep_sun", "heat_protection", "heat_temp", "sun_tilt", "alarm_fire", "alarm_rain", "alarm_wind1", "alarm_wind2", "alarm_frost", "hail_action",
     "frost_open_level", "frost_lock", "insect_enabled", "insect_from", "insect_to", "insect_temp_entity", "insect_min_temp", "insect_entity",
     "open_keep_height", "close_keep_height", "sun_keep_height", "tilt_after_height"],
   garage: ["up_mode", "down_mode", "open_level", "close_level", "open_tilt", "close_tilt", "elevation"],
@@ -3055,6 +3072,8 @@ function shutterHints(d, o, states) {
   if (Number(d.frost_open_level) >= 0 && !o.alarm_frost_entity && !(o.frost_temp_entity && Number(o.frost_protect_below) > -50)) out.push("h_frost_no_source");
   if (d.frost_lock && !(o.frost_temp_entity && Number(o.frost_lock_below) > -50)) out.push("h_frost_lock_off");
   if (d.alarm_frost && !o.alarm_frost_entity && !(o.frost_temp_entity && Number(o.frost_protect_below) > -50)) out.push("h_frost_alarm_off");
+  if (d.hail_action && d.hail_action !== "off" && !(o.warning_enabled && o.warning_entities?.length)) out.push("h_hail_no_source");
+  if (d.hail_action === "down" && d.window_entity) out.push("h_hail_door");
   if (d.insect_enabled && d.up_mode !== "off" && Number(d.open_level) >= 97) out.push("h_insect_full_open");
   const noTilt = (v) => v === undefined || v === null || Number(v) < 0;
   if ((d.open_keep_height && noTilt(d.open_tilt)) || (d.close_keep_height && noTilt(d.close_tilt)) || (d.sun_keep_height && noTilt(d.sun_tilt))) out.push("h_keep_no_tilt");
@@ -3214,7 +3233,7 @@ Object.assign(T.de, {
   edit_awnings: "Markisen bearbeiten", edit_garages: "Garagentore bearbeiten",
   add_awning: "Markise hinzufügen", add_garage: "Garagentor hinzufügen",
   st_extended: "Ausgefahren", st_retracted: "Eingefahren", st_open: "Offen", st_closed: "Geschlossen",
-  sg_weather: "Wetter & Wettervorhersage", sg_appearance: "Darstellung", sg_shutters: "Rollläden", sg_awnings: "Markisen", sg_garages: "Garagentore",
+  sg_weather: "Wetter & Wettervorhersage", sg_warnings: "Unwetter", sg_appearance: "Darstellung", sg_shutters: "Rollläden", sg_awnings: "Markisen", sg_garages: "Garagentore",
   confirm_close_locked: "Tür/Fenster offen (Aussperrschutz) bei: {names}. Trotzdem herunterfahren?",
   emergency_active: "Notfall aktiv – alle Rollläden in Notfallposition",
   c_roofs: "Dachfenster", edit_roofs: "Dachfenster bearbeiten", add_roof: "Dachfenster hinzufügen", sg_roof_windows: "Dachfenster",
@@ -3235,6 +3254,8 @@ Object.assign(T.de, {
   h_frost_no_source: "„Bei Frost nur öffnen bis“ ist gesetzt, aber es gibt weder Frost-Auslöser noch Frost-Temperatur (Einstellungen → Alarme).",
   h_frost_lock_off: "Frostsperre ist an, aber unter Einstellungen → Alarme fehlt der Temperatursensor oder „Frostsperre wenn kälter als“.",
   h_frost_alarm_off: "Alarm Frost ist an, aber es gibt weder Frost-Auslöser noch Frost-Temperatur.",
+  h_hail_no_source: "„Bei Hagelwarnung“ ist eingestellt, aber die Unwetterwarnung ist aus oder hat keine Quelle (Einstellungen → Unwetter).",
+  h_hail_door: "Bei Hagelwarnung soll der Rollladen schließen. Steht die Tür oder das Fenster offen, bleibt er wegen des Aussperrschutzes oben.",
   h_insect_full_open: "Der Rollladen öffnet täglich ganz – der Insektenschutz entfällt dann meistens.",
   h_roof_no_rain: "Kein Regensensor eingestellt (Einstellungen → Dachfenster) – das Dachfenster schließt bei Regen nicht.",
   h_lux_overlap: "Helligkeit: „öffnet ab“ liegt nicht vor „schließt ab“ – die Zeitfenster überschneiden sich, morgens würde nie geöffnet.",
@@ -3256,7 +3277,7 @@ Object.assign(T.en, {
   edit_awnings: "Edit awnings", edit_garages: "Edit garage doors",
   add_awning: "Add awning", add_garage: "Add garage door",
   st_extended: "Extended", st_retracted: "Retracted", st_open: "Open", st_closed: "Closed",
-  sg_weather: "Weather & forecast", sg_appearance: "Appearance", sg_shutters: "Shutters", sg_awnings: "Awnings", sg_garages: "Garage doors",
+  sg_weather: "Weather & forecast", sg_warnings: "Storms", sg_appearance: "Appearance", sg_shutters: "Shutters", sg_awnings: "Awnings", sg_garages: "Garage doors",
   confirm_close_locked: "Door/window open (lockout) at: {names}. Close anyway?",
   emergency_active: "Emergency active – all shutters in emergency position",
   c_roofs: "Roof windows", edit_roofs: "Edit roof windows", add_roof: "Add roof window", sg_roof_windows: "Roof windows",
@@ -3277,6 +3298,8 @@ Object.assign(T.en, {
   h_frost_no_source: "'On frost only open to' is set, but there is neither a frost trigger nor a frost temperature (Settings → Alarms).",
   h_frost_lock_off: "Frost lock is on, but the temperature sensor or 'Frost lock when colder than' is missing under Settings → Alarms.",
   h_frost_alarm_off: "The frost alarm is on, but there is neither a frost trigger nor a frost temperature.",
+  h_hail_no_source: "“On a hail warning” is set, but the weather warning is off or has no source (Settings → Storms).",
+  h_hail_door: "The shutter should close on a hail warning. While the door or window is open, the lockout protection keeps it up.",
   h_insect_full_open: "The shutter opens fully every day – insect protection is then usually skipped.",
   h_roof_no_rain: "No rain sensor set (Settings → Roof windows) – the roof window does not close when it rains.",
   h_lux_overlap: "Brightness: 'opens from' is not before 'closes from' – the time windows overlap, it would never open in the morning.",
@@ -3299,7 +3322,7 @@ Object.assign(T.de, {
   areas_on: "{n} von {m} Zeitprofilen", forecast_max: "Heute bis", sun_height: "Sonnenhöhe",
   rooms: "Räume", tiles: "Kacheln", list: "Liste", all_devices: "Alle Geräte", all_rooms: "Alle Räume",
   group_control: "Gruppensteuerung", all_shutters: "Alle Rollläden", n_closed: "{n} von {m} geschlossen",
-  scenes: "Szenen", sc_morning: "Morgen", sc_sun: "Sonnenschutz", sc_evening: "Abend", sc_vacation: "Urlaub",
+  scenes: "Szenen", sc_morning: "Morgen", sc_sun: "Sonnenschutz", sc_evening: "Abend", sc_vacation: "Verreist",
   sun_pos: "Sonnenstand", sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang",
   wind: "Wind", rain: "Regen", humidity: "Luftfeuchte", all_ok: "Alles in Ordnung – keine Warnungen", no_weather: "Keine Wetter-Entität",
   more: "Mehr", in_motion: "In Bewegung",
@@ -3315,7 +3338,7 @@ Object.assign(T.en, {
   areas_on: "{n} of {m} schedules", forecast_max: "Today up to", sun_height: "Sun elevation",
   rooms: "Rooms", tiles: "Tiles", list: "List", all_devices: "All devices", all_rooms: "All rooms",
   group_control: "Group control", all_shutters: "All shutters", n_closed: "{n} of {m} closed",
-  scenes: "Scenes", sc_morning: "Morning", sc_sun: "Sun protection", sc_evening: "Evening", sc_vacation: "Vacation",
+  scenes: "Scenes", sc_morning: "Morning", sc_sun: "Sun protection", sc_evening: "Evening", sc_vacation: "Travelling",
   sun_pos: "Sun position", sunrise: "Sunrise", sunset: "Sunset",
   wind: "Wind", rain: "Rain", humidity: "Humidity", all_ok: "All good – no warnings", no_weather: "No weather entity",
   more: "More", in_motion: "Moving",

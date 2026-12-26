@@ -763,3 +763,92 @@ def test_controller_timer_unload_and_midnight(env):
             d.send.assert_not_awaited()
 
     asyncio.run(run(env))
+
+
+def by_hand(c, reset="next_event", paused=False):
+    original = c._opt
+    c._opt = lambda key: reset if key == "manual_reset" else original(key)
+    c.manual, c.paused, c.state = True, paused, "manual"
+
+
+@pytest.mark.parametrize("end", ["released", "deadline"])
+def test_manual_ends_with_the_delayed_close(env, end):
+    async def run(d):
+        c = d.c
+        by_hand(c)
+        await c.async_scheduled("down")
+        assert not c.manual and c.state != "manual" and c.delay_pending
+        d.send.assert_not_awaited()
+        if end == "released":
+            await d.change("light.tree", "off")
+        else:
+            d.now = START.replace(hour=22, minute=30)
+            await c.async_check_delay()
+        d.send.assert_awaited_once()
+        assert d.send.await_args.args[2]["position"] == 0
+
+    asyncio.run(run(env))
+
+
+def test_late_close_alone_ends_manual(env):
+    async def run(d):
+        by_hand(d.c)
+        d.now = START.replace(hour=22, minute=30)
+        await d.c.async_late_close()
+        d.send.assert_awaited_once()
+        assert not d.c.manual
+
+    asyncio.run(run(env))
+
+
+@pytest.mark.parametrize("reset,paused", [("never", False), ("timeout", False), ("next_event", True)])
+def test_lasting_manual_survives_the_delayed_close(env, reset, paused):
+    async def run(d):
+        c = d.c
+        by_hand(c, reset, paused)
+        await c.async_scheduled("down")
+        d.now = START.replace(hour=22, minute=30)
+        await c.async_check_delay()
+        await c.async_late_close()
+        d.send.assert_not_awaited()
+        assert c.manual and c.reason == "blocked_manual"
+        await c.async_resume()
+        d.send.assert_awaited_once()
+        assert d.send.await_args.args[2]["position"] == 0
+
+    asyncio.run(run(env))
+
+
+def test_paused_during_the_hold_and_resumed_before_its_end(env):
+    async def run(d):
+        c = d.c
+        d.feedback(80)
+        await c.async_scheduled("down")
+        await c.async_pause(None)
+        assert c.delay_pending
+        await c.async_resume()
+        assert c.delay_pending and not c.manual
+        d.send.reset_mock()
+        d.feedback(80)
+        await d.change("light.tree", "off")
+        assert d.send.await_args.args[2]["position"] == 0
+
+    asyncio.run(run(env))
+
+
+def test_moved_by_hand_during_the_hold_stays(env):
+    async def run(d):
+        c = d.c
+        await c.async_scheduled("down")
+        c._expected = 80
+        old = NS(state="open", attributes={"current_position": 80})
+        d.cover.attributes["current_position"] = 45
+        c._on_cover_change(NS(data=dict(old_state=old, new_state=d.cover)))
+        assert c.manual and not c.delay_pending
+        d.now = START.replace(hour=22, minute=30)
+        await c.async_check_delay()
+        await c.async_scheduled("down")
+        d.send.assert_not_awaited()
+        assert c.manual
+
+    asyncio.run(run(env))

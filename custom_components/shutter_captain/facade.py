@@ -132,12 +132,12 @@ def context(c, b, reported, stamp):
         sun=c.state == "sun_protect",
         contact=contact(c),
         lockout=c.cfg.get("lockout"),
-        alarms=[k for k, on in c.hub.alarms_active.items() if on],
+        alarms=c.hub.alarms_for(c),
         next_at=move[0],
         next_direction=move[1],
         vacation=c.hub.vacation,
         color="alarm"
-        if info["alarm"] or info["emergency"] or any(c.hub.alarms_active.values())
+        if info["alarm"] or info["emergency"] or c.hub.alarms_for(c)
         else "blocked"
         if info["closing_locked"] or info["locked"] or info["frost_lock"]
         else "manual"

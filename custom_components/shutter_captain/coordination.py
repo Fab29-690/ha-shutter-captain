@@ -25,7 +25,8 @@ def proposals(c, inputs, sky, previous, now):
     warm = heating.get("demand", 0) > 0 or heating.get("mode") == "heat"
     if cooling and warm:
         return [("conflict", None)]
-    if heating.get("vacation") and studio.settings(c.hub)["holiday"]:
+    # The residents are off work but at home: a partner that is still set to away must not close anything.
+    if heating.get("vacation") and not c.hub.vacation_home and studio.settings(c.hub)["holiday"]:
         for mode, level in studio.options(c, now, False, True, sky["elevation"]):
             if mode.startswith("away_"):
                 out.append((mode, level))
@@ -80,7 +81,7 @@ def safety_blocks(c):
         c.pending
         or getattr(h, "emergency_active", False)
         or h._entity_on("emergency_entity")
-        or any(h.alarms_active.values())
+        or h.alarms_for(c)
     ):
         blocks.append("alarm")
     if h.frost_locked or getattr(h, "frost_by_temp", False):
@@ -97,7 +98,7 @@ def safety_blocks(c):
     for eid in [
         c.cfg.get("lock_entity"),
         h.options.get("emergency_entity"),
-        *(h.options.get(f"alarm_{k}_entity") for k in h.alarms_active),
+        *(h.options.get(f"alarm_{k}_entity") for k in h.alarms_active if k != "hail"),
     ]:
         if eid:
             state = h.hass.states.get(eid)

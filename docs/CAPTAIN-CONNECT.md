@@ -8,6 +8,16 @@ Seit 4.7.0 liefert der Adapter zusätzlich `get_snapshot_v31(area_id=None)`. All
 * Die Freigaben gelten unverändert und sind anfangs aus. Ein einzelner ungültiger Wert wird übersprungen, die übrigen bleiben nutzbar.
 * **Einstellungen → Captain Connect → Abweichungen** zeigt unterschiedliche Angaben zu Raum, Etage, Fensterausrichtung, Thermostat, Fensterkontakt, Urlaub und Raumtemperatur. Bei Raum, Ausrichtung und Thermostat pausiert nur die gemeinsame Automatik des betroffenen Geräts. **Ist so gewollt** bestätigt den Unterschied für alle Plugins.
 
+### Urlaub mit Rückkehr (ab 4.12.0)
+
+3D Captain ab 1.40.0 kann im Block `house` das optionale Feld `until` senden: die Rückkehr in UTC. Hat Shutter Captain diesen Urlaub übernommen, sendet es `until` zurück und plant die Tage nach der Rückkehr als gewöhnliche Tage. Den Urlaub beendet nicht das Datum selbst, sondern der Hausmodus, den 3D Captain zur Rückkehr wählt. Ältere Versionen überlesen das Feld, die Version bleibt 3.1.
+
+### Urlaub zu Hause und Verreist (ab 4.13.0)
+
+Der Block `house` meldet als `mode` jetzt `vacation_home`, `vacation_away` oder `regular`. Bis 4.12.0 war es für beide Arten `vacation`. `fits` nennt entsprechend nur die eine passende Art. `building.vacation` und `vacation` in 3.0 sind nur wahr, wenn die Bewohner verreist sind. `captain_vacation` senkt die Heizung bei Urlaub zu Hause nicht ab.
+
+Beim Übernehmen des Hausmodus gibt es die Aktionen `vacation:home`, `vacation:on` (verreist, Bedeutung unverändert) und `vacation:off` (schaltet beide Schalter aus). Eigene gespeicherte Zuordnungen bleiben gültig. Meldet Heating Captain Urlaub, während in Shutter Captain Urlaub zu Hause gilt, löst das keine Urlaubsfahrten aus. Format, Version 3.1 und die gemeinsamen Dateien sind unverändert, ältere Partner lesen die Angaben ohne Update.
+
 ## Solar protection 2.0
 
 Die Version des Connect-Umschlags bleibt 3.0. Nur bei aktiver Gerätefreigabe und freigegebenen Details erweitert 2.0 die Liste `rooms[].capabilities["shutter.context"]`. Die vorhandenen Felder für Messwert, Schätzung, Befehl und Ziel bleiben getrennt. Ein Wärmegewinn im Winter kann über die vorhandene Heizkopplung angefordert werden. Aktive lokale Schutzregeln und Rückkehrvorgänge sperren konkurrierende Partnerbefehle.
@@ -79,7 +89,7 @@ Der Aufrufer prüft vor der Auswertung Version, Quelle, Freigabe und Alter. Ein 
 
 Unter **Freigabe** zusätzlich die gewünschten Ausgaben, Partner, Automatik oder Admin-Positionsbefehle wählen. Alle neuen Schalter sind pro Gerät zunächst aus. Die Grundfreigabe ist Voraussetzung. Der Entzug setzt die zusätzlichen Schalter zurück. Eine konfigurierte Zone und die 3D-Fenster-ID sind lokale Kennungen. Zeitprofile wie living, sleep und children bleiben bestehen. Die Gruppe dient zur Bedienung, die HA-Etage stammt vom ausgewählten Raum.
 
-**Positionsmodell.** 0 % ist geschlossen, 100 % ist offen. actual enthält nur die gemeldete Höhe. estimate führt angenommene Werte getrennt. requested ist das aktuelle Automatikziel, dispatched der zuletzt an HA übergebene Fahrwert seit dem Start. shutter_captain_cover_moved dokumentiert einen Auftrag. Für die Animation in 3D Captain sind movement und neue Positionsmeldungen maßgeblich. Eine interpolierte Zwischenposition bleibt eine Schätzung. Das Feld color liefert alarm, blocked, manual, shade oder normal. next_at und next_direction betreffen den Zeitplan. Spontane Alarme und Wetterreaktionen sind nicht vorhersagbar.
+**Positionsmodell.** 0 % ist geschlossen, 100 % ist offen. actual enthält nur die gemeldete Höhe. estimate führt angenommene Werte getrennt. requested ist das aktuelle Automatikziel, dispatched der zuletzt an HA übergebene Fahrwert seit dem Start. shutter_captain_cover_moved dokumentiert einen Auftrag. Für die Animation in 3D Captain sind movement und neue Positionsmeldungen maßgeblich. Eine interpolierte Zwischenposition bleibt eine Schätzung. Das Feld color liefert alarm, blocked, manual, shade oder normal. next_at und next_direction betreffen den Zeitplan. Spontane Alarme und Wetterreaktionen sind nicht vorhersagbar. Eine Hagelwarnung steht ab 4.11.0 nur bei den Rollläden unter den Alarmen, die darauf reagieren.
 
 **Licht.** tilt ist die HA-Lamellenstellung in Prozent. Nur mit kalibriertem Weg ab 0° liefert tilt_angle einen geschätzten Winkel. Die Tageslichtschätzung multipliziert Sensor-Lux mit Lichtdurchlass und gemeldetem Öffnungsanteil. Sie setzt einen repräsentativen Helligkeitsfühler voraus und modelliert weder Reflexionen noch Lamellenoptik. Fehlende Eingangswerte ergeben null. Für Zuordnung, Lamellen, Begründung und Sonnenstand zusätzlich shutter.context freigeben. Die Berechnung und Ausgabe von Kunstlicht bleibt Aufgabe des Lichtpartners.
 

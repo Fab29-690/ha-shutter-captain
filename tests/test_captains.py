@@ -249,7 +249,10 @@ def test_moves_are_recorded_only_on_ordinary_days(h):
     h.flags["vacation"] = True
     captains.observe(h.c, travel, moved(100))
     assert h.trips == {}
-    h.flags["vacation"] = False
+    h.flags.update(vacation=False, vacation_home=True)
+    captains.observe(h.c, travel, moved(100))
+    assert h.trips == {}, "a day off at home is no ordinary day"
+    h.flags["vacation_home"] = False
     h.c.state = "sun_protect"
     captains.observe(h.c, travel, moved(100))
     assert h.trips == {}
@@ -327,7 +330,7 @@ def test_next_move_field():
 
 
 def test_house_mode_switches_only_the_own_vacation():
-    hub = NS(flags={"vacation": False}, async_set_flag=AsyncMock(), async_save=Mock())
+    hub = NS(flags={"vacation": False, "vacation_home": False}, vacation=False, vacation_home=False, async_set_flag=AsyncMock(), async_save=Mock())
     jobs = []
     f = connect31.follower(NS(hub=hub, hass=NS(async_create_task=jobs.append)), {"on": True})
     f.update(chosen("home", since="2026-01-01T00:00:00+00:00"))
@@ -336,3 +339,89 @@ def test_house_mode_switches_only_the_own_vacation():
     f.update(chosen("vacation_away"))
     asyncio.run(jobs.pop())
     hub.async_set_flag.assert_awaited_once_with("vacation", True)
+
+
+def test_time_off_at_home_and_travelling_are_two_things(h):
+    """Both use the times for days off. Only travelling makes the house look lived in."""
+    h.async_save, h._schedule_day, h.async_update = Mock(), Mock(), Mock()
+    h.options.update(random_offset=30, random_only_vacation=True)
+    monday = datetime(2030, 1, 7).date()
+    assert not h.vacation and not h.vacation_home and not h.is_free_day(monday)
+    asyncio.run(h.async_set_flag("vacation_home", True))
+    assert h.vacation_home and not h.vacation and h.is_free_day(monday)
+    assert h._random_minutes(h.c, "up", monday) == 0
+    asyncio.run(h.async_set_flag("vacation", True))
+    assert h.vacation and not h.vacation_home and h.is_free_day(monday)
+    assert h.flags["vacation_home"] is False, "one switch turns the other off"
+    assert h._random_minutes(h.c, "up", monday)
+    asyncio.run(h.async_set_flag("vacation_home", True))
+    assert h.flags["vacation"] is False and h.vacation_home
+    asyncio.run(h.async_set_flag("vacation_home", False))
+    assert not h.is_free_day(monday)
+    assert h._schedule_day.call_count == 4
+
+
+def test_travelling_wins_when_entities_say_both(h):
+    on = {"calendar.off": NS(state="on"), "input_boolean.away": NS(state="on")}
+    h.hass.states.get.side_effect = on.get
+    h.options.update(vacation_home_entity="calendar.off", vacation_entity="input_boolean.away")
+    assert h.vacation and not h.vacation_home
+    on["input_boolean.away"] = NS(state="off")
+    assert h.vacation_home and not h.vacation
+
+
+def test_flags_stored_before_the_split_keep_their_meaning():
+    flags = {**backend.HUB_FLAG_DEFAULTS, "vacation": True}
+    assert flags["vacation"] is True and flags["vacation_home"] is False
+
+
+@pytest.mark.parametrize("on, mode, fits", [
+    (None, "regular", {"home", "away", "guests", "homeoffice"}),
+    ("vacation_home", "vacation_home", {"vacation_home"}),
+    ("vacation", "vacation_away", {"vacation_away"}),
+])
+def test_house_mode_reports_both_kinds_apart(on, mode, fits):
+    hub = NS(flags={}, vacation=on == "vacation", vacation_home=on == "vacation_home", async_save=Mock())
+    follower = connect31.follower(NS(hub=hub, hass=NS()), {})
+    block = connect31.house(NS(hub=hub, exchange=NS(follower=follower)), [{"active": True, "policy": {"details": True}}])
+    assert block["mode"] == mode and set(block["fits"]) == fits
+
+
+def test_house_mode_adopts_both_kinds_and_keeps_old_assignments():
+    hub = NS(flags={"vacation": False, "vacation_home": False}, async_save=Mock())
+
+    async def switch(flag, value):
+        hub.flags[flag] = value
+        if value:
+            hub.flags["vacation" if flag == "vacation_home" else "vacation_home"] = False
+        hub.vacation, hub.vacation_home = hub.flags["vacation"], hub.flags["vacation_home"]
+
+    hub.async_set_flag, hub.vacation, hub.vacation_home = switch, False, False
+    jobs = []
+
+    def adopt(f, mode, day):
+        f.update(chosen(mode, since=f"2026-01-0{day}T00:00:00+00:00"))
+        asyncio.run(jobs.pop())
+        return hub.vacation, hub.vacation_home
+
+    f = connect31.follower(NS(hub=hub, hass=NS(async_create_task=jobs.append)), {"on": True})
+    assert adopt(f, "vacation_home", 1) == (False, True)
+    assert adopt(f, "vacation_away", 2) == (True, False)
+    assert adopt(f, "vacation_home", 3) == (False, True)
+    assert adopt(f, "home", 4) == (False, False)
+    f.configure(True, {"vacation_home": "vacation:on"})
+    assert adopt(f, "vacation_home", 5) == (True, False), "chosen by the user before 4.13"
+
+
+def test_partner_vacation_closes_nothing_while_the_residents_are_home(h):
+    h.studio["settings"] = {"holiday": True}
+    sky = {"elevation": 5, "front": False, "sunlit": 0}
+    morning = [datetime.now().replace(hour=7 + m // 60, minute=m % 60) for m in range(90)]
+    proposals = backend.ShutterController._day_unsafe.__globals__["coordination"].proposals
+
+    def away():
+        return [mode for now in morning for mode, _ in proposals(h.c, {"heating": {"vacation": True}}, sky, None, now)]
+
+    assert away() == ["away_open"]
+    h.flags["vacation_home"] = True
+    assert not away()
